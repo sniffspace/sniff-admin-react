@@ -1,0 +1,128 @@
+/* The access code that unlocks a customer's real details, and the bar that says
+   whether they are hidden. Tokens only - no colour or size is written here. */
+
+/* ---------- the popup ---------- */
+
+.reason {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.blocked {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-warning-200);
+  background: var(--color-warning-50);
+  color: var(--color-warning-700);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+}
+
+/* One code, read at a glance: wide letter spacing, never narrower than a thumb. */
+.code {
+  font-size: var(--fs-xl);
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.resend {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-sm);
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+}
+
+/* ---------- the bar on a screen that is hiding details ---------- */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.barIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-sidebar-active);
+  color: var(--color-text-link);
+}
+
+.barText {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.barTitle {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text-primary);
+  letter-spacing: -0.01em;
+}
+
+/* The server's own window, counting down: steady digits so it does not jitter. */
+.clock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-sidebar-active);
+  color: var(--color-text-link);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.clockTime {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+/* The last minute, so it is noticed before the details mask themselves. */
+.clockLow {
+  background: var(--color-warning-50);
+  color: var(--color-warning-700);
+}
+
+.barActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .bar {
+    padding: var(--space-3);
+  }
+  .barActions {
+    width: 100%;
+  }
+  .barActions > button {
+    flex: 1 1 auto;
+  }
+}

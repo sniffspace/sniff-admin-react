@@ -1,0 +1,86 @@
+# ---------------------------------------------------------------------------
+# sniff-admin-react — what never enters git
+# ---------------------------------------------------------------------------
+
+# dependencies (package-lock.json IS committed: reproducible installs)
+node_modules/
+package-lock.json
+
+# build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+
+# environment — secrets and per-machine URLs; .env.example is the template
+.env
+.env.*
+!.env.example
+
+# test / coverage output
+coverage/
+.vitest/
+
+# logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# local backups and scratch
+*.bak
+*.bak-*
+.backup/
+backups/
+
+# AI assistant config lives at the workspace root, like sniff-react
+CLAUDE.md
+.claude/
+
+# ---------------------------------------------------------------------------
+# added 2026-11-30
+# ---------------------------------------------------------------------------
+
+# Rest of the AI assistant setup (the lines above already cover CLAUDE.md and
+# .claude/). .code-review-graph/ is currently only ignored by a nested
+# .gitignore the tool writes itself, so it stops being ignored the moment the
+# folder is rebuilt — pin it here.
+AGENTS.md
+.agents/
+.codex/
+.cursor/
+.mcp.json
+.opencode.json
+.code-review-graph/
+.remember/
+
+# Browser-automation scratch output
+.playwright-mcp/
+.playwright-cli/
+
+# Vite's own convention for per-machine files, and tool caches
+*.local
+.eslintcache
+.cache/
+
+# Merge and editor leftovers
+*.orig
+*.rej
+*~
+*.tmp
+
+# OS / editor (adds to the list above)
+desktop.ini
+ehthumbs.db
+.vs/
+
+# .env copies made by node-admin/scripts/env-tidy.js — they hold real secrets.
+# The script writes them to the workspace root, outside every repository; this
+# line is the safety net in case a copy is ever made inside the repo.
+.env-backups/

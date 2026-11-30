@@ -1,0 +1,89 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--color-overlay);
+  animation: fadeIn 140ms var(--ease-out);
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+.dialog {
+  position: relative;
+  width: min(460px, 100%);
+  padding: var(--space-6);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: pop 180ms var(--ease-out);
+}
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--space-3);
+  border-radius: 50%;
+  background: var(--color-warning-50);
+  color: var(--color-warning-700);
+}
+.iconDanger {
+  background: var(--color-danger-50);
+  color: var(--color-danger-700);
+}
+.title {
+  font-size: var(--fs-lg);
+  margin-bottom: var(--space-2);
+}
+.message {
+  color: var(--color-text-secondary);
+  line-height: var(--lh-normal);
+}
+.message strong {
+  color: var(--color-text-primary);
+}
+.typeLabel {
+  display: block;
+  margin-top: var(--space-4);
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+.typeInput {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-input);
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}

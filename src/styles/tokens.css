@@ -1,0 +1,220 @@
+/* =========================================================
+   SNIFFSPACE ADMIN — DESIGN TOKENS
+   Single source of truth for colour, type, spacing, radius, shadow, motion.
+   Colours come from the customer app (sniff-react/src/theme/colors.ts) so the
+   admin reads as the same product. Dark theme is a second value set for the
+   same names; components only ever use the semantic names.
+   ========================================================= */
+:root {
+  /* ---- brand (the app's green) ---- */
+  --color-brand-700: #245631; /* primaryAccessible: text-on-light that passes AA */
+  --color-brand-600: #2b6536; /* primaryStrong: hover / pressed */
+  --color-brand-500: #387641; /* primary */
+  --color-brand-300: #96c439; /* successSoft */
+  --color-brand-200: #b6e2d0;
+  --color-brand-100: #dfefdf; /* primarySurfacePressed */
+  --color-brand-50: #eef6ed; /* primarySurface */
+
+  /* ---- status accents (from colors.accent / surface) ---- */
+  --color-success-700: #047857;
+  --color-success-600: #16a34a;
+  --color-success-100: #dcfce7;
+  --color-success-50: #ecfbf3;
+  --color-danger-700: #d32f2f;
+  --color-danger-600: #bc363d;
+  --color-danger-200: #f9b5b5;
+  --color-danger-50: #fff3f3;
+  --color-warning-700: #a85f00;
+  --color-warning-600: #c98900;
+  --color-warning-200: #ffd166;
+  --color-warning-50: #fff7e6;
+  --color-info-700: #1d4ed8;
+  --color-info-600: #007aff;
+  --color-info-200: #bfdbfe;
+  --color-info-50: #eff6ff;
+  --color-security-600: #2563eb; /* the app's "security" blue: sign-in, 2FA, access codes */
+  --color-security-300: #72b1f0;
+
+  /* ---- the app's special-action tints ---- */
+  --color-calendar-700: #0f766e;
+  --color-calendar-50: #e6f7f5;
+  --color-message-700: #4f46a5;
+  --color-message-50: #f0efff;
+  --color-invite-700: #c0265e;
+  --color-invite-50: #fdebf2;
+
+  /* ---- ink (text) and borders, from colors.text / colors.border ---- */
+  --color-ink-900: #192b24;
+  --color-ink-800: #142b20; /* heading */
+  --color-ink-700: #40534b; /* secondary */
+  --color-ink-600: #54655c; /* muted */
+  --color-ink-500: #63736a; /* subtle */
+  --color-ink-400: #69776f; /* placeholder */
+  --color-ink-300: #b3c1b9; /* border medium */
+  --color-ink-200: #d0dbd4; /* border default */
+  --color-ink-100: #e1e8e3; /* border subtle */
+  --color-ink-50: #f4f7f5; /* surface muted */
+  --color-ink-disabled: #c9c9c7;
+
+  /* ---- semantic surfaces ---- */
+  --color-bg-app: #eff3f2; /* a neutral canvas (modern ERP, owner 26 Nov 2026): white cards stand out, green is kept for actions and the active item */
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-raised: #feffff;
+  /* Light, app-like chrome (the old dark navy sidebar read as the old admin). */
+  --color-bg-sidebar: #f9fbf9;
+  --color-bg-logo: transparent; /* the SniffSpace logo's dark lettering needs a light chip on dark */
+  --color-logo-chip: #f7fbf1; /* always light, in both themes */
+  --color-text-on-brand: #ffffff; /* text on a green / red / coloured fill, both themes */
+  /* The income chart, two series (dataviz validator: light PASS on white - lightness, chroma, CVD dE 22, normal dE 22). */
+  --color-chart-commission: #76b041;
+  --color-chart-sales: #3d6b22;
+  --color-bg-sidebar-active: #e0eee2;
+  --color-bg-glass: rgba(249, 252, 250, 0.94);
+  --color-bg-input: #ffffff;
+  --color-bg-hover: #f0f5f2;
+  --color-bg-selected: #e3f0e6;
+  --color-overlay: rgba(0, 0, 0, 0.45);
+
+  --color-border: var(--color-ink-200);
+  --color-border-strong: var(--color-ink-300);
+  --color-border-subtle: var(--color-ink-100);
+
+  --color-text-primary: var(--color-ink-900);
+  --color-text-heading: var(--color-ink-800);
+  --color-text-secondary: var(--color-ink-700);
+  --color-text-muted: var(--color-ink-600);
+  --color-text-placeholder: var(--color-ink-400);
+  --color-text-disabled: var(--color-ink-disabled);
+  --color-text-inverse: #feffff;
+  --color-text-link: var(--color-brand-700);
+  --color-text-on-sidebar: #354a41;
+  --color-text-on-sidebar-strong: #101828;
+
+  --color-focus-ring: rgba(56, 118, 65, 0.26);
+
+  /* ---- typography (Poppins, as the app) ---- */
+  --font-body: 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  --fs-xs: 0.75rem; /* 12 */
+  --fs-sm: 0.875rem; /* 14 */
+  --fs-md: 0.9375rem; /* 15 */
+  --fs-base: 1rem; /* 16 */
+  --fs-lg: 1.125rem; /* 18 */
+  --fs-xl: 1.25rem; /* 20 */
+  --fs-2xl: 1.375rem; /* 22 */
+  --fs-3xl: 1.5rem; /* 24 */
+  --fs-4xl: 1.75rem; /* 28 */
+  --fs-5xl: 2rem; /* 32 */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+
+  /* ---- spacing (4px grid) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+
+  /* ---- radius (from the app's radius.ts) ---- */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+
+  /* ---- shadows ---- */
+  /* Soft, layered depth - the app's card shadow (0 6 18 / 8%) and Apple-like elevation. */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-sm: 0 1px 2px rgba(23, 51, 35, 0.04), 0 4px 12px -6px rgba(23, 51, 35, 0.14);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, 0.18);
+
+  /* ---- motion ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-normal: 200ms;
+
+  /* ---- layout ---- */
+  --sidebar-width: 264px;
+  --sidebar-width-collapsed: 72px;
+  --header-height: 64px;
+  --content-max-width: none; /* the content fills the width beside the sidebar (owner, 26 Nov 2026: no blank space left and right) */
+  --table-row-height: 48px;
+
+  --color-bg-subtle: #f3f6f4;
+  --color-table-heading: #eef3ef;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --color-bg-app: #101714;
+  --color-bg-surface: #19231e;
+  --color-bg-surface-raised: #1d2521;
+  --color-bg-sidebar: #141e18;
+  --color-bg-logo: var(--color-logo-chip);
+  /* Dark has its own step (validator: dark PASS on #171d1a - CVD dE 29.8, normal dE 31, contrast >= 3:1). */
+  --color-chart-sales: #3d8bff;
+  --color-bg-sidebar-active: #24412d;
+  --color-bg-glass: rgba(21, 31, 25, 0.94);
+  --color-text-on-sidebar: #d2d7cf;
+  --color-text-on-sidebar-strong: #ffffff;
+  --color-bg-input: #121c16;
+  --color-bg-hover: #223028;
+  --color-bg-selected: #254331;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+
+  --color-border: #3a4b40;
+  --color-border-strong: #516556;
+  --color-border-subtle: #2b3930;
+
+  --color-text-primary: #f3f5f1;
+  --color-text-heading: #ffffff;
+  --color-text-secondary: #d2dfd5;
+  --color-text-muted: #a9baae;
+  --color-text-placeholder: #a6b6aa;
+  --color-text-disabled: #5b625a;
+  --color-text-inverse: #0f1412;
+  --color-text-link: #b1e2ad;
+
+  --badge-text-warning: #ffd166;
+  --badge-text-info: #99c2ff;
+  --badge-text-success: #86efac;
+  --badge-text-danger: #fda4a4;
+  --badge-text-brand: #addc8c;
+  --color-success-50: #10251a;
+  --color-success-100: #153321;
+  --color-danger-50: #2a1414;
+  --color-warning-50: #2a2010;
+  --color-info-50: #121d2e;
+  --color-brand-50: #16211a;
+  --color-brand-100: #1b2a1e;
+  --color-calendar-50: #0f2320;
+  --color-message-50: #1a1930;
+  --color-invite-50: #2b121c;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+
+  --color-table-heading: #202d25;
+  --color-bg-subtle: #1e2b23;
+  --color-ink-50: #1e2b23;
+  --color-ink-100: #28372e;
+  --color-ink-200: #3c5042;
+  --color-ink-300: #4e6355;
+  --color-brand-700: #acdba7;
+  --color-brand-600: #396d44;
+  --color-brand-500: #3c7748;
+  color-scheme: dark;
+}

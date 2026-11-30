@@ -1,0 +1,39 @@
+.wrap {
+  max-width: 520px;
+  margin: var(--space-9) auto;
+  padding: var(--space-7);
+  text-align: center;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+.icon {
+  display: inline-flex;
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  color: var(--color-brand-700);
+  background: var(--color-brand-50);
+  border-radius: var(--radius-pill);
+}
+.title {
+  font-size: var(--fs-xl);
+  margin-bottom: var(--space-2);
+}
+.message {
+  color: var(--color-text-muted);
+}
+.action {
+  display: flex;
+  gap: var(--space-4);
+  justify-content: center;
+  margin-top: var(--space-5);
+}
+.action button,
+.action a {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-surface);
+  font-weight: var(--fw-medium);
+}

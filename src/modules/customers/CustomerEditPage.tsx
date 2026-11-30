@@ -1,0 +1,294 @@
+import { useEffect, useRef, useState } from 'react';
+import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Save } from 'lucide-react';
+import { Button, Card, Field, PageHead, inputClassName, selectClassName } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { ErrorState } from '@/components/common/States';
+import { PawLoader } from '@/components/common/PawLoader';
+import { useAuth } from '@/context/useAuth';
+import { toast } from '@/hooks/useToast';
+import { ApiError, messageOf } from '@/lib/http';
+import { STATE_OPTIONS } from '@/modules/dashboard/api';
+import { customerKeys, customersApi, unreadableText } from './api';
+import type { CustomerDetail, CustomerEdit } from './api';
+import styles from './Customers.module.css';
+
+type FieldKey = keyof CustomerEdit;
+type Errors = Partial<Record<FieldKey | 'form', string>>;
+
+const NAME_PATTERN = /^[A-Za-zÀ-ÖØ-öø-ÿ'’. -]+$/;
+const USES = [
+  { value: 'dog', label: 'Dog owner (books spaces)' },
+  { value: 'space', label: 'Host (lists spaces)' },
+  { value: 'both', label: 'Both' },
+] as const;
+
+const LABELS: Record<FieldKey, string> = {
+  firstname: 'First name',
+  lastname: 'Surname',
+  mobile: 'Mobile',
+  state: 'State',
+  account_type: 'Uses SniffSpace as',
+  user_type: 'Personal or business',
+  abn: 'ABN',
+  business_name: 'Business name',
+};
+
+const formFrom = (c: CustomerDetail): CustomerEdit => ({
+  firstname: c.firstname,
+  lastname: c.lastname ?? '',
+  mobile: c.mobile ?? '',
+  state: STATE_OPTIONS.some((s) => s.value === c.state.toUpperCase()) ? c.state.toUpperCase() : '',
+  account_type: c.account_type ?? 'both',
+  user_type: c.user_type === 'business' ? '1' : '2',
+  abn: c.abn,
+  business_name: c.business_name,
+});
+
+/** Quick checks before the server's (the server's rules and words decide). */
+function check(form: CustomerEdit, identityOk: boolean): Errors {
+  const e: Errors = {};
+  const first = form.firstname.trim();
+  if (!first) e.firstname = 'Please enter the first name.';
+  else if (first.length > 50) e.firstname = 'First name must be 1 to 50 characters.';
+  else if (!NAME_PATTERN.test(first)) e.firstname = "First name can only contain letters, spaces and ' - . characters";
+  if (identityOk) {
+    const last = form.lastname.trim();
+    if (last.length > 50) e.lastname = 'Surname must be 1 to 50 characters.';
+    else if (last && !NAME_PATTERN.test(last)) e.lastname = "Surname can only contain letters, spaces and ' - . characters";
+    if (form.mobile && !/^[0-9+\-\s()]*$/.test(form.mobile)) e.mobile = 'Please enter a valid phone number.';
+  }
+  if (form.user_type === '1') {
+    if (!/^\d{11}$/.test(form.abn.trim())) e.abn = form.abn.trim() ? 'ABN must be exactly 11 digits.' : 'Please enter the 11-digit ABN number.';
+    if (!form.business_name.trim()) e.business_name = 'Please enter the business name.';
+  }
+  return e;
+}
+
+/**
+ * Edit a customer: the fields the app's Personal Details screen edits, plus
+ * myAdmin's business name. Saving goes back to the customer's page. Email and
+ * verification are the customer's own and are not edited here.
+ */
+export default function CustomerEditPage() {
+  const { id: rawId } = useParams();
+  const id = Number(rawId);
+  const valid = Number.isInteger(id) && id > 0;
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { can } = useAuth();
+  const canEdit = can('customers.edit');
+
+  const record = useQuery({ queryKey: customerKeys.one(id), queryFn: ({ signal }) => customersApi.one(id, signal), enabled: valid });
+  const c = record.data?.customer;
+  const [form, setForm] = useState<CustomerEdit | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const [dirty, setDirty] = useState(false);
+  const leaving = useRef(false);
+  const firstRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (c && !form) setForm(formFrom(c));
+  }, [c, form]);
+  const ready = Boolean(form);
+  useEffect(() => {
+    if (ready) firstRef.current?.focus();
+  }, [ready]);
+  const name = c ? [c.firstname, c.lastname].filter(Boolean).join(' ') || `Customer ${c.id}` : 'Customer';
+  useEffect(() => {
+    document.title = `Edit ${name} · Customers · SniffSpace Admin`;
+  }, [name]);
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+
+  const save = useMutation({
+    mutationFn: (body: Partial<CustomerEdit>) => customersApi.update(id, body),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+  });
+
+  const backToView = () => {
+    leaving.current = true;
+    navigate(`/customers/${id}`, { replace: true });
+  };
+
+  if (!valid) return <ErrorState error={new Error('That customer does not exist.')} />;
+  if (record.error) return <ErrorState error={record.error} onRetry={() => void record.refetch()} />;
+  if (!c || !form) return <PawLoader label="Loading the customer…" />;
+  if (!canEdit) return <ErrorState error={new Error('Your role cannot edit customers.')} />;
+  if (c.deleted) return <ErrorState error={new Error('This account has been deleted, so it can no longer be edited.')} />;
+
+  const identityOk = c.identity === 'ok';
+  const set = <K extends FieldKey>(key: K, value: CustomerEdit[K]) => {
+    setForm((f) => (f ? { ...f, [key]: value } : f));
+    setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
+    setDirty(true);
+  };
+
+  const submit = async () => {
+    const found = check(form, identityOk);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    /* Surname and mobile go only when their real values could be read; otherwise the server keeps them as they are. */
+    const { lastname, mobile, ...rest } = form;
+    const body: Partial<CustomerEdit> = { ...rest, firstname: rest.firstname.trim(), ...(identityOk ? { lastname: lastname.trim(), mobile: mobile.trim() } : {}) };
+    try {
+      const result = await save.mutateAsync(body);
+      toast.success('Customer saved', `Changed: ${result.changed.map((k) => LABELS[k] ?? k).join(', ')}.`);
+      backToView();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 400 && error.message === 'Nothing has changed.') {
+        toast.info('Nothing to save', 'No details were changed.');
+        backToView();
+        return;
+      }
+      const field = error instanceof ApiError ? ((error.body as { data?: { field?: FieldKey } } | undefined)?.data?.field ?? null) : null;
+      if (field && field in form) setErrors({ [field]: messageOf(error) });
+      else setErrors({ form: messageOf(error) });
+      toast.error('Not saved', messageOf(error));
+    }
+  };
+
+  const text = (key: 'firstname' | 'lastname' | 'mobile' | 'abn' | 'business_name', label: string, opts: { required?: boolean; hint?: string; max?: number; disabled?: boolean; type?: string } = {}) => (
+    <Field label={label} required={opts.required} hint={opts.hint} error={errors[key]}>
+      {({ id: fieldId, describedBy, invalid }) => (
+        <input
+          id={fieldId}
+          ref={key === 'firstname' ? firstRef : undefined}
+          className={inputClassName}
+          type={opts.type ?? 'text'}
+          value={form[key]}
+          maxLength={opts.max}
+          disabled={opts.disabled || save.isPending}
+          onChange={(e) => set(key, e.target.value)}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
+          autoComplete="off"
+        />
+      )}
+    </Field>
+  );
+
+  return (
+    <>
+      <PageHead
+        title={`Edit ${name}`}
+        crumbs={[{ label: 'People' }, { label: 'Customers', to: '/customers' }, { label: name, to: `/customers/${id}` }, { label: 'Edit' }]}
+        subtitle={`Customer ${c.id}. Saving takes you back to the customer’s page.`}
+      />
+
+      {c.identity === 'masked' ? (
+        <>
+          <IdentityAccessBar />
+          <p className={styles.notice} role="status">
+            The first name, surname and mobile are kept in the sign-in service too, so they can only be changed after you enter your access code. They are left exactly as they are when you save; the other details can be saved now.
+          </p>
+        </>
+      ) : !identityOk ? (
+        <p className={styles.notice} role="status">
+          {c.identity === 'missing'
+            ? 'This customer has no record in the sign-in service, so the surname and mobile cannot be changed. The other details can.'
+            : 'The sign-in service could not be read, so the surname, mobile and first name cannot be changed right now. The other details can.'}
+        </p>
+      ) : null}
+      {errors.form ? (
+        <p className={styles.formError} role="alert">
+          {errors.form}
+        </p>
+      ) : null}
+
+      <form
+        className={styles.editStack}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <Card title="Name and contact" description="As in the app’s Personal Details. The surname and mobile are saved in the sign-in service too.">
+          <div className={styles.formGrid}>
+            {text('firstname', 'First name', { required: true, max: 50, disabled: c.identity === 'unavailable' || c.identity === 'masked' })}
+            {identityOk ? text('lastname', 'Surname', { max: 50 }) : <Field label="Surname">{() => <p className={styles.readOnly}>{unreadableText(c.identity)}</p>}</Field>}
+            {identityOk
+              ? text('mobile', 'Mobile', { type: 'tel', max: 20, hint: 'Australian number, e.g. 0412 345 678.' })
+              : <Field label="Mobile">{() => <p className={styles.readOnly}>{unreadableText(c.identity)}</p>}</Field>}
+            <Field label="Email" hint="Their sign-in address. Only the customer can change it, in the app.">
+              {() => <p className={styles.readOnly}>{c.email ?? unreadableText(c.identity)}</p>}
+            </Field>
+            <Field label="State" error={errors.state}>
+              {({ id: fieldId, describedBy, invalid }) => (
+                <select id={fieldId} className={selectClassName} value={form.state} disabled={save.isPending} onChange={(e) => set('state', e.target.value)} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
+                  <option value="">Not set</option>
+                  {STATE_OPTIONS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+        </Card>
+
+        <Card title="Account" description="How they use SniffSpace, and whether it is a business.">
+          <fieldset className={styles.choiceGroup}>
+            <legend>Uses SniffSpace as</legend>
+            {USES.map((u) => (
+              <label key={u.value} htmlFor={`uses-${u.value}`} className={styles.choice}>
+                <input id={`uses-${u.value}`} type="radio" name="account_type" value={u.value} checked={form.account_type === u.value} onChange={() => set('account_type', u.value)} disabled={save.isPending} />
+                {u.label}
+              </label>
+            ))}
+            {errors.account_type ? (
+              <span className={styles.choiceError} role="alert">
+                {errors.account_type}
+              </span>
+            ) : null}
+          </fieldset>
+          <fieldset className={styles.choiceGroup}>
+            <legend>Personal or business</legend>
+            <label htmlFor="kind-personal" className={styles.choice}>
+              <input id="kind-personal" type="radio" name="user_type" value="2" checked={form.user_type === '2'} onChange={() => set('user_type', '2')} disabled={save.isPending} />
+              Personal
+            </label>
+            <label htmlFor="kind-business" className={styles.choice}>
+              <input id="kind-business" type="radio" name="user_type" value="1" checked={form.user_type === '1'} onChange={() => set('user_type', '1')} disabled={save.isPending} />
+              Business
+            </label>
+          </fieldset>
+          {form.user_type === '1' ? (
+            <div className={styles.formGrid}>
+              {text('business_name', 'Business name', { required: true, max: 100 })}
+              {text('abn', 'ABN', { required: true, max: 11, hint: '11 digits.' })}
+            </div>
+          ) : (
+            <p className={styles.verifyNote}>Changing to Personal clears the business name and ABN when you save.</p>
+          )}
+        </Card>
+
+        <p className={styles.verifyNote}>Verification is not changed by an edit: it stays the customer’s own, as in the app.</p>
+
+        <div className={styles.stickyFooter}>
+          <span className="text-muted">{dirty ? 'You have unsaved changes.' : 'No changes yet.'}</span>
+          <Button onClick={() => navigate(`/customers/${id}`)} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" icon={<Save size={16} aria-hidden="true" />} loading={save.isPending}>
+            Save
+          </Button>
+        </div>
+      </form>
+
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        title="Leave without saving?"
+        message="Your changes to this customer will be lost."
+        confirmLabel="Leave"
+        tone="danger"
+        onCancel={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+      />
+    </>
+  );
+}

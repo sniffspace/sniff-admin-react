@@ -1,0 +1,267 @@
+/* Reviews: list, record, edit and the cards on a space's page. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.filters {
+  margin-bottom: var(--space-4);
+}
+.notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-50);
+  color: var(--color-warning-700);
+  font-size: var(--fs-sm);
+}
+.footnote {
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ---------- kind tabs with counts ---------- */
+.kinds { composes: group from '../../components/common/FilterNav.module.css'; }
+
+/* ---------- stars ---------- */
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+  /* The stars never shrink: global.css gives every svg max-width: 100%, which let them collapse
+     and the list's Stars column was sized too narrow and cut the last star (owner, 26 Nov 2026). */
+  flex-shrink: 0;
+  min-width: max-content;
+}
+.stars svg {
+  flex-shrink: 0;
+  max-width: none;
+}
+.star {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-shrink: 0; /* icons never shrink in a narrow column (BUG-2795) */
+}
+.starHalf {
+  position: absolute;
+  inset: 0;
+}
+/* The app draws rating stars in its own green (space-details MaterialIcons star, colors.brand.primary). */
+.starOn {
+  color: var(--color-brand-500);
+  fill: var(--color-brand-500);
+}
+.starOff {
+  color: var(--color-ink-200);
+}
+.starValue {
+  margin-left: var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.starInput {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.starInput legend {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.starPicker { display: inline-flex; width: fit-content; max-width: 100%; padding: 4px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-hover); }
+.editStar { position: relative; isolation: isolate; width: clamp(44px, 10vw, 54px); height: 48px; display: flex; align-items: stretch; justify-content: center; }
+.editStar > svg { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: -1; }
+.editHalf { fill: var(--color-brand-500); color: var(--color-brand-500); }
+.editStar:focus-within { outline: 2px solid var(--color-text-link); border-radius: var(--radius-sm); }
+.starHit { flex: 1; position: relative; cursor: pointer; }
+.starHit input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.filterStars { border: 0; padding: 0; margin: 0; min-width: 0; }
+.filterStars legend { margin: 0 0 var(--space-1); padding: 0; font-size: var(--fs-xs); color: var(--color-text-secondary); font-weight: var(--fw-medium); }
+.filterStars .starPicker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; align-items: center; width: 100%; min-height: 44px; padding: 0 var(--space-1); background: var(--color-bg-input); border-color: var(--color-border); border-radius: var(--radius-md); }
+.filterStars .editStar { width: 100%; height: 44px; }
+.filterStars .starOff { color: var(--color-text-muted); }
+.filterStars .starOn, .filterStars .editHalf { color: var(--color-text-link); fill: currentColor; }
+.filterValue { margin-inline: 3px; min-width: 2.5ch; color: var(--color-text-link); font-size: var(--fs-xs); text-align: center; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+/* ---------- table cells ---------- */
+.textCell {
+  display: -webkit-box;
+  min-width: 180px;
+  max-width: 280px;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.whoSub {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- cards, quote, record ---------- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+.cardHidden {
+  background: var(--color-ink-50);
+  box-shadow: none;
+}
+.cardHead,
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.cardFoot {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.badges,
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.text {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.quote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-brand-500);
+  border-radius: var(--radius-md);
+  background: var(--color-ink-50);
+}
+.quote footer {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+.fact dt {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bigRating {
+  font-size: 40px;
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--color-text-heading);
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.counts {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+.counts div {
+  text-align: center;
+}
+.counts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+.counts dd {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(100%, 880px);
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--fs-sm);
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--color-brand-500);
+}
+.formActions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+
+.editNote { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border-subtle); }

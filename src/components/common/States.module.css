@@ -1,0 +1,106 @@
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-9) var(--space-5);
+}
+.compact {
+  padding: var(--space-5);
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-3);
+  border-radius: 50%;
+  background: var(--color-ink-50);
+  color: var(--color-text-muted);
+}
+.iconDanger {
+  background: var(--color-danger-50);
+  color: var(--color-danger-700);
+}
+.title {
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-base);
+  color: var(--color-text-heading);
+}
+.message {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  max-width: 44ch;
+}
+.action {
+  margin-top: var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+}
+.skeletonTable { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.skeletonTable th, .skeletonTable td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-subtle); }
+.skeletonTable th { height: 44px; background: var(--color-table-heading); }
+.skeletonTable td { height: var(--table-row-height); }
+.skeletonTable th > span { width: 55%; }
+.sectionSkeleton { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
+.sectionSkeleton > :nth-child(1) { width: min(12rem, 68%); }
+.sectionSkeleton > :nth-child(2) { width: min(25rem, 90%); }
+.sectionSkeleton > :nth-child(3) { width: min(18rem, 74%); }
+.skeletonCell {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-ink-100) 25%, var(--color-ink-50) 50%, var(--color-ink-100) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+/* PageSkeleton - a record page's shape while it loads. */
+.pageSkeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+.skeletonTitle {
+  width: min(320px, 60%);
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+.skeletonSubtitle {
+  width: min(460px, 80%);
+}
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+.skeletonCard {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+.skeletonCardTitle {
+  width: 40%;
+  height: 16px;
+  margin-bottom: var(--space-1);
+}
+@media (max-width: 900px) {
+  .skeletonGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeletonCell {
+    animation: none;
+  }
+}

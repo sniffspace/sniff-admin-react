@@ -1,0 +1,145 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--color-bg-surface);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chipItem { max-width: 100%; min-width: 0; }
+.chips { min-width: 0; max-width: 100%; column-gap: var(--space-2); row-gap: var(--space-1); }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; min-height: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-surface); color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.chipLabel, .chipValue { overflow-wrap: anywhere; font-size: var(--fs-sm); text-align: start; }
+.chipLabel { color: var(--color-text-secondary); }
+.chipValue { padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--color-border); font-weight: var(--fw-semibold); }
+.chip svg { flex: none; color: var(--color-text-secondary); }
+.chip:hover, .chip:focus-visible { background: var(--color-bg-sidebar-active); border-color: var(--color-brand-500); }
+.clearAll, .rangeMode { min-height: 44px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-link); font-size: var(--fs-sm); font-weight: var(--fw-medium); cursor: pointer; }
+.clearAll:hover, .rangeMode:hover { text-decoration: underline; }
+.starControl { position: relative; min-width: 0; display: grid; align-content: start; gap: var(--space-2); }
+.starControl:has(.rangeMode) legend { padding-inline-end: 48px; }
+.rangeMode { position: absolute; inset-inline-end: 0; top: -5px; padding: 0 var(--space-1); min-width: 44px; min-height: 24px; font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 2px; }
+.rangeMode[aria-expanded='true'] { font-weight: var(--fw-semibold); }
+/* The list's toolbar: search, then the Filters button, then the active chips - one row (owner, 26 Nov 2026). */
+.search {
+  flex: 1 1 320px;
+  max-width: 520px;
+  min-width: 0;
+}
+.search > * {
+  width: 100%;
+  max-width: none;
+}
+.toggleOpen {
+  border-color: var(--color-brand-500);
+  background: var(--color-bg-sidebar-active);
+  color: var(--color-text-link);
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-500);
+  color: var(--color-text-on-brand);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.control > span,
+.control > legend {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+  padding: 0;
+}
+/* Every control fits its column: a native input's own minimum width never pushes it out. */
+.control input,
+.control select {
+  min-width: 0;
+  width: 100%;
+}
+.range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding-top: 4px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+.check input {
+  accent-color: var(--color-brand-500);
+  width: 16px;
+  height: 16px;
+}
+
+.sliderTrack { position: relative; height: 44px; margin: 0 10px; }
+.sliderTrack::before, .sliderFill { content: ''; position: absolute; top: 20px; height: 4px; border-radius: 5px; }
+.sliderTrack::before { inset-inline: 0; background: var(--color-border-strong); }
+.sliderFill { background: var(--color-brand-600); }
+.sliderTrack input { appearance: none; position: absolute; inset: 0 -10px; width: calc(100% + 20px); height: 44px; margin: 0; background: transparent; pointer-events: none; }
+.sliderTrack input::-webkit-slider-thumb { appearance: none; pointer-events: auto; cursor: grab; width: 21px; height: 21px; border-radius: 50%; border: 2px solid var(--color-brand-600); background: var(--color-bg-surface); }
+.sliderTrack input::-moz-range-thumb { pointer-events: auto; cursor: grab; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--color-brand-600); background: var(--color-bg-surface); }
+.sliderTrack input:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: 1px; }
+.sliderNumber { display:grid; gap:4px; flex:1; min-width:0; font-size:var(--fs-xs); color:var(--color-text-secondary); }
+
+.sliderNumbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.sliderNumbers input { width: 100%; min-width: 0; }
+
+@media (max-width: 620px) {
+  .bar { gap: var(--space-2); }
+  .search { flex: 1 1 140px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid > fieldset, .grid > .starControl { grid-column: 1 / -1; }
+  .chips { flex-basis: 100%; }
+}
+@media (max-width: 360px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,103 @@
+.card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  background: var(--color-bg-surface-raised);
+}
+.title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
+}
+.description {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--color-text-muted);
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+.body {
+  padding: var(--space-3) var(--space-4);
+}
+.flush {
+  padding: 0;
+}
+
+/* stat tiles */
+.stat {
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  --stat-accent: var(--color-text-secondary);
+  border-top: 2px solid var(--stat-accent);
+}
+.stat_brand {
+  --stat-accent: var(--color-brand-500);
+}
+.stat_success {
+  --stat-accent: var(--color-success-600);
+}
+.stat_warning {
+  --stat-accent: var(--color-warning-600);
+}
+.stat_danger {
+  --stat-accent: var(--color-danger-600);
+}
+.stat_info {
+  --stat-accent: var(--color-info-600);
+}
+.statHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.statLabel {
+  font-size: var(--fs-sm);
+  color: var(--color-text-muted);
+  font-weight: var(--fw-medium);
+}
+.statIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--stat-accent);
+  background: color-mix(in srgb, var(--stat-accent) 10%, var(--color-bg-surface));
+}
+.statValue {
+  margin-top: var(--space-2);
+  font-size: var(--fs-4xl);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text-heading);
+  line-height: var(--lh-tight);
+  font-variant-numeric: tabular-nums;
+}
+.statNote {
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 620px) {
+  .header, .body, .stat { padding: var(--space-3); }
+  .header { gap: var(--space-2); flex-wrap: wrap; }
+  .flush { padding: 0; }
+}

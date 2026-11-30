@@ -1,0 +1,238 @@
+/* The space edit form: sections in cards, a two-column grid that folds to one, the photo grid, the save bar. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  padding-bottom: var(--space-3);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+.full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.placeRow {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+@media (max-width: 760px) {
+  .placeRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.formError,
+.error {
+  margin: 0;
+  color: var(--color-danger-700);
+  font-size: var(--fs-sm);
+}
+.formError {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-50);
+}
+
+/* yes / no pills */
+.yesNo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.yesNo legend,
+.checks legend,
+.rules legend {
+  width: 100%;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.pill,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+.pill:focus-within,
+.chip:focus-within {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.pillOn,
+.chipOn {
+  border-color: var(--color-brand-500);
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+  font-weight: var(--fw-semibold);
+}
+.unanswered {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+.checks,
+.rules {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ruleRow {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.ruleRow input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* photos */
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg, 14px);
+  background: var(--color-ink-50);
+}
+.photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.cover {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-500);
+  color: var(--color-text-on-brand);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+/* Four icon-only buttons share the tile's width equally. With the normal button padding they
+   needed 184 px in a tile that can be 150 px, so the flex row squeezed the icons to nothing. */
+.photoActions {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-bg-surface);
+}
+.photoActions > button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+}
+.photoPending {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  padding: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.addPhoto label {
+  display: grid;
+  place-items: center;
+  gap: var(--space-1);
+  min-height: 140px;
+  border: 2px dashed var(--color-border);
+  border-radius: inherit;
+  color: var(--color-brand-700);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+.addPhoto label:focus-within {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+/* the save bar */
+.stickyFooter {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  flex-wrap: wrap;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-bg-glass, var(--color-bg-surface));
+  backdrop-filter: saturate(180%) blur(16px);
+  border-top: 1px solid var(--color-border);
+}
+.stickyFooter > span {
+  margin-right: auto;
+  font-size: var(--fs-sm);
+}
+/* One column: the sticky section menu was taken off (owner, 30 Nov 2026). */
+.editorLayout { display: grid; grid-template-columns: minmax(0, 1fr); }
+.form > section { min-width: 0; scroll-margin-top: 80px; }
+@media (max-width: 1050px) {
+  .editorLayout { grid-template-columns: minmax(0, 1fr); }
+  .stickyFooter { padding: var(--space-3); }
+}
+.addressSuggestions { position: fixed; z-index: 1200; max-height: 280px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-surface); box-shadow: var(--shadow-lg); padding: 6px; }
+.addressSuggestions p { margin: 8px; font-size: var(--fs-sm); }
+.addressSuggestion { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 9px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-primary); text-align: left; cursor: pointer; }
+.addressSuggestion:hover, .addressSuggestion[aria-selected="true"] { background: var(--color-bg-sidebar-active); }
+.googleAttribution { display: flex; justify-content: flex-end; padding: 5px 8px; }
+.googleAttribution img { width: 120px; height: auto; }
+.manualAddress { display: grid; gap: var(--space-4); }
+.waiver { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; color: var(--color-text-primary); cursor: pointer; }
+.waiver input { width: 18px; height: 18px; accent-color: var(--color-brand-600); }

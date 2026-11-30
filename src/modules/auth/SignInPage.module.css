@@ -1,0 +1,233 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--color-bg-app);
+}
+.shell {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.9fr) minmax(440px, 1fr);
+  width: min(1080px, 100%);
+  min-height: 620px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+.brandPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(28px, 4vw, 52px);
+  background: var(--color-ink-800);
+  color: #fff;
+}
+.brandPanel::after {
+  position: absolute;
+  right: -110px;
+  bottom: -165px;
+  width: 440px;
+  height: 440px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 50%;
+  box-shadow: 0 0 0 66px rgba(255, 255, 255, 0.035), 0 0 0 132px rgba(255, 255, 255, 0.025);
+  content: '';
+  pointer-events: none;
+}
+.brandLockup { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: var(--fw-semibold); letter-spacing: -0.025em; }
+.brandLockup img { flex: none; }
+.brandMessage { position: relative; z-index: 1; max-width: 340px; }
+.eyebrow { color: var(--color-brand-300, #a5d6a7); font-size: var(--fs-sm); font-weight: var(--fw-semibold); letter-spacing: 0.11em; text-transform: uppercase; }
+.brandMessage h2 { margin: 18px 0; color: #fff; font-size: clamp(32px, 3vw, 42px); line-height: 1.13; letter-spacing: -0.035em; }
+.brandMessage p { margin: 0; color: rgba(255, 255, 255, 0.76); line-height: 1.65; }
+.brandFooter { position: relative; z-index: 1; margin: 0; color: rgba(255, 255, 255, 0.58); font-size: var(--fs-sm); }
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+  margin: auto;
+  padding: clamp(32px, 5vw, 72px);
+  background: var(--color-bg-surface);
+  text-align: left;
+}
+/* Owner, 26 Nov 2026: the SniffSpace logo (the app's own main-logo) heads every sign-in card. */
+.logo {
+  display: block;
+  width: auto;
+  height: 52px;
+  margin: 0 0 var(--space-4);
+}
+.lockupLogo {
+  flex: none;
+  width: auto;
+  height: 46px;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-logo-chip); /* the logo's dark lettering needs a light chip on the dark panel */
+}
+.title {
+  font-size: var(--fs-3xl);
+  margin: 0 0 var(--space-2);
+}
+.lead {
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-5);
+}
+.lead strong {
+  color: var(--color-text-primary);
+  font-weight: var(--fw-semibold);
+}
+.note {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-50);
+  color: var(--color-warning-700);
+  font-weight: var(--fw-medium);
+}
+.label {
+  display: block;
+  text-align: left;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-1);
+}
+.inputWrap {
+  position: relative;
+  margin-bottom: var(--space-3);
+}
+.inputIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-placeholder);
+  pointer-events: none;
+}
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 var(--space-4) 0 40px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-input);
+  font-size: var(--fs-base);
+  letter-spacing: 0.01em;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-security-600);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+.input[aria-invalid='true'] {
+  border-color: var(--color-danger-600);
+}
+.error {
+  text-align: left;
+  color: var(--color-danger-700);
+  font-size: var(--fs-sm);
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 46px;
+  margin-top: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-security-600);
+  color: #fff;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-base);
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+.button:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.button:focus-visible, .toggle:focus-visible, .linkButton:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 3px; }
+.button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-link);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.linkButton:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+.fine {
+  margin-top: var(--space-5);
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+
+.withToggle {
+  padding-right: 44px;
+}
+.toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+}
+.toggle:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+.codeInput {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xl);
+  letter-spacing: 0.4em;
+}
+.formError {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-50);
+  color: var(--color-danger-700);
+  font-weight: var(--fw-medium);
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .page { padding: var(--space-4); }
+  .shell { grid-template-columns: 1fr; min-height: auto; }
+  .brandPanel { min-height: 110px; padding: var(--space-5) var(--space-6); }
+  .brandMessage, .brandFooter { display: none; }
+  .card { padding: var(--space-6); }
+  .paw { display: none; }
+}

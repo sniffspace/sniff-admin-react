@@ -1,0 +1,126 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  padding: var(--space-6) var(--space-8, 64px) var(--space-4);
+  background: rgba(10, 14, 12, 0.92);
+  animation: fadeIn 140ms var(--ease-out);
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop {
+    animation: none;
+  }
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-out;
+}
+.image {
+  position: relative;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.control {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out);
+}
+.control:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.control:focus-visible,
+.thumb:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.close {
+  top: var(--space-4);
+  right: var(--space-4);
+}
+.prev {
+  left: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.next {
+  right: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.counter {
+  position: absolute;
+  top: var(--space-5);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: var(--fs-sm);
+}
+.thumbs {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--space-2);
+}
+.thumb {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 54px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+.thumb:hover {
+  opacity: 0.9;
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.thumbActive {
+  opacity: 1;
+  border-color: var(--color-brand-500);
+}
+@media (max-width: 700px) {
+  .backdrop {
+    padding: var(--space-6) var(--space-3) var(--space-3);
+  }
+  .prev,
+  .next {
+    width: 40px;
+    height: 40px;
+  }
+}

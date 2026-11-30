@@ -1,0 +1,18 @@
+.field { position: relative; display: grid; min-width: 0; flex: 1; }
+.field input { width: 100%; }
+.field input:not(:focus) { color: transparent; }
+.field input:not(:focus)::-webkit-datetime-edit { opacity: 0; }
+.display {
+  position: absolute;
+  inset-inline: var(--space-3) 2.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: var(--fs-sm);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.field input:focus + .display { visibility: hidden; }
+.field input:disabled + .display { color: var(--color-text-muted); }

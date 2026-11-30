@@ -1,0 +1,62 @@
+/* The app's loader: a 30% white veil over the whole window, the paw in the middle. */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.3);
+  animation: fadeIn 160ms var(--ease-out) both;
+  cursor: progress;
+}
+:root[data-theme='dark'] .veil {
+  background: rgba(15, 20, 18, 0.35);
+}
+.leaving {
+  animation: fadeOut 160ms var(--ease-out) both;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+/* Rocks like the app's: to +25deg, across to -25deg, back to rest (0.4 s / 0.8 s / 0.4 s). */
+.paw {
+  fill: var(--color-brand-600);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.12));
+  transform-origin: 50% 70%;
+  animation: rock 1.6s ease-in-out infinite;
+}
+@keyframes rock {
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(25deg);
+  }
+  75% {
+    transform: rotate(-25deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veil,
+  .leaving {
+    animation: none;
+  }
+  .paw {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}

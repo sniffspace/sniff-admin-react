@@ -1,0 +1,25 @@
+.form { display: grid; gap: 1.2rem; }
+.booking { display: grid; gap: .8rem; min-width: 0; }
+.summary { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; flex-wrap: wrap; }
+.summary h3 { font-size: 1rem; margin: 0; }
+.summary p, .hint { color: var(--color-text-muted); font-size: .82rem; margin: 0; }
+.accounts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .9rem; }
+.account { display: grid; align-content: start; gap: .85rem; min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface,white); border-radius: 12px; }
+.account legend { display: inline-flex; align-items: center; gap: .4rem; font-weight: 650; padding: 0 .3rem; }
+.account legend svg { color: var(--color-brand-600); }
+.account p { margin: 0; }
+.balance { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding-bottom: .65rem; border-bottom: 1px solid var(--color-border-subtle); font-size: .86rem; }
+.balance strong, .review strong, .review dd { font-variant-numeric: tabular-nums; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+.fields input, .fields select { width: 100%; min-width: 0; }
+.footer { display: flex; justify-content: flex-end; gap: .6rem; padding-top: .85rem; border-top: 1px solid var(--color-border-subtle); }
+.review { display: grid; gap: .75rem; margin: 0; }
+.reviewRow { border: 1px solid var(--color-border-subtle); border-radius: 10px; padding: .85rem 1rem; }
+.reviewRow p { margin: .3rem 0 0; overflow-wrap: anywhere; }
+@media(max-width: 640px) { .accounts { grid-template-columns: minmax(0,1fr); } .footer > button { flex: 1; } }
+
+.priceSummary, .movement { padding: 1rem; border: 1px solid var(--color-border-subtle); border-radius: 12px; }
+.priceSummary > h3 { margin: 0 0 var(--space-3); font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.refundDue { display: flex; flex-wrap: wrap; gap: .7rem 2rem; margin: .8rem 0 0; padding-top: .8rem; border-top: 1px solid var(--color-border-subtle); }
+.refundDue dt { font-size: .83rem; color: var(--color-text-muted); }
+.refundDue dd { margin: .2rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }

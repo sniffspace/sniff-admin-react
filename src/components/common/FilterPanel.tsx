@@ -1,0 +1,261 @@
+import { DateInput } from '@/components/common/DateInput';
+import { formatDay } from '@/lib/format';
+import { SliderFilter } from './SliderFilter';
+import { MinimumRating, ReviewStars } from './StarRatingFilter';
+import { useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { SlidersHorizontal, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import type { DateRange, FilterDef, FilterValue, NumberRange, Option, OptionInput } from '@/types';
+import { http } from '@/lib/http';
+import { Button, inputClassName, selectClassName } from '@/components/ui';
+import { isEmptyFilter } from '@/hooks/useServerTable';
+import { DateRangePicker } from './DateRangePicker';
+import { PickerFilter } from './PickerFilter';
+import { usePickerLabel } from './pickerOptions';
+import styles from './FilterPanel.module.css';
+
+export interface FilterPanelProps {
+  filters: FilterDef[];
+  values: Record<string, FilterValue>;
+  onChange: (key: string, value: FilterValue | undefined) => void;
+  onClear: () => void;
+  activeCount: number;
+  children?: ReactNode;
+  /** The list's search box, shown on the same toolbar row as the Filters button. */
+  search?: ReactNode;
+}
+
+const toOption = (input: OptionInput): Option => (typeof input === 'string' ? { value: input, label: input } : input);
+
+function useOptions(def: FilterDef): Option[] {
+  const remote = 'optionsFrom' in def ? def.optionsFrom : undefined;
+  const query = useQuery({
+    queryKey: ['options', remote],
+    queryFn: ({ signal }) => http.get<OptionInput[]>(remote ?? '', { signal }),
+    enabled: Boolean(remote),
+    staleTime: 10 * 60_000,
+  });
+  if (remote) return (query.data ?? []).map(toOption);
+  return 'options' in def ? def.options.map(toOption) : [];
+}
+
+function labelFor(def: FilterDef, value: FilterValue, options: Option[]): string {
+  if (Array.isArray(value)) return value.map((v) => options.find((o) => o.value === v)?.label ?? v).join(', ');
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') {
+    if ('from' in value || 'to' in value) {
+      const r = value as DateRange;
+      if (r.from && r.to) return r.from === r.to ? formatDay(r.from) : `${formatDay(r.from)} – ${formatDay(r.to)}`;
+      return r.from ? `from ${formatDay(r.from)}` : r.to ? `until ${formatDay(r.to)}` : '';
+    }
+    const r = value as NumberRange;
+    if (def.type === 'starrange' || def.type === 'sliderrange') {
+      const unit = def.type === 'starrange' ? ' stars' : '';
+      const format = (n: number) => def.type === 'sliderrange' ? '$' + n : String(n);
+      if (r.min != null && r.max != null) {
+        if (r.min === r.max) return format(r.min) + (unit && r.min === 1 ? ' star' : unit);
+        return format(r.min) + '–' + format(r.max) + unit;
+      }
+      return r.min != null ? format(r.min) + unit + ' or more' : r.max != null ? 'Up to ' + format(r.max) + unit : '';
+    }
+    return [r.min !== undefined ? `min ${r.min}` : '', r.max !== undefined ? `max ${r.max}` : ''].filter(Boolean).join(' ');
+  }
+  if (def.type === 'select' || def.type === 'multiselect') return options.find((o) => o.value === value)?.label ?? String(value);
+  if (def.type === 'date') return formatDay(String(value));
+  if (def.type === 'ratingmin') return value + ' stars or more';
+  return String(value);
+}
+
+function FilterControl({ def, value, onChange }: { def: FilterDef; value: FilterValue | undefined; onChange: (v: FilterValue | undefined) => void }) {
+  const id = useId();
+  const options = useOptions(def);
+  const placeholder = 'placeholder' in def ? def.placeholder : undefined;
+
+  switch (def.type) {
+    case 'text':
+    case 'number':
+      return (
+        <label className={styles.control} htmlFor={id}>
+          <span>{def.label}</span>
+          <input
+            id={id}
+            className={inputClassName}
+            type={def.type}
+            inputMode={def.type === 'number' ? 'decimal' : undefined}
+            placeholder={placeholder}
+            value={typeof value === 'string' ? value : ''}
+            onChange={(e) => onChange(e.target.value || undefined)}
+          />
+        </label>
+      );
+    case 'select':
+      return (
+        <label className={styles.control} htmlFor={id}>
+          <span>{def.label}</span>
+          <select id={id} className={selectClassName} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)}>
+            <option value="">{placeholder ?? 'Any'}</option>
+            {options.map((o) => (
+              <option key={o.value} value={o.value} disabled={o.disabled}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    case 'multiselect': {
+      /* The address cannot tell one ticked box from a plain value (?account_type=dog), so a
+         single value arrives as text: it is still a ticked box, never "nothing chosen". */
+      const chosen = Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : [];
+      return (
+        <fieldset className={styles.control}>
+          <legend>{def.label}</legend>
+          <div className={styles.checks}>
+            {options.map((o) => (
+              <label key={o.value} className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(o.value)}
+                  onChange={(e) => {
+                    const next = e.target.checked ? [...chosen, o.value] : chosen.filter((v) => v !== o.value);
+                    onChange(next.length ? next : undefined);
+                  }}
+                />
+                {o.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
+    case 'boolean':
+      return (
+        <label className={styles.control} htmlFor={id}>
+          <span>{def.label}</span>
+          <select
+            id={id}
+            className={selectClassName}
+            value={value === true ? 'true' : value === false ? 'false' : ''}
+            onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value === 'true')}
+          >
+            <option value="">Any</option>
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </label>
+      );
+    case 'date':
+      return (
+        <label className={styles.control} htmlFor={id}>
+          <span>{def.label}</span>
+          <DateInput id={id} className={inputClassName} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)} />
+        </label>
+      );
+    case 'picker':
+      return <PickerFilter label={def.label} source={def.source} value={typeof value === 'string' ? value : undefined} onChange={(v) => onChange(v)} placeholder={placeholder} />;
+    case 'daterange':
+      return <DateRangePicker label={def.label} value={value && typeof value === 'object' && !Array.isArray(value) ? (value as DateRange) : undefined} onChange={(v) => onChange(v)} />;
+    case 'sliderrange': {
+      const range = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as NumberRange;
+      return <SliderFilter label={def.label} floor={def.floor} ceiling={def.ceiling} limit={def.limit} step={def.step} range={range} onChange={onChange} />;
+    }
+    case 'starrange':
+      return <ReviewStars label={def.label} range={value && typeof value === 'object' && !Array.isArray(value) ? value as NumberRange : {}} onChange={onChange} />;
+    case 'ratingmin':
+      return <MinimumRating label={def.label} value={typeof value === 'string' ? value : ''} onChange={onChange} />;
+    case 'numberrange': {
+      const range = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as NumberRange;
+      const set = (patch: Partial<NumberRange>) => {
+        const next = { ...range, ...patch };
+        onChange(next.min !== undefined || next.max !== undefined ? next : undefined);
+      };
+      const num = (s: string) => (s === '' ? undefined : Number(s));
+      return (
+        <fieldset className={styles.control}>
+          <legend>{def.label}</legend>
+          <div className={styles.range}>
+            <input className={inputClassName} type="number" inputMode="decimal" aria-label={`${def.label} minimum`} placeholder="Min" value={range.min ?? ''} onChange={(e) => set({ min: num(e.target.value) })} />
+            <span aria-hidden="true">–</span>
+            <input className={inputClassName} type="number" inputMode="decimal" aria-label={`${def.label} maximum`} placeholder="Max" value={range.max ?? ''} onChange={(e) => set({ max: num(e.target.value) })} />
+          </div>
+        </fieldset>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The filter bar: a toggle that opens the controls, and the active filters as
+ * removable chips so what is applied is always visible. Changes apply
+ * immediately (the table is server-driven and debounced per control).
+ */
+export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search }: FilterPanelProps) {
+  const [open, setOpen] = useState(activeCount > 0);
+  useEffect(() => {
+    if (activeCount > 0) setOpen(true);
+  }, [activeCount]);
+
+  if (filters.length === 0) return search ? <div className={styles.bar}>{search}</div> : null;
+
+  return (
+    <div className={styles.panel}>
+      <div className={styles.bar}>
+        {search ? <div className={styles.search}>{search}</div> : null}
+        <Button
+          variant="secondary"
+          className={open ? styles.toggleOpen : undefined}
+          icon={<SlidersHorizontal size={16} aria-hidden="true" />}
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={activeCount ? `Filters, ${activeCount} applied` : 'Filters'}
+        >
+          Filters
+          {activeCount ? (
+            <span className={styles.count} aria-hidden="true">
+              {activeCount}
+            </span>
+          ) : null}
+        </Button>
+        {activeCount ? (
+          <ul className={styles.chips} aria-label="Active filters">
+            {filters
+              .filter((def) => !isEmptyFilter(values[def.key]))
+              .map((def) => (
+                <ActiveChip key={def.key} def={def} value={values[def.key] as FilterValue} onRemove={() => onChange(def.key, undefined)} />
+              ))}
+            <li>
+              <button type="button" className={styles.clearAll} onClick={onClear}>
+                Clear all
+              </button>
+            </li>
+          </ul>
+        ) : null}
+      </div>
+      {open ? (
+        <div className={styles.grid} role="group" aria-label="Filters">
+          {children}
+          {filters.map((def) => (
+            <FilterControl key={def.key} def={def} value={values[def.key]} onChange={(v) => onChange(def.key, v)} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ActiveChip({ def, value, onRemove }: { def: FilterDef; value: FilterValue; onRemove: () => void }) {
+  const options = useOptions(def);
+  const picked = usePickerLabel(def.type === 'picker' ? def.source : undefined, def.type === 'picker' && typeof value === 'string' ? value : undefined);
+  const text = def.type === 'picker' ? picked : labelFor(def, value, options);
+  return (
+    <li className={styles.chipItem}>
+      <button type="button" className={styles.chip} onClick={onRemove} aria-label={`Remove filter ${def.label}`} title={`${def.label}: ${text}`}>
+        <span className={styles.chipLabel}>{def.label}</span>
+        <span className={styles.chipValue}>{text}</span>
+        <X size={14} aria-hidden="true" />
+      </button>
+    </li>
+  );
+}

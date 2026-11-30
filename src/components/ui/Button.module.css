@@ -1,0 +1,120 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill); /* the app's capsule buttons */
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out);
+}
+/* An icon never shrinks: a squeezed flex row otherwise takes its width to 0 (BUG-2795). */
+.button > svg {
+  flex-shrink: 0;
+}
+.button:hover {
+  text-decoration: none;
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* sizes */
+.sm {
+  height: 34px;
+  padding: 0 var(--space-4);
+  font-size: var(--fs-sm);
+}
+.md {
+  height: 40px;
+  padding: 0 var(--space-5);
+  font-size: var(--fs-sm);
+}
+.lg {
+  height: 48px;
+  padding: 0 var(--space-6);
+  font-size: var(--fs-base);
+}
+.button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.fullWidth {
+  width: 100%;
+}
+
+/* variants */
+.primary {
+  background: var(--color-brand-500);
+  color: var(--color-text-on-brand);
+}
+.primary:hover:not(:disabled) {
+  background: var(--color-brand-600);
+  box-shadow: var(--shadow-xs);
+}
+.primary:active:not(:disabled) {
+  background: var(--color-brand-600);
+  filter: brightness(0.93);
+}
+.secondary {
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+  border-color: var(--color-brand-500);
+}
+.secondary:active:not(:disabled) {
+  background: var(--color-bg-sidebar-active);
+}
+.ghost {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+.ghost:active:not(:disabled) {
+  background: var(--color-bg-sidebar-active);
+}
+.danger {
+  background: var(--color-danger-600);
+  color: var(--color-text-on-brand);
+}
+.danger:hover:not(:disabled) {
+  background: var(--color-danger-700);
+  box-shadow: var(--shadow-xs);
+}
+.danger:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+.security {
+  background: var(--color-security-600);
+  color: var(--color-text-on-brand);
+}
+.security:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,101 @@
+import type { ReactNode } from 'react';
+import { Inbox, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
+import { ApiError, messageOf } from '@/lib/http';
+import { Button } from '@/components/ui';
+import styles from './States.module.css';
+
+/** Reserves the heading and content columns of a record page while it loads. */
+export function PageSkeleton() {
+  const lines = (card: number, count: number) =>
+    Array.from({ length: count }).map((_, i) => <span key={i} className={styles.skeletonCell} style={{ width: `${58 + ((card * 17 + i * 23) % 38)}%` }} />);
+  return (
+    <div className={styles.pageSkeleton} data-skeleton="page" aria-hidden="true">
+      <span className={`${styles.skeletonCell} ${styles.skeletonTitle}`} />
+      <span className={`${styles.skeletonCell} ${styles.skeletonSubtitle}`} />
+      <div className={styles.skeletonGrid}>
+        <div className={styles.skeletonCard} data-skeleton-card>
+          <span className={`${styles.skeletonCell} ${styles.skeletonCardTitle}`} />
+          {lines(0, 6)}
+        </div>
+        <div className={styles.skeletonCard} data-skeleton-card>
+          <span className={`${styles.skeletonCell} ${styles.skeletonCardTitle}`} />
+          {lines(1, 4)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Nothing matched - says WHY (filters? search? truly empty) and what to do. */
+export function EmptyState({
+  title = 'Nothing here yet',
+  message,
+  action,
+  icon,
+}: {
+  title?: string;
+  message?: ReactNode;
+  action?: ReactNode;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className={styles.state} role="status">
+      <div className={styles.icon} aria-hidden="true">
+        {icon ?? <Inbox size={28} />}
+      </div>
+      <p className={styles.title}>{title}</p>
+      {message ? <p className={styles.message}>{message}</p> : null}
+      {action ? <div className={styles.action}>{action}</div> : null}
+    </div>
+  );
+}
+
+/** A request failed - the server's own words, a retry, and a different line when there was no server at all. */
+export function ErrorState({ error, onRetry, compact = false }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+  const offline = error instanceof ApiError && (error.isNetworkError || error.isTimeout);
+  return (
+    <div className={`${styles.state} ${compact ? styles.compact : ''}`} role="alert">
+      <div className={`${styles.icon} ${styles.iconDanger}`} aria-hidden="true">
+        {offline ? <WifiOff size={28} /> : <TriangleAlert size={28} />}
+      </div>
+      <p className={styles.title}>{offline ? 'Could not reach the server' : 'Something went wrong'}</p>
+      <p className={styles.message}>{messageOf(error)}</p>
+      {onRetry ? (
+        <div className={styles.action}>
+          <Button variant="secondary" icon={<RefreshCw size={16} aria-hidden="true" />} onClick={onRetry}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Draws a compact block inside an existing card or dialog. */
+export function SectionSkeleton() {
+  return <div className={styles.sectionSkeleton} data-skeleton="section" aria-hidden="true">
+    <span className={styles.skeletonCell} /><span className={styles.skeletonCell} /><span className={styles.skeletonCell} />
+  </div>;
+}
+
+/** Draws placeholders inside the real table so headers and cells share column widths. */
+export function TableSkeletonRows({ rows = 8, columns }: { rows?: number; columns: number }) {
+  return Array.from({ length: rows }, (_, row) => (
+    <tr key={row} aria-hidden="true" data-skeleton="row">
+      {Array.from({ length: columns }, (_, col) => (
+        <td key={col}><span className={styles.skeletonCell} style={{ width: `${55 + ((row * 7 + col * 13) % 40)}%` }} /></td>
+      ))}
+    </tr>
+  ));
+}
+
+/** Reserves a header and body for lists that supply their own table after loading. */
+export function TableSkeleton({ rows = 8, columns = 6 }: { rows?: number; columns?: number }) {
+  return <div role="status" aria-busy="true">
+    <span className="visually-hidden">Loading rows…</span>
+    <table className={styles.skeletonTable} aria-hidden="true">
+      <thead><tr>{Array.from({ length: columns }, (_, i) => <th key={i}><span className={styles.skeletonCell} /></th>)}</tr></thead>
+      <tbody><TableSkeletonRows rows={rows} columns={columns} /></tbody>
+    </table>
+  </div>;
+}

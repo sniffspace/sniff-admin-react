@@ -1,0 +1,30 @@
+.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--space-4); align-items: start; }
+.stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.checks { border: 0; padding: 0; margin: var(--space-4) 0 0; }
+.checks legend { font-size: var(--fs-sm); font-weight: var(--fw-medium); margin-bottom: var(--space-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.check { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); cursor: pointer; }
+.check input { accent-color: var(--color-brand-500); }
+.actions { display: flex; gap: var(--space-3); margin-top: var(--space-4); }
+.error { padding: var(--space-3); color: var(--color-danger-700); background: var(--color-danger-50); border-radius: var(--radius-md); }
+.photo { display: block; max-width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius-md); }
+.photoHint { color: var(--color-text-secondary); font-size: var(--fs-sm); }
+.photoEmpty { min-height: 160px; display: grid; place-items: center; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text-secondary); }
+.photoControls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.photoChoose, .photoClear { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); cursor: pointer; font: inherit; }
+.photoChoose:hover, .photoClear:hover { background: var(--color-ink-50); }
+.photoChoose:focus-within, .photoClear:focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
+.dateWrap { display: flex; align-items: stretch; gap: var(--space-2); }
+.dateWrap input { min-width: 0; flex: 1; }
+.dateWrap input::-webkit-calendar-picker-indicator { display: none; }
+.dateButton { width: 44px; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); cursor: pointer; }
+.dateButton:hover { background: var(--color-ink-50); }
+.dateButton:focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
+.aboutFields { display: flex; flex-direction: column; gap: var(--space-5); }
+.dogChip { min-height: 44px; }
+.ownerFacts { display: grid; gap: var(--space-2); }
+.ownerFacts p { margin: 0; }
+.ownerFacts strong { display: inline-block; min-width: 82px; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 580px) { .grid { grid-template-columns: 1fr; } }
