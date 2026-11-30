@@ -270,7 +270,7 @@ describe('Reviews tab', () => {
 });
 
 describe('History tab', () => {
-  it('shows who did what and what changed, field by field; the old site log is asked for separately', async () => {
+  it('shows who did what and what changed, field by field; the old site log is not offered', async () => {
     mount('/spaces/565?tab=history');
     expect(await screen.findByText('Proof Admin')).toBeInTheDocument();
     expect(screen.getAllByText('Switched off').length).toBeGreaterThan(0);
@@ -279,8 +279,9 @@ describe('History tab', () => {
     expect(within(table).getByText('1')).toBeInTheDocument();
     expect(within(table).getByText('0')).toBeInTheDocument();
     expect(calls.some((c) => c.path.includes('source=old_site'))).toBe(false);
-    await userEvent.click(screen.getByRole('radio', { name: 'Old site log' }));
-    await waitFor(() => expect(calls.some((c) => c.path === '/spaces/565/history?source=old_site&page=1&per_page=25')).toBe(true));
+    /* Owner, 30 Nov 2026: "history me se Old site log nikal do". */
+    expect(screen.queryByRole('radio', { name: 'Old site log' })).toBeNull();
+    expect(screen.queryByText('Old site log')).toBeNull();
   });
 
   it('the kind-of-change filter reaches the server', async () => {

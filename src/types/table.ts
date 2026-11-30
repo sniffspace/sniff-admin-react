@@ -74,6 +74,8 @@ export interface ListParams {
 export interface ListResult<TRow> {
   rows: TRow[];
   total: number;
+  /** A very large table is not counted: `total` is then the rows reached so far, shown as "25+". */
+  total_is_capped?: boolean;
   page: number;
   per_page: number;
   total_pages: number;

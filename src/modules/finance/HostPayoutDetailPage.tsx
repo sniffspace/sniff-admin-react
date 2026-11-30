@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from '@/components/common/Contact';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -176,8 +177,8 @@ export default function HostPayoutDetailPage() {
                 <Link to={`/customers/${d.host.id}`}>{upperFirst(d.host.name)}</Link>
               </Fact>
               <Fact label="Account number">{d.host.account_no || '—'}</Fact>
-              <Fact label="Email">{d.host.email || '—'}</Fact>
-              <Fact label="Mobile">{d.host.mobile || '—'}</Fact>
+              <Fact label="Email"><EmailLink value={d.host.email} /></Fact>
+              <Fact label="Mobile"><PhoneLink value={d.host.mobile} /></Fact>
               <Fact label="Spaces">{d.host.spaces || '—'}</Fact>
               <Fact label="Bank account">
                 {d.host.bank.on_file ? (

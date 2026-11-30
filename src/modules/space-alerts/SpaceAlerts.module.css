@@ -2,7 +2,9 @@
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
-.formLayout { display: flex; flex-direction: column; gap: var(--space-5); max-width: 980px; padding-bottom: 96px; }
+/* The form fills the page beside the sidebar (owner, 30 Nov 2026: it sat in the left half of a wide
+   screen); its cards sit two across when there is room and one across on a narrow screen. */
+.formLayout { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: 96px; }
 .formLayout .stack { gap: var(--space-5); }
 .formLayout .actions { position: fixed; right: 0; bottom: 0; left: var(--sidebar-width); z-index: 700; justify-content: flex-end; align-items: center; margin: 0; padding: var(--space-3) var(--space-6); border-top: 1px solid var(--color-border); background: var(--color-bg-glass, var(--color-bg-surface)); backdrop-filter: saturate(180%) blur(16px); }
 :global(.app-body--sidebar-sm) .formLayout .actions { left: var(--sidebar-width-collapsed); }
@@ -23,3 +25,4 @@
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .formLayout .actions { left: 0; padding: var(--space-3) var(--space-4); } }
 @media (max-width: 600px) { .grid, .facts div { grid-template-columns: 1fr; } }
+.formLayout .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: var(--space-4); align-items: start; }

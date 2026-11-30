@@ -26,7 +26,10 @@ import {
   Table2,
   TreePine,
   Undo2,
+  History,
+  Newspaper,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
@@ -51,6 +54,8 @@ const ICONS: Record<string, LucideIcon> = {
   LayoutDashboard,
   MessagesSquare,
   Receipt,
+  History,
+  Newspaper,
   ScrollText,
   Send,
   Settings2,
@@ -60,6 +65,7 @@ const ICONS: Record<string, LucideIcon> = {
   TreePine,
   Undo2,
   Users,
+  UsersRound,
 };
 
 function ModuleIcon({ name, size = 18 }: { name: string; size?: number }) {

@@ -110,7 +110,17 @@ export default function ReviewDetailPage() {
                   <Link to={`/spaces/${r.space.id}`}>{r.space.name}</Link>
                 </Fact>
               ) : null}
-              <Fact label="Booking">{r.booking ? `#${r.booking.code ?? r.booking.id}${r.booking.date ? ` · ${formatDay(r.booking.date)}` : ''}` : '—'}</Fact>
+              <Fact label="Booking">
+                {/* The booking number opens the booking, like every other record named on this page (owner, 30 Nov 2026). */}
+                {r.booking ? (
+                  <>
+                    <Link to={`/bookings/${r.booking.id}`}>#{r.booking.code ?? r.booking.id}</Link>
+                    {r.booking.date ? ` · ${formatDay(r.booking.date)}` : ''}
+                  </>
+                ) : (
+                  '—'
+                )}
+              </Fact>
             </dl>
           </Card>
           <Card title="Rating it counts towards">

@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from '@/components/common/Contact';
 import { ReadMore } from '@/components/common/ReadMore';
 import { DogPhoto } from './DogPhoto';
 import { useEffect, useState } from 'react';
@@ -60,7 +61,11 @@ export default function DogDetailPage() {
     <IdentityAccessBar />
     {record.data?.notice ? <p className={styles.notice} role="status">{record.data.notice}</p> : null}
     <div className={styles.layout}><div className={styles.stack}>
-    <Card><h2>Dog profile</h2>
+    {/* Each card carries its title in the card's own header, as every other record does: a bare
+        heading sat flush against the content with no gap (owner, 30 Nov 2026). The photo sits beside
+        the facts instead of pushing them down. */}
+    <Card title="Dog profile">
+      <div className={styles.profileTop}>
       <DogPhoto src={dog.photo_url} name={dog.name} className={styles.profilePhoto} onOpen={() => setPhotoAt(0)} />
       <dl className={styles.facts}>
       {field('Dog number', dog.dogid)}{field('Breed', dog.breed)}{field('Gender', dog.gender ? `${dog.gender.charAt(0).toUpperCase()}${dog.gender.slice(1)}` : null)}{field('Birthdate', formatDay(dog.birthdate))}
@@ -68,16 +73,17 @@ export default function DogDetailPage() {
       {field('Energy level', dog.energylevel)}{field('Training level', dog.training_level)}
       {field('Desexed', dog.desexed ? 'Yes' : 'No')}{field('Socialised', dog.socialisation == null ? null : Number(dog.socialisation) === 1 ? 'Yes' : Number(dog.socialisation) === 0 ? 'No' : dog.socialisation)}
     </dl>
+      </div>
       {dog.description ? <div className={styles.textBlock}><h3>About this dog</h3><ReadMore text={dog.description} /></div> : null}
       <div className={styles.textBlock}><h3>Behaviour traits</h3>{chips(dog.behaviourtraits)}</div>
       <div className={styles.textBlock}><h3>Favourite activities</h3>{chips(dog.favouriteactivities)}</div>
     </Card>
     </div><div className={styles.stack}>
-    <Card><h2>Owner</h2>{owner.missing ? <p className="text-muted">Owner #{owner.id} no longer exists.</p> : null}<p>{owner.missing ? null : <Link to={`/customers/${owner.id}`}>{owner.firstname}{show || owner.identity === 'masked' ? ` ${owner.lastname || ''}` : ''} · #{owner.id}</Link>}</p><dl className={styles.facts}>
-      {field('Email', owner.missing ? null : show || owner.identity === 'masked' ? owner.email || (owner.identity === 'missing' ? 'Not in the sign-in service' : null) : 'Hidden')}
-      {field('Mobile', owner.missing ? null : show || owner.identity === 'masked' ? owner.mobile : 'Hidden')}
+    <Card title="Owner">{owner.missing ? <p className="text-muted">Owner #{owner.id} no longer exists.</p> : null}<p className={styles.ownerLine}>{owner.missing ? null : <Link to={`/customers/${owner.id}`}>{owner.firstname}{show || owner.identity === 'masked' ? ` ${owner.lastname || ''}` : ''} · #{owner.id}</Link>}</p><dl className={styles.facts}>
+      <div className={styles.fact}><dt>Email</dt><dd><EmailLink value={owner.missing ? null : show || owner.identity === 'masked' ? owner.email || (owner.identity === 'missing' ? 'Not in the sign-in service' : null) : 'Hidden'} /></dd></div>
+      <div className={styles.fact}><dt>Mobile</dt><dd><PhoneLink value={owner.missing ? null : show || owner.identity === 'masked' ? owner.mobile : 'Hidden'} /></dd></div>
     </dl></Card>
-    <Card><h2>Vaccination and record</h2><dl className={styles.facts}>
+    <Card title="Vaccination and record"><dl className={styles.facts}>
       {field('Vaccination due', formatDay(dog.vaccinationdate))}
       {field('Vaccination suspension', dog.suspension_unknown ? 'Needs review' : dog.suspended ? 'Suspended' : dog.vaccination_expired ? 'Expired date; flag not yet updated' : 'Not suspended')}
       {field('Profile', dog.draft ? 'Draft' : 'Published')}{field('Waiver accepted', dog.dogwaiver ? 'Yes' : 'No')}

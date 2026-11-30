@@ -195,7 +195,7 @@ function ChatThread({ id, thread }: { id: number; thread: ChatConversation }) {
                 <span>{draft.length}/2000</span>
                 <div className={styles.editActions}><Button type="button" variant="primary" loading={busy} disabled={busy} onClick={() => void act('edit', message.id)}>Save</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => setEditId(null)}>Cancel</Button></div>
               </div> : <>
-                {message.image && safeImage(message.image) ? <a href={message.image} target="_blank" rel="noopener noreferrer" aria-label={`Open image in message ${message.id}`}><img className={styles.photo} src={message.image} alt="Chat attachment" /></a> : null}
+                {message.image && safeImage(message.image) ? <a href={message.image} target="_blank" rel="noopener noreferrer" aria-label={`Open image in message ${message.id}`}><img className={styles.photo} src={message.image} alt="Chat attachment" onLoad={() => { const viewport = transcriptRef.current; if (viewport && nearBottomRef.current) viewport.scrollTop = viewport.scrollHeight; }} /></a> : null}
                 {message.text ? <p className={styles.bubbleText}>{message.text}</p> : null}
               </>}
               <footer className={styles.bubbleFoot}><span><time>{formatDateTime(message.sent_at)}</time><SpaceTime text={message.sent_space_time} /></span>{message.edited_at && !message.deleted_at ? <span>Edited</span> : null}{/* The two ticks of a messaging app; the word stays for screen readers. */}{message.read ? <span className={styles.readTicks}><CheckCheck size={15} aria-hidden="true" /><span className={styles.srOnly}>Read</span></span> : null}</footer>
@@ -230,6 +230,27 @@ export default function ChatWorkspace() {
   const hostId = Number(table.params.filters.host_id || 0);
   const spaceId = Number(table.params.filters.space_id || 0);
   const bookingId = Number(table.params.filters.booking_id || 0);
+  /* The workspace is exactly as tall as the room left under the toolbar, so the newest message -
+     the bottom of the conversation - is on screen without scrolling the page (owner, 30 Nov 2026:
+     an opened conversation did not reach its latest message; the box ran below the window). It is
+     measured again when the window or anything above it (the filters opening) changes size. */
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = workspaceRef.current;
+    if (!box) return undefined;
+    const fit = () => {
+      const top = box.getBoundingClientRect().top + window.scrollY;
+      box.style.setProperty('--chat-height', `${Math.max(420, Math.round(window.innerHeight - top - 24))}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    if (observer && box.parentElement) observer.observe(box.parentElement);
+    return () => {
+      window.removeEventListener('resize', fit);
+      observer?.disconnect();
+    };
+  }, []);
   return <>
     <PageHead title="Chat" subtitle="Guest and host conversations" crumbs={[{ label: 'Communication' }, { label: 'Chat' }]} />
     <IdentityAccessBar />
@@ -247,7 +268,7 @@ export default function ChatWorkspace() {
         </div>
       </FilterPanel>
     </div>
-    <div className={`${styles.workspace} ${selected ? styles.workspaceSelected : ''}`}>
+    <div ref={workspaceRef} className={`${styles.workspace} ${selected ? styles.workspaceSelected : ''}`}>
       <aside className={styles.sidebar} aria-label="Conversations">
         <div className={styles.sidebarHead}><h2>Conversations <span>{list.data?.total ?? '—'}</span></h2></div>
         <div className={styles.sortRow}><label>Sort by <select value={table.params.sort || 'last_activity'} onChange={(event) => sortBy(event.target.value)}>{sortOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>

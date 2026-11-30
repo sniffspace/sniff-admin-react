@@ -306,7 +306,25 @@ export interface SpaceHistory {
   actions: { value: string; label: string }[];
 }
 
+/** One entry of the site's space log (the old admin's Space logs page). */
+export interface SpaceLogRow {
+  id: number;
+  /** Sydney wall clock, as the old site wrote it. */
+  when: string | null;
+  kind: string;
+  summary: string;
+  changed: string;
+  device: string;
+  who: { id: number | null; name: string; role: string };
+  space: { id: number | null; number: number | null; name: string };
+}
+export interface SpaceLogList extends ListResult<SpaceLogRow> {
+  notice: string | null;
+}
+
 export const spacesApi = {
+  /** The site log's space entries, newest first; never counted (total_is_capped). */
+  logs: (params: Record<string, string | number | string[]>, signal?: AbortSignal) => http.get<SpaceLogList>('/spaces/logs', { params, signal }),
   newData: (signal?: AbortSignal) => http.get<SpaceEditData>('/spaces/new', { signal }),
   ownerOptions: (params: { search?: string; page?: number; ids?: string }, signal?: AbortSignal) => http.get<ListResult<{ id: number; label: string; detail: string }>>('/spaces/new/owners', { params, signal }),
   create: (body: SpaceForm & { owner_id: number; isdraft: boolean; acknowledge: boolean; client_request_id: string }) => http.post<{ id: number; isdraft: boolean; warnings: string[] }>('/spaces', body),
@@ -349,6 +367,7 @@ export const spacesApi = {
 export const spaceKeys = {
   all: ['spaces'] as const,
   list: (key: string) => ['spaces', 'list', key] as const,
+  logs: (key: string) => ['spaces', 'logs', key] as const,
   one: (id: Id) => ['spaces', 'one', id] as const,
   edit: (id: Id) => ['spaces', 'edit', id] as const,
   calendar: (id: Id) => ['spaces', 'calendar', id] as const,

@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from '@/components/common/Contact';
 import { useRef, useState } from 'react';
 import { CalendarDays, ClipboardPlus, Clock3, Download, FileText, Hash, LockKeyhole, MapPin } from 'lucide-react';
 import { Link, useParams } from 'react-router';
@@ -131,8 +132,8 @@ export default function IncidentReportPage() {
         <div className={styles.side}>
           <Card title="Guest details"><dl className={styles.guest}>
             <div><dt>Name</dt><dd>{upperFirst(report.guest_full_name) || '—'}</dd></div>
-            <div><dt>Email</dt><dd>{report.guest_email || '—'}</dd></div>
-            <div><dt>Mobile</dt><dd>{report.guest_mobile || '—'}</dd></div>
+            <div><dt>Email</dt><dd><EmailLink value={report.guest_email} /></dd></div>
+            <div><dt>Mobile</dt><dd><PhoneLink value={report.guest_mobile} /></dd></div>
           </dl></Card>
           <Documents id={id} files={files} />
         </div>

@@ -31,6 +31,8 @@ export const MODULES: readonly ModuleDef[] = [
     quickCreate: { label: 'Dog draft', path: '/dogs/new', permission: 'dogs.edit' },
   },
   { key: 'reviews', label: 'Reviews', path: '/reviews', group: 'Listings', permission: 'reviews.view', icon: 'Star' },
+  /* The old admin's "Space logs" page (owner, 30 Nov 2026). */
+  { key: 'spaceLogs', label: 'Space logs', path: '/spaces/logs', group: 'Listings', permission: 'spaces.view', icon: 'History' },
 
   {
     key: 'bookings',
@@ -41,6 +43,8 @@ export const MODULES: readonly ModuleDef[] = [
     icon: 'CalendarCheck',
   },
   { key: 'bookingCalendar', label: 'Booking calendar', path: '/bookings/calendar', group: 'Bookings', permission: 'bookings.view', icon: 'CalendarDays' },
+  /* The old admin's "Guest booking list" (owner, 30 Nov 2026). */
+  { key: 'bookingGuests', label: 'Guest booking list', path: '/bookings/guests', group: 'Bookings', permission: 'bookings.view', icon: 'UsersRound' },
 
   { key: 'transactions', label: 'Transactions', path: '/finance/transactions', group: 'Finance', permission: 'finance.view', icon: 'Receipt' },
   /* Transactions is back in the menu (owner, 27 Nov 2026); Host payouts stays out of it for now,
@@ -52,6 +56,8 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'discounts', label: 'Coupons', path: '/marketing/coupons', group: 'Marketing', permission: 'discounts.view', icon: 'BadgePercent' },
   { key: 'giftCards', label: 'Gift cards', path: '/marketing/gift-cards', group: 'Marketing', permission: 'discounts.view', icon: 'Gift' },
   { key: 'alerts', label: 'Space alerts', path: '/marketing/space-alerts', group: 'Marketing', permission: 'alerts.view', icon: 'BellRing' },
+  /* The old admin's "Media" (its newsroom module): the press items on the app's News room page (owner, 30 Nov 2026). */
+  { key: 'media', label: 'Media', path: '/marketing/media', group: 'Marketing', permission: 'media.view', icon: 'Newspaper' },
 
   { key: 'chat', label: 'Chat', path: '/communication/chat', group: 'Communication', permission: 'chat.view', icon: 'MessagesSquare' },
   /* Chat is back in the menu (owner, 28 Nov 2026). The sending screen stays out of it for now,
@@ -76,7 +82,8 @@ export function moduleByKey(key: ModuleKey): ModuleDef {
  * hidden as well). Their pages and routes stay, so links from other screens and the breadcrumbs
  * keep working; take a group off this list to bring its menu back.
  */
-export const HIDDEN_GROUPS: ReadonlySet<string> = new Set(['System', 'Marketing']);
+/* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu ("giftcard or coupon bhi", "space alerts bhi bana do"). */
+export const HIDDEN_GROUPS: ReadonlySet<string> = new Set(['System']);
 
 /** Modules the session may open, in registry order. */
 export function visibleModules(can: (...p: Permission[]) => boolean): ModuleDef[] {

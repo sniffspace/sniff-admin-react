@@ -84,6 +84,11 @@ export default function GiftCardFormPage() {
   if (!creating && record.data?.identity !== 'revealed') return <>
     <PageHead title={`Edit gift card #${id}`} subtitle="Enter your access code to see and edit the sender and recipient details." crumbs={[{ label: 'Marketing' }, { label: 'Gift cards', to: '/marketing/gift-cards' }, { label: 'Edit' }]} />
     <IdentityAccessBar />
+    {/* Say plainly why there is no form yet, show a loader while the card opens, and never hide an
+        error behind the access-code line (owner, 30 Nov 2026: "edit giftcard also not working"). */}
+    {record.error ? <ErrorState error={record.error} onRetry={() => void record.refetch()} />
+      : record.isFetching ? <PawLoader layout="section" label="Opening the gift card…" />
+      : <p className={styles.gateNotice} role="status">The edit form opens after you enter your access code. Press “Show real details” above, enter the code, and the form appears here.</p>}
   </>;
   const set = (key: keyof Form, value: string) => { setForm((old) => ({ ...old, [key]: value })); setErrors((old) => ({ ...old, [key]: '' })); setDirty(true); };
   const submit = async (event: React.FormEvent) => {

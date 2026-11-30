@@ -134,7 +134,7 @@ describe('Space record', () => {
     expect(screen.getByText('Closed')).toBeInTheDocument();
     expect(screen.getByText('$5.00')).toBeInTheDocument();
     expect(screen.getByText('30 min')).toBeInTheDocument();
-    expect(screen.getByText('0412345678')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '0412 345 678' })).toBeInTheDocument();
     expect(screen.getByText(/Line one\s+Line two/)).toBeInTheDocument();
     expect(screen.queryByText(/<br>/)).toBeNull();
   });

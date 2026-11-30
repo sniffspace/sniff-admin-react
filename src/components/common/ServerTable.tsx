@@ -251,7 +251,7 @@ export function ServerTable<TRow extends Entity>({
         </table>
       </div>
       {result ? (
-        <Pagination page={result.page} perPage={result.per_page} total={result.total} totalPages={result.total_pages} onPage={onPage} onPerPage={onPerPage} />
+        <Pagination page={result.page} perPage={result.per_page} total={result.total} totalPages={result.total_pages} onPage={onPage} onPerPage={onPerPage} totalIsCapped={result.total_is_capped === true} />
       ) : null}
       {pending ? (
         <ConfirmDialog

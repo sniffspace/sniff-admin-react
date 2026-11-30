@@ -11,9 +11,11 @@ import { MODULE_ROUTES } from '@/modules';
 const everything = () => true;
 
 describe('hidden menus', () => {
-  it('the sidebar shows Overview, People, Listings, Bookings, Finance and Reports, even with every permission', () => {
+  it('the sidebar shows every group except System, even with every permission', () => {
     const groups = buildNav(everything).map((s) => s.group);
-    expect(groups).toEqual(['Overview', 'People', 'Listings', 'Bookings', 'Finance', 'Reports', 'Communication']);
+    expect(new Set(groups)).toEqual(new Set(['Overview', 'People', 'Listings', 'Bookings', 'Finance', 'Reports', 'Communication', 'Marketing']));
+    /* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu. */
+    expect(buildNav(everything).find((s) => s.group === 'Marketing')?.items.map((i) => i.key)).toEqual(['discounts', 'giftCards', 'alerts', 'media']);
   });
 
   it('Communication shows Chat only: the sending screen is kept out of the menu (owner, 28 Nov)', () => {
@@ -32,7 +34,7 @@ describe('hidden menus', () => {
     for (const path of ['/system/logs', '/admins', '/roles', '/marketing/coupons', '/marketing/gift-cards', '/communication/chat', '/finance/transactions', '/finance/payouts']) {
       expect(moduleForPath(path), path).toBeDefined();
     }
-    expect([...HIDDEN_GROUPS].sort()).toEqual(['Marketing', 'System']);
+    expect([...HIDDEN_GROUPS].sort()).toEqual(['System']);
   });
 
   it('the Refunds screen is gone: no module and no page at /finance/refunds', () => {

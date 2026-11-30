@@ -44,6 +44,10 @@ export default function CouponFormPage() {
   if (edit && (!access.revealed || record.data?.identity !== 'revealed' || !ready)) return <>
     <PageHead title={`Edit coupon #${id}`} subtitle="Enter your access code to reveal and edit this coupon." crumbs={[{ label: 'Marketing' }, { label: 'Coupons', to: '/marketing/coupons' }, { label: 'Edit' }]} />
     <IdentityAccessBar />
+    {/* Say plainly why there is no form yet, and show a loader while the coupon opens (owner, 30 Nov 2026: "edit coupon not working"). */}
+    {!access.revealed ? <p className={styles.gateNotice} role="status">The edit form opens after you enter your access code. Press “Show real details” above, enter the code, and the form appears here.</p>
+      : record.isFetching || record.data?.identity === 'revealed' ? <PawLoader layout="section" label="Opening the coupon…" />
+      : <p className={styles.gateNotice} role="alert">The coupon’s details did not open after the access code. <Button variant="secondary" onClick={() => void record.refetch()}>Try again</Button></p>}
   </>;
   const set = <K extends keyof CouponForm>(key: K, value: CouponForm[K]) => { setForm((old) => ({ ...old, [key]: value })); setError(''); setDirty(true); };
   const save = async (event: FormEvent) => {

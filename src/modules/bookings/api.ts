@@ -377,6 +377,19 @@ export interface RefundBookingResult {
 
 type Params = Record<string, string | number | string[]>;
 
+/** One row of the guest booking list: a guest (masked surname) and how many bookings they hold. */
+export interface BookingGuest {
+  id: number;
+  firstname: string;
+  lastname: string;
+  account_no: string;
+  state: string;
+  postcode: string;
+  /** Sydney wall clock, as stored. */
+  joined: string | null;
+  total_bookings: number;
+}
+
 export const bookingsApi = {
   /** What cancelling for this side would do - nothing is written. */
   cancellation: (id: Id, side: CancelSide, signal?: AbortSignal) => http.get<CancelPreview>(`/bookings/${id}/cancellation`, { params: { side }, signal }),
@@ -397,6 +410,8 @@ export const bookingsApi = {
   refundClose: (id: Id, body: { reason: string }) => http.post<{ code: string; was_cents: number }>(`/bookings/${id}/refund/close`, body),
   list: (params: Params, signal?: AbortSignal) => http.get<BookingList>('/bookings', { params, signal }),
   calendarMonth: (params: Params, signal?: AbortSignal) => http.get<CalendarMonth>('/bookings/calendar/month', { params, signal }),
+  /** Guests ranked by how many bookings they hold (the old admin's guest booking list). */
+  guests: (params: Params, signal?: AbortSignal) => http.get<ListResult<BookingGuest>>('/bookings/guests', { params, signal }),
   messages: (id: Id, before: number | null, signal?: AbortSignal) => http.get<{ rows: ChatMessage[]; next_before_id: number | null }>(`/bookings/${id}/messages`, { params: before ? { before_id: before } : {}, signal }),
   historySections: (id: Id, details: boolean, signal?: AbortSignal) => http.get<Record<HistorySource, BookingHistoryPage>>(`/bookings/${id}/history`, { params: { scope: 'legacy', ...(details ? { details: 1 } : {}) }, signal }),
   history: (id: Id, scope: HistorySource, cursor: string | null, details: boolean, signal?: AbortSignal) => http.get<BookingHistoryPage>(`/bookings/${id}/history`, { params: { scope, ...(cursor ? { cursor } : {}), ...(details ? { details: 1 } : {}) }, signal }),
@@ -413,6 +428,7 @@ export const bookingKeys = {
   all: ['bookings'] as const,
   list: (key: string) => ['bookings', 'list', key] as const,
   calendarMonth: (key: string) => ['bookings', 'calendar-month', key] as const,
+  guests: (key: string) => ['bookings', 'guests', key] as const,
   calendarDay: (key: string) => ['bookings', 'calendar-day', key] as const,
   one: (id: Id) => ['bookings', 'one', id] as const,
   cancellation: (id: Id, side: CancelSide) => ['bookings', 'cancellation', id, side] as const,

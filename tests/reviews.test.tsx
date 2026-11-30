@@ -122,7 +122,8 @@ describe('Review record', () => {
   it('shows who wrote it about what, the booking and the rating it counts towards; actions need reviews.edit', async () => {
     mount('/reviews/9', ['reviews.view']);
     expect(await screen.findByRole('heading', { name: 'Review 9' })).toBeInTheDocument();
-    expect(screen.getByText('#500290 · 05/10/2026')).toBeInTheDocument();
+    /* The booking number opens the booking (owner, 30 Nov 2026). */
+    expect(screen.getByRole('link', { name: '#500290' })).toHaveAttribute('href', expect.stringMatching(/^\/bookings\/\d+$/));
     expect(screen.getByText(/12 shown reviews/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();

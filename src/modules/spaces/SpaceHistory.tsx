@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Badge, Button, Card, selectClassName } from '@/components/ui';
+import { ArrowRight } from 'lucide-react';
+import { Badge, Card, selectClassName } from '@/components/ui';
 import { Pagination } from '@/components/common/Pagination';
 import { SpaceTime } from '@/components/common/SpaceTime';
 import { ErrorState } from '@/components/common/States';
@@ -57,34 +57,22 @@ function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
   );
 }
 
-/** Everything that happened to a space: the app's log, and on request the old site's. */
+/** Everything that happened to a space, from the app's own log. */
 export function SpaceHistory({ spaceId }: { spaceId: number }) {
-  const [source, setSource] = useState<HistorySource>('app');
+  /* Owner, 30 Nov 2026: the old site's log is no longer offered here - History shows the space log only. */
+  const source: HistorySource = 'app';
   const [action, setAction] = useState('');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const history = useQuery({
     queryKey: spaceKeys.history(spaceId, `${source}:${action}:${page}:${perPage}`),
-    queryFn: ({ signal }) => spacesApi.history(spaceId, { source, page, per_page: perPage, action: source === 'app' ? action || undefined : undefined }, signal),
+    queryFn: ({ signal }) => spacesApi.history(spaceId, { source, page, per_page: perPage, action: action || undefined }, signal),
   });
-
-  const choose = (next: HistorySource) => {
-    setSource(next);
-    setPage(1);
-  };
 
   return (
     <div className={styles.stack}>
       <div className={styles.historyBar}>
-        <div className={styles.segmented} role="radiogroup" aria-label="Which log">
-          <button type="button" role="radio" aria-checked={source === 'app'} className={styles.segment} onClick={() => choose('app')}>
-            Space log
-          </button>
-          <button type="button" role="radio" aria-checked={source === 'old_site'} className={styles.segment} onClick={() => choose('old_site')}>
-            Old site log
-          </button>
-        </div>
-        {source === 'app' && history.data ? (
+        {history.data ? (
           <label className={styles.inlineSelect}>
             <span>Kind of change</span>
             <select
@@ -118,7 +106,7 @@ export function SpaceHistory({ spaceId }: { spaceId: number }) {
           {history.data.rows.length === 0 && !history.data.notice ? (
             <Card>
               <p className="text-muted">
-                {source === 'app' ? (action ? 'No changes of this kind yet.' : 'Nothing has been logged for this space yet.') : 'The old site logged nothing under this space.'}
+                {action ? 'No changes of this kind yet.' : 'Nothing has been logged for this space yet.'}
               </p>
             </Card>
           ) : (
@@ -128,7 +116,7 @@ export function SpaceHistory({ spaceId }: { spaceId: number }) {
               ))}
             </ol>
           )}
-          {source === 'app' && history.data.total ? (
+          {history.data.total ? (
             <Pagination
               page={page}
               perPage={perPage}
@@ -140,17 +128,6 @@ export function SpaceHistory({ spaceId }: { spaceId: number }) {
                 setPage(1);
               }}
             />
-          ) : null}
-          {source === 'old_site' && (page > 1 || history.data.has_more) ? (
-            <div className={styles.pager}>
-              <Button size="sm" variant="secondary" icon={<ChevronLeft size={14} aria-hidden="true" />} disabled={page === 1} onClick={() => setPage(page - 1)}>
-                Newer
-              </Button>
-              <span className="text-muted">Page {page}</span>
-              <Button size="sm" variant="secondary" iconRight={<ChevronRight size={14} aria-hidden="true" />} disabled={!history.data.has_more} onClick={() => setPage(page + 1)}>
-                Older
-              </Button>
-            </div>
           ) : null}
         </>
       ) : null}

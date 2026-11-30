@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from '@/components/common/Contact';
 import { ReadMore } from '@/components/common/ReadMore';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -235,8 +236,8 @@ export default function SpaceDetailPage() {
             {s.host_id ? (
               <dl className={`${styles.facts} ${styles.factsRows}`}>
                 <Fact label="Name" value={<Link to={`/customers/${s.host_id}`}>{s.host_name}</Link>} />
-                <Fact label="Email" value={s.host_email ?? 'Not available'} />
-                <Fact label="Mobile" value={s.host_mobile ?? 'Not available'} />
+                <Fact label="Email" value={<EmailLink value={s.host_email ?? 'Not available'} />} />
+                <Fact label="Mobile" value={<PhoneLink value={s.host_mobile ?? 'Not available'} />} />
               </dl>
             ) : (
               <span className="text-muted">No host recorded.</span>

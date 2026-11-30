@@ -1,0 +1,9 @@
+.contact {
+  color: var(--color-text-link);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.contact:hover {
+  text-decoration: underline;
+}

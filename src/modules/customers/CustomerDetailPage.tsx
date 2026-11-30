@@ -1,3 +1,4 @@
+import { EmailLink, PhoneLink } from '@/components/common/Contact';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,7 +16,6 @@ import { IdentityAccessBar } from '@/modules/identity';
 import { customerKeys, customersApi, unreadableText } from './api';
 import type { CustomerDetail, FlagColumn } from './api';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog';
-import { CustomerMessages } from './CustomerMessages';
 import { CustomerSessions } from './CustomerSessions';
 import { CustomerBank } from './CustomerBank';
 import styles from './Customers.module.css';
@@ -24,7 +24,7 @@ import styles from './Customers.module.css';
 const VERIFY_ORDER: FlagColumn[] = ['emailverification', 'mobileverification', 'idverification', 'isgreenidverified'];
 const TABS = [
   { key: 'overview', label: 'Overview', permission: null },
-  { key: 'messages', label: 'Messages sent', permission: null },
+  /* Owner, 30 Nov 2026: the "Messages sent" tab is no longer shown on a customer. */
   { key: 'sessions', label: 'Sessions', permission: 'customers.sessions' },
   { key: 'bank', label: 'Bank details', permission: 'customers.bank' },
 ] as const;
@@ -165,11 +165,7 @@ export default function CustomerDetailPage() {
         ))}
       </div>
 
-      {tab === 'messages' ? (
-        <Card>
-          <CustomerMessages customerId={c.id} />
-        </Card>
-      ) : tab === 'sessions' ? (
+      {tab === 'sessions' ? (
         <Card>
           <CustomerSessions customerId={c.id} name={name} />
         </Card>
@@ -191,8 +187,8 @@ export default function CustomerDetailPage() {
               <dl className={styles.facts}>
                 <Fact label="First name" value={c.firstname} />
                 <Fact label="Surname" value={real(c.lastname)} />
-                <Fact label="Email" value={real(c.email)} />
-                <Fact label="Mobile" value={real(c.mobile)} />
+                <Fact label="Email" value={c.email === null ? real(c.email) : <EmailLink value={c.email} />} />
+                <Fact label="Mobile" value={c.mobile === null ? real(c.mobile) : <PhoneLink value={c.mobile} />} />
                 <Fact label="Gender" value={c.gender === null ? real(null) : c.gender} />
                 <Fact label="Suburb" value={c.suburb} />
                 <Fact label="State" value={c.state} />

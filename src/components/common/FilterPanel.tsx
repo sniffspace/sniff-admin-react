@@ -197,7 +197,16 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
     if (activeCount > 0) setOpen(true);
   }, [activeCount]);
 
-  if (filters.length === 0) return search ? <div className={styles.bar}>{search}</div> : null;
+  /* A list with a search box and no filters keeps the same toolbar card as every other list. */
+  if (filters.length === 0) {
+    return search ? (
+      <div className={styles.panel}>
+        <div className={styles.bar}>
+          <div className={styles.search}>{search}</div>
+        </div>
+      </div>
+    ) : null;
+  }
 
   return (
     <div className={styles.panel}>

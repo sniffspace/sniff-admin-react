@@ -53,6 +53,8 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   { key: 'discounts.view', label: 'See coupons and gift cards', group: 'Marketing' },
   { key: 'discounts.edit', label: 'Create and edit coupons and gift cards', group: 'Marketing' },
   { key: 'gift_cards.delete', label: 'Delete an unused, unsent admin-issued gift card', group: 'Marketing', sensitive: true },
+  { key: 'media.view', label: 'See media items', group: 'Marketing' },
+  { key: 'media.edit', label: 'Add, edit, hide and delete media items', group: 'Marketing' },
   { key: 'alerts.view', label: 'See space alerts', group: 'Marketing' },
   { key: 'alerts.edit', label: 'Edit and delete space alerts', group: 'Marketing' },
   { key: 'incidents.list', label: 'List guest injury reports', group: 'Reports' },

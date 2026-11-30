@@ -30,13 +30,17 @@ const ReviewDetailPage = lazy(() => import('./reviews/ReviewDetailPage'));
 const ReviewEditPage = lazy(() => import('./reviews/ReviewEditPage'));
 const BookingsPage = lazy(() => import('./bookings/BookingsPage'));
 const BookingDetailPage = lazy(() => import('./bookings/BookingDetailPage'));
+const SpaceLogsPage = lazy(() => import('./spaces/SpaceLogsPage'));
 const BookingCalendarPage = lazy(() => import('./bookings/BookingCalendarPage'));
+const GuestBookingsPage = lazy(() => import('./bookings/GuestBookingsPage'));
 const HostPayoutsPage = lazy(() => import('./finance/HostPayoutsPage'));
 const HostPayoutDetailPage = lazy(() => import('./finance/HostPayoutDetailPage'));
 const TransactionsPage = lazy(() => import('./finance/TransactionsPage'));
 const GiftCardsPage = lazy(() => import('./gift-cards/GiftCardsPage'));
 const GiftCardDetailPage = lazy(() => import('./gift-cards/GiftCardDetailPage'));
 const GiftCardFormPage = lazy(() => import('./gift-cards/GiftCardFormPage'));
+const MediaPage = lazy(() => import('./media/MediaPage'));
+const MediaFormPage = lazy(() => import('./media/MediaFormPage'));
 const SpaceAlertsPage = lazy(() => import('./space-alerts/SpaceAlertsPage'));
 const SpaceAlertDetailPage = lazy(() => import('./space-alerts/SpaceAlertDetailPage'));
 const SpaceAlertFormPage = lazy(() => import('./space-alerts/SpaceAlertFormPage'));
@@ -60,6 +64,7 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'dogs/:id', Component: DogDetailPage },
   { path: 'dogs/:id/edit', Component: DogEditPage },
   { path: 'spaces', Component: SpacesPage },
+  { path: 'spaces/logs', Component: SpaceLogsPage },
   { path: 'spaces/:id', Component: SpaceDetailPage },
   { path: 'spaces/:id/edit', Component: SpaceEditPage },
   { path: 'spaces/new', Component: SpaceEditPage },
@@ -70,6 +75,7 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'reviews/:id/edit', Component: ReviewEditPage },
   { path: 'bookings', Component: BookingsPage },
   { path: 'bookings/calendar', Component: BookingCalendarPage },
+  { path: 'bookings/guests', Component: GuestBookingsPage },
   /* Not built yet: it stays the not-found page rather than reading as a booking id. */
   { path: 'bookings/new', Component: NotFound },
   { path: 'bookings/:id', Component: BookingDetailPage },
@@ -87,6 +93,9 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'marketing/coupons/new', Component: CouponFormPage },
   { path: 'marketing/coupons/:id', Component: CouponDetailPage },
   { path: 'marketing/coupons/:id/edit', Component: CouponFormPage },
+  { path: 'marketing/media', Component: MediaPage },
+  { path: 'marketing/media/new', Component: MediaFormPage },
+  { path: 'marketing/media/:id/edit', Component: MediaFormPage },
   { path: 'marketing/space-alerts', Component: SpaceAlertsPage },
   { path: 'marketing/space-alerts/new', Component: SpaceAlertFormPage },
   { path: 'marketing/space-alerts/:id', Component: SpaceAlertDetailPage },

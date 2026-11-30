@@ -326,41 +326,11 @@ describe('Customer record', () => {
     expect(await screen.findByText('That customer does not exist.')).toBeInTheDocument();
   });
 
-  it('messages tab: switches channel, names the job, shows failures with the reason, pages older', async () => {
-    override = (c) => {
-      if (!c.path.startsWith('/customers/501/messages')) return undefined;
-      const params = new URLSearchParams(c.path.split('?')[1]);
-      if (params.get('channel') === 'cron') {
-        return { data: { channel: 'cron', rows: [{ id: 900, at: '2026-10-08T15:00:05.000Z', title: 'Booking reminder - 24 hours before', detail: 'email + SMS · booking_24_hours · booking 50033', status: 'sent', error: '' }], next_before: null } };
-      }
-      if (params.get('before') === '600') return { data: { channel: 'email', rows: [{ id: 500, at: '2026-06-01T09:00:00.000Z', title: 'Older one', detail: '', status: 'sent', error: '' }], next_before: null } };
-      return {
-        data: {
-          channel: 'email',
-          rows: [
-            { id: 692, at: '2026-10-23T15:36:38.000Z', title: 'Sniffspace New Booking #50033', detail: '', status: 'sent', error: '' },
-            { id: 600, at: '2026-07-01T12:00:00.000Z', title: 'Space reminder', detail: 'Space complete reminder', status: 'failed', error: 'Mailbox full' },
-          ],
-          next_before: 600,
-        },
-      };
-    };
+  /* Owner, 30 Nov 2026: "customer se message sent ka tab nikal do". An old link to it opens the overview. */
+  it('has no "Messages sent" tab, and an old link to it shows the overview', async () => {
     mount('/customers/501?tab=messages');
-    expect(await screen.findByText('Sniffspace New Booking #50033')).toBeInTheDocument();
-    expect(screen.getByText('23/10/2026, 3:36 pm')).toBeInTheDocument();
-    expect(screen.getByText('Reason: Mailbox full')).toBeInTheDocument();
-    expect(screen.getByText('Failed')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Show older' }));
-    expect(await screen.findByText('Older one')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Cron reminders' }));
-    expect(await screen.findByText('Booking reminder - 24 hours before')).toBeInTheDocument();
-    expect(screen.getByText(/booking_24_hours/)).toBeInTheDocument();
-    expect(screen.getByText('08/10/2026, 3:00 pm')).toBeInTheDocument();
-  });
-
-  it('messages tab: an empty channel says so', async () => {
-    mount('/customers/501?tab=messages');
-    expect(await screen.findByText('No emails recorded')).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Messages sent' })).toBeNull();
   });
 });
 
