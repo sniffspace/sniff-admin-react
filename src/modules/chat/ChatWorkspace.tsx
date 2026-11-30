@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, MoreHorizontal, Pencil, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCheck, Download, MoreHorizontal, Pencil, Search, Trash2 } from 'lucide-react';
 import type { FilterDef } from '@/types';
 import type { DateRange } from '@/types';
 import { Button, PageHead, textareaClassName } from '@/components/ui';
@@ -42,16 +42,20 @@ const safeImage = (url: string) => /^https:\/\//i.test(url);
 function ConversationRow({ row, selected, to }: { row: ChatRow; selected: boolean; to: string }) {
   return <Link to={to} className={`${styles.conversation} ${selected ? styles.conversationActive : ''}`} aria-current={selected ? 'page' : undefined}>
     <span className={styles.avatar} aria-hidden="true">{initials(row.guest.name)}</span>
+    {/* Name and time share the first line and the preview and count the last, so a row reads like a
+        messaging app and nothing wraps into a tall strip (owner, 30 Nov 2026). */}
     <span className={styles.conversationCopy}>
-      <strong>{row.guest.name}</strong>
+      <span className={styles.conversationTop}>
+        <strong>{row.guest.name}</strong>
+        <time>{row.last_activity ? formatWallClock(row.last_activity) : '—'}</time>
+      </span>
       <small>with {row.host.name} · Chat #{row.id}</small>
       <small>{row.space_name || (row.space_id ? `Space #${row.space_id}` : 'No space linked')}{row.booking_number ? ` · Booking #${row.booking_number}` : ''}</small>
-      <span className={styles.preview}>{row.preview || 'No messages yet'}</span>
-    </span>
-    <span className={styles.conversationMeta}>
-      <time>{row.last_activity ? formatWallClock(row.last_activity) : '—'}</time>
-      <SpaceTime text={row.last_space_time} />
-      <span>{row.message_count}</span>
+      <span className={styles.conversationBottom}>
+        <span className={styles.preview}>{row.preview || 'No messages yet'}</span>
+        <span className={styles.count}>{row.message_count}</span>
+      </span>
+      <span className={styles.conversationSpaceTime}><SpaceTime text={row.last_space_time} /></span>
     </span>
   </Link>;
 }
@@ -151,12 +155,16 @@ function ChatThread({ id, thread }: { id: number; thread: ChatConversation }) {
         <span>{master.status === '1' ? 'Open' : 'Closed'}{master.archived ? ' · Archived' : ''}</span>
       </span>)}
     </div></details>
-    {can('chat.export') ? <div className={styles.exportBar}>
-      <DateRangePicker label="Export message dates" value={exportRange} onChange={setExportRange} emptyText="All message dates" />
-      <Button type="button" variant="secondary" icon={<Download size={16} aria-hidden="true" />} aria-label="Export CSV" disabled={!access.revealed || exporting} loading={exporting} onClick={() => void exportCsv()}>Export CSV</Button>
-    </div> : null}
-    <label className={styles.threadSearch}><Search size={17} aria-hidden="true" /><span className={styles.srOnly}>Search this conversation</span>
-      <input value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder="Search this conversation" /></label>
+    {/* One toolbar under the header: search on the left, the export on the right (owner, 30 Nov 2026:
+        the conversation view stacked four separate bars above the messages). */}
+    <div className={styles.threadTools}>
+      <label className={styles.threadSearch}><Search size={17} aria-hidden="true" /><span className={styles.srOnly}>Search this conversation</span>
+        <input value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder="Search this conversation" /></label>
+      {can('chat.export') ? <div className={styles.exportBar}>
+        <DateRangePicker label="Export message dates" value={exportRange} onChange={setExportRange} emptyText="All message dates" />
+        <Button type="button" variant="secondary" icon={<Download size={16} aria-hidden="true" />} aria-label="Export CSV" disabled={!access.revealed || exporting} loading={exporting} onClick={() => void exportCsv()}>Export CSV</Button>
+      </div> : null}
+    </div>
     {(can('chat.export') || can('chat.edit') || can('chat.delete')) && !access.revealed ? <p className={styles.accessHint}>Enter your access code to export or change messages.</p> : null}
     <div className={styles.transcript} ref={transcriptRef} onScroll={(event) => {
       const viewport = event.currentTarget;
@@ -190,7 +198,7 @@ function ChatThread({ id, thread }: { id: number; thread: ChatConversation }) {
                 {message.image && safeImage(message.image) ? <a href={message.image} target="_blank" rel="noopener noreferrer" aria-label={`Open image in message ${message.id}`}><img className={styles.photo} src={message.image} alt="Chat attachment" /></a> : null}
                 {message.text ? <p className={styles.bubbleText}>{message.text}</p> : null}
               </>}
-              <footer className={styles.bubbleFoot}><span><time>{formatDateTime(message.sent_at)}</time><SpaceTime text={message.sent_space_time} /></span>{message.edited_at && !message.deleted_at ? <span>Edited</span> : null}{message.read ? <span>Read</span> : null}</footer>
+              <footer className={styles.bubbleFoot}><span><time>{formatDateTime(message.sent_at)}</time><SpaceTime text={message.sent_space_time} /></span>{message.edited_at && !message.deleted_at ? <span>Edited</span> : null}{/* The two ticks of a messaging app; the word stays for screen readers. */}{message.read ? <span className={styles.readTicks}><CheckCheck size={15} aria-hidden="true" /><span className={styles.srOnly}>Read</span></span> : null}</footer>
               {!message.deleted_at && editId !== message.id && access.revealed && (can('chat.edit') || can('chat.delete')) ? <details className={styles.messageMenu}>
                 <summary aria-label={`Options for message ${message.id}`}><MoreHorizontal size={18} aria-hidden="true" /></summary>
                 <div>{can('chat.edit') ? <button type="button" onClick={() => beginEdit(message)}><Pencil size={15} aria-hidden="true" /> Edit</button> : null}
@@ -226,8 +234,7 @@ export default function ChatWorkspace() {
     <PageHead title="Chat" subtitle="Guest and host conversations" crumbs={[{ label: 'Communication' }, { label: 'Chat' }]} />
     <IdentityAccessBar />
     <div className={styles.topFilters}>
-      <div className={styles.topSearch}><SearchInput value={table.search} onChange={table.setSearch} label="Search conversations" placeholder="Name, message, booking or space" /></div>
-      <FilterPanel filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount}>
+      <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Search conversations" placeholder="Name, message, booking or space" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount}>
         <div className={styles.participantFilters}>
           <AsyncCheckboxPicker kind="customers" label="Select guest" single source="chat-guest" fetchOptions={(params, signal) => chatApi.participantOptions('guests', params, signal)}
             selected={guestId > 0 ? [guestId] : []} onChange={(ids) => table.setFilter('guest_id', ids[0] ? String(ids[0]) : undefined)} />

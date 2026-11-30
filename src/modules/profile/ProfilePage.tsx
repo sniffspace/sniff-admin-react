@@ -292,7 +292,7 @@ export default function ProfilePage() {
 
         <Card title="Address">
           <div className={styles.formGrid}>
-            {input('address', 'Address', { max: limits.address, autoComplete: 'street-address' })}
+            {input('address', 'Address', { max: limits.address, autoComplete: 'address-line1' })}
             {input('suburb', 'Suburb', { max: limits.suburb })}
             {input('state', 'State', { max: limits.state })}
             <Field label="Country" error={errors.country_id}>

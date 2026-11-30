@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useIsMutating } from '@tanstack/react-query';
+import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { useNavigation } from 'react-router';
 import styles from './ScreenLoader.module.css';
 
@@ -70,6 +70,16 @@ export function ScreenLoader({ visible, label = 'Loading' }: { visible: boolean;
  */
 export function GlobalLoader() {
   const mutating = useIsMutating();
+  /* A query marked silent (a picker's options while typing) never shows a loader. */
+  const fetching = useIsFetching({ predicate: (query) => !query.meta?.silent });
   const navigation = useNavigation();
-  return <ScreenLoader visible={mutating > 0 || navigation.state !== 'idle'} />;
+  return (
+    <>
+      {/* Owner, 30 Nov 2026: a loader whenever the server is doing anything. A read (a list
+          re-sorting, a filter, a page of results) shows this slim bar across the top of the
+          window, so the screen stays readable; a save still shows the full-window paw. */}
+      {fetching > 0 ? <div className={styles.serverBar} data-testid="server-bar" aria-hidden="true" /> : null}
+      <ScreenLoader visible={mutating > 0 || navigation.state !== 'idle'} />
+    </>
+  );
 }

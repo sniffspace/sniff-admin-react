@@ -28,3 +28,66 @@ globalThis.Request = class extends NodeRequest {
     }
   }
 } as typeof Request;
+
+/* Every screen a test renders is also checked against the HTML Standard
+   (https://html.spec.whatwg.org/), owner rule 30 Nov 2026: the markup left in
+   the document when a test ends must have zero errors. Only the content-model
+   and attribute rules that describe the standard itself are on; style opinions
+   (class naming, inline styles, heading order) are not HTML conformance. */
+import { HtmlValidate } from 'html-validate';
+
+const htmlStandard = new HtmlValidate({
+  root: true,
+  extends: ['html-validate:standard'],
+  rules: {
+    /* Style preferences, not conformance. */
+    'no-inline-style': 'off',
+    'class-pattern': 'off',
+    'id-pattern': 'off',
+    'name-pattern': 'off',
+    'prefer-native-element': 'off',
+    'no-trailing-whitespace': 'off',
+    'attribute-boolean-style': 'off',
+    'attribute-empty-style': 'off',
+    'void-style': 'off',
+    'doctype-style': 'off',
+    'element-case': 'off',
+    'attr-case': 'off',
+    'attr-quotes': 'off',
+    'long-title': 'off',
+    'heading-level': 'off',
+    'require-sri': 'off',
+    'tel-non-breaking': 'off',
+    'text-content': 'off',
+    'no-autoplay': 'off',
+    'wcag/h30': 'off',
+    'wcag/h32': 'off',
+    'wcag/h36': 'off',
+    'wcag/h37': 'off',
+    'wcag/h63': 'off',
+    'wcag/h67': 'off',
+    'wcag/h71': 'off',
+  },
+});
+
+afterEach(async () => {
+  const markup = document.body.innerHTML;
+  if (!markup.trim()) return;
+  const report = await htmlStandard.validateString(markup);
+  if (report.valid) return;
+  const problems = report.results.flatMap((result) =>
+    result.messages
+      .filter((m) => m.severity === 2)
+      .map((m) => {
+        /* The opening tag of the element at fault, so the message names the place. */
+        let tag = '';
+        try {
+          tag = (m.selector && document.body.querySelector(m.selector)?.outerHTML.split('>')[0]) || '';
+        } catch {
+          /* a selector jsdom cannot parse: the rule and message still say what is wrong */
+        }
+        return `${m.ruleId}: ${m.message} ${tag ? `${tag}>` : ''}`;
+      }),
+  );
+  if (problems.length) throw new Error(`HTML Standard: ${problems.length} error(s)\n${[...new Set(problems)].join('\n')}`);
+});

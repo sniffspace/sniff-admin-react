@@ -60,13 +60,18 @@
 /* Owner, 26 Nov 2026: the SniffSpace logo (the app's own main-logo) heads every sign-in card. */
 .logo {
   display: block;
+  align-self: flex-start; /* the card is a flex column: without this the picture is stretched to the card's width */
+  flex: none;
   width: auto;
+  max-width: 100%;
   height: 52px;
+  object-fit: contain; /* the logo keeps its own proportions whatever box it is given */
   margin: 0 0 var(--space-4);
 }
 .lockupLogo {
   flex: none;
   width: auto;
+  object-fit: contain; /* the logo keeps its own proportions whatever box it is given */
   height: 46px;
   padding: 4px 10px;
   border-radius: var(--radius-md);

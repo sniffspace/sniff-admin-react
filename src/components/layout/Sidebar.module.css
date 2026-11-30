@@ -43,6 +43,7 @@
   display: block;
   flex-shrink: 0;
   width: auto;
+  object-fit: contain; /* the logo keeps its own proportions whatever box it is given */
   height: 46px;
   padding: 3px 6px;
   border-radius: var(--radius-md);
@@ -86,9 +87,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 44px;
+  min-height: 40px;
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: 10px;
   color: var(--color-text-on-sidebar);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
@@ -108,8 +109,7 @@
 }
 .active,
 .active:hover {
-  background: var(--color-bg-sidebar-active);
-  box-shadow: inset 3px 0 0 var(--color-brand-500);
+  background: var(--color-bg-sidebar-active); /* a soft pill, no edge bar */
   color: var(--color-text-link);
   font-weight: var(--fw-semibold);
 }

@@ -28,7 +28,7 @@ const TABLE = {
 const FILTERS: FilterDef[] = [
   { key: 'status', label: 'Status', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'deactivated', label: 'Deactivated' }, { value: 'deleted', label: 'Deleted (pending removal)' }], placeholder: 'Active and deactivated' },
   { key: 'verified', label: 'Verification', type: 'select', options: [{ value: '1', label: 'Fully verified' }, { value: '0', label: 'Not fully verified' }] },
-  { key: 'account_type', label: 'Account', type: 'multiselect', options: [{ value: 'dog', label: 'Dog owner' }, { value: 'space', label: 'Host' }, { value: 'both', label: 'Both' }] },
+  { key: 'account_type', label: 'Account', type: 'multiselect', options: [{ value: 'dog', label: 'Dog owner' }, { value: 'space', label: 'Host' }, { value: 'both', label: 'Both' }, { value: 'none', label: 'Not set' }] },
   { key: 'user_type', label: 'Kind', type: 'select', options: [{ value: '2', label: 'Personal' }, { value: '1', label: 'Business' }] },
   { key: 'sign_in', label: 'Signs in with', type: 'multiselect', options: [{ value: '0', label: 'Email code' }, { value: '1', label: 'Google' }, { value: '2', label: 'Facebook' }, { value: '3', label: 'Apple' }] },
   { key: 'two_fa', label: 'Email code at sign-in', type: 'select', options: [{ value: '1', label: 'On' }, { value: '0', label: 'Off' }] },

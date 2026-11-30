@@ -52,7 +52,7 @@
 }
 .reasonLive {
   background: var(--color-success-50);
-  color: var(--color-success-700);
+  color: var(--badge-text-success, var(--color-success-700));
 }
 .reasonWarn {
   background: var(--color-warning-50);
@@ -107,6 +107,14 @@
   gap: var(--space-3) var(--space-5);
   margin: 0;
 }
+.factWide {
+  grid-column: 1 / -1;
+  max-width: 90ch;
+}
+.factWide dd {
+  line-height: var(--lh-normal);
+  white-space: pre-line;
+}
 .fact dt {
   font-size: var(--fs-xs);
   color: var(--color-text-muted);
@@ -158,8 +166,10 @@
 }
 .week li {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: 44px;
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border-subtle);
   font-size: var(--fs-sm);
@@ -167,8 +177,37 @@
 .week li:last-child {
   border-bottom: 0;
 }
+.weekDay {
+  flex: none;
+  min-width: 96px;
+  padding-top: 4px;
+  color: var(--color-text-heading);
+  font-weight: var(--fw-medium);
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.slot {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .closed {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-hover);
   color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
 }
 .counts {
   display: grid;

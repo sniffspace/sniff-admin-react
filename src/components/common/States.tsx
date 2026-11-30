@@ -12,16 +12,21 @@ export function PageSkeleton() {
     <div className={styles.pageSkeleton} data-skeleton="page" aria-hidden="true">
       <span className={`${styles.skeletonCell} ${styles.skeletonTitle}`} />
       <span className={`${styles.skeletonCell} ${styles.skeletonSubtitle}`} />
-      <div className={styles.skeletonGrid}>
-        <div className={styles.skeletonCard} data-skeleton-card>
-          <span className={`${styles.skeletonCell} ${styles.skeletonCardTitle}`} />
-          {lines(0, 6)}
+      {/* A record is a column of cards two across, so the skeleton fills the screen the same way and
+          the page does not jump when the record arrives (owner, 30 Nov 2026: the old one drew two
+          short cards and left the rest of the screen blank). */}
+      {[0, 1, 2].map((row) => (
+        <div className={styles.skeletonGrid} key={row}>
+          <div className={styles.skeletonCard} data-skeleton-card>
+            <span className={`${styles.skeletonCell} ${styles.skeletonCardTitle}`} />
+            {lines(row * 2, 6)}
+          </div>
+          <div className={styles.skeletonCard} data-skeleton-card>
+            <span className={`${styles.skeletonCell} ${styles.skeletonCardTitle}`} />
+            {lines(row * 2 + 1, 5)}
+          </div>
         </div>
-        <div className={styles.skeletonCard} data-skeleton-card>
-          <span className={`${styles.skeletonCell} ${styles.skeletonCardTitle}`} />
-          {lines(1, 4)}
-        </div>
-      </div>
+      ))}
     </div>
   );
 }

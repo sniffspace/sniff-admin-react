@@ -1,3 +1,4 @@
+import { ReadMore } from '@/components/common/ReadMore';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -153,7 +154,7 @@ export function SpaceReviews({ spaceId, canEdit }: { spaceId: number; canEdit: b
                   {r.anonymous ? <Badge tone="neutral">Anonymous to others</Badge> : null}
                 </span>
               </div>
-              {r.text ? <p className={styles.text}>{r.text}</p> : <p className="text-muted">No written review.</p>}
+              {r.text ? <ReadMore className={styles.text} text={r.text} lines={3} /> : <p className="text-muted">No written review.</p>}
               <div className={styles.reviewFoot}>
                 <span>
                   {r.reviewer ? <Link to={`/customers/${r.reviewer.id}`}>{r.reviewer.name}</Link> : 'Unknown'}

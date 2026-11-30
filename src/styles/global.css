@@ -36,6 +36,22 @@ h4 {
   font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
 }
+/* One heading scale for every screen (owner, 30 Nov 2026: heading sizes differed from page to page).
+   A heading with no class of its own used the browser's size - 22.5 px for a section title on the dog
+   record, 18 px on every other record. A component's own class still wins over these. */
+h1 {
+  font-size: var(--fs-3xl);
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: var(--fs-lg);
+}
+h3 {
+  font-size: var(--fs-base);
+}
+h4 {
+  font-size: var(--fs-sm);
+}
 a {
   color: var(--color-text-link);
   text-decoration: none;

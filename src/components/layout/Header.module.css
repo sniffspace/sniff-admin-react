@@ -29,7 +29,10 @@
 }
 .mobileLogo img {
   display: block;
+  flex: none;
   width: auto;
+  max-width: none;
+  object-fit: contain; /* the logo keeps its own proportions whatever box it is given */
   height: 34px;
   padding: 2px 6px;
   border-radius: var(--radius-md);

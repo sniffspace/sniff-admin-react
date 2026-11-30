@@ -6,7 +6,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 2px;
+  height: 3px;
   background: linear-gradient(90deg, transparent, var(--color-brand-500), transparent);
   background-size: 50% 100%;
   animation: slide 1s linear infinite;
@@ -75,7 +75,8 @@
   color: var(--color-text-link);
 }
 .muted {
-  color: var(--color-text-disabled);
+  /* An empty value's dash is content, so it must be readable in both themes (the disabled grey was 1.7:1 on white, 2.8:1 on dark). */
+  color: var(--color-text-placeholder);
 }
 .checkCell {
   width: 40px;
@@ -211,4 +212,11 @@
   color: var(--color-text-link);
   font-weight: var(--fw-medium);
   padding: 0;
+}
+
+/* While the list is being fetched again (sort, filter, next page) the old rows are dimmed, so it
+   is plain they are about to change. */
+.refetchBar ~ * tbody {
+  opacity: 0.55;
+  transition: opacity var(--dur-fast) var(--ease-out);
 }

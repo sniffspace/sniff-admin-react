@@ -1,3 +1,4 @@
+import { ReadMore } from '@/components/common/ReadMore';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -81,7 +82,7 @@ export default function ReviewDetailPage() {
         <Card title="What was written">
           <div className={styles.stack}>
             <Stars value={r.rating} size={20} />
-            {r.text ? <p className={styles.text}>{r.text}</p> : <p className="text-muted">Stars only - no written review.</p>}
+            {r.text ? <ReadMore className={styles.text} text={r.text} lines={6} /> : <p className="text-muted">Stars only - no written review.</p>}
             {r.anonymous ? <Badge tone="neutral">Shown to others as anonymous</Badge> : null}
           </div>
         </Card>

@@ -1,3 +1,4 @@
+import { ReadMore } from '@/components/common/ReadMore';
 import { DogPhoto } from './DogPhoto';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -67,7 +68,7 @@ export default function DogDetailPage() {
       {field('Energy level', dog.energylevel)}{field('Training level', dog.training_level)}
       {field('Desexed', dog.desexed ? 'Yes' : 'No')}{field('Socialised', dog.socialisation == null ? null : Number(dog.socialisation) === 1 ? 'Yes' : Number(dog.socialisation) === 0 ? 'No' : dog.socialisation)}
     </dl>
-      {dog.description ? <div className={styles.textBlock}><h3>About this dog</h3><p>{dog.description}</p></div> : null}
+      {dog.description ? <div className={styles.textBlock}><h3>About this dog</h3><ReadMore text={dog.description} /></div> : null}
       <div className={styles.textBlock}><h3>Behaviour traits</h3>{chips(dog.behaviourtraits)}</div>
       <div className={styles.textBlock}><h3>Favourite activities</h3>{chips(dog.favouriteactivities)}</div>
     </Card>

@@ -7,13 +7,13 @@
    ========================================================= */
 :root {
   /* ---- brand (the app's green) ---- */
-  --color-brand-700: #245631; /* primaryAccessible: text-on-light that passes AA */
-  --color-brand-600: #2b6536; /* primaryStrong: hover / pressed */
-  --color-brand-500: #387641; /* primary */
-  --color-brand-300: #96c439; /* successSoft */
-  --color-brand-200: #b6e2d0;
-  --color-brand-100: #dfefdf; /* primarySurfacePressed */
-  --color-brand-50: #eef6ed; /* primarySurface */
+  --color-brand-700: #166534; /* primaryAccessible: text-on-light that passes AA */
+  --color-brand-600: #166534; /* primaryStrong: hover / pressed */
+  --color-brand-500: #15803d; /* primary */
+  --color-brand-300: #86efac; /* successSoft */
+  --color-brand-200: #bbf7d0;
+  --color-brand-100: #dcfce7; /* primarySurfacePressed */
+  --color-brand-50: #f0fdf4; /* primarySurface */
 
   /* ---- status accents (from colors.accent / surface) ---- */
   --color-success-700: #047857;
@@ -44,36 +44,36 @@
   --color-invite-50: #fdebf2;
 
   /* ---- ink (text) and borders, from colors.text / colors.border ---- */
-  --color-ink-900: #192b24;
-  --color-ink-800: #142b20; /* heading */
-  --color-ink-700: #40534b; /* secondary */
-  --color-ink-600: #54655c; /* muted */
-  --color-ink-500: #63736a; /* subtle */
-  --color-ink-400: #69776f; /* placeholder */
-  --color-ink-300: #b3c1b9; /* border medium */
-  --color-ink-200: #d0dbd4; /* border default */
-  --color-ink-100: #e1e8e3; /* border subtle */
-  --color-ink-50: #f4f7f5; /* surface muted */
-  --color-ink-disabled: #c9c9c7;
+  --color-ink-900: #111827;
+  --color-ink-800: #1a2230; /* heading */
+  --color-ink-700: #374151; /* secondary */
+  --color-ink-600: #4b5563; /* muted */
+  --color-ink-500: #5f6b7a; /* subtle */
+  --color-ink-400: #667085; /* placeholder */
+  --color-ink-300: #c4cad3; /* border medium */
+  --color-ink-200: #dde1e7; /* border default */
+  --color-ink-100: #e9ecf0; /* border subtle */
+  --color-ink-50: #f6f7f9; /* surface muted */
+  --color-ink-disabled: #c5c9d0;
 
   /* ---- semantic surfaces ---- */
-  --color-bg-app: #eff3f2; /* a neutral canvas (modern ERP, owner 26 Nov 2026): white cards stand out, green is kept for actions and the active item */
+  --color-bg-app: #f4f6f8; /* a neutral canvas (modern ERP, owner 26 Nov 2026): white cards stand out, green is kept for actions and the active item */
   --color-bg-surface: #ffffff;
-  --color-bg-surface-raised: #feffff;
+  --color-bg-surface-raised: #ffffff;
   /* Light, app-like chrome (the old dark navy sidebar read as the old admin). */
-  --color-bg-sidebar: #f9fbf9;
+  --color-bg-sidebar: #ffffff;
   --color-bg-logo: transparent; /* the SniffSpace logo's dark lettering needs a light chip on dark */
-  --color-logo-chip: #f7fbf1; /* always light, in both themes */
+  --color-logo-chip: #ffffff; /* always light, in both themes */
   --color-text-on-brand: #ffffff; /* text on a green / red / coloured fill, both themes */
   /* The income chart, two series (dataviz validator: light PASS on white - lightness, chroma, CVD dE 22, normal dE 22). */
   --color-chart-commission: #76b041;
   --color-chart-sales: #3d6b22;
-  --color-bg-sidebar-active: #e0eee2;
-  --color-bg-glass: rgba(249, 252, 250, 0.94);
+  --color-bg-sidebar-active: #ecfdf3;
+  --color-bg-glass: rgba(255, 255, 255, 0.88);
   --color-bg-input: #ffffff;
-  --color-bg-hover: #f0f5f2;
-  --color-bg-selected: #e3f0e6;
-  --color-overlay: rgba(0, 0, 0, 0.45);
+  --color-bg-hover: #f2f4f7;
+  --color-bg-selected: #ecfdf3;
+  --color-overlay: rgba(15, 23, 42, 0.48);
 
   --color-border: var(--color-ink-200);
   --color-border-strong: var(--color-ink-300);
@@ -85,12 +85,12 @@
   --color-text-muted: var(--color-ink-600);
   --color-text-placeholder: var(--color-ink-400);
   --color-text-disabled: var(--color-ink-disabled);
-  --color-text-inverse: #feffff;
+  --color-text-inverse: #ffffff;
   --color-text-link: var(--color-brand-700);
-  --color-text-on-sidebar: #354a41;
-  --color-text-on-sidebar-strong: #101828;
+  --color-text-on-sidebar: #374151;
+  --color-text-on-sidebar-strong: #111827;
 
-  --color-focus-ring: rgba(56, 118, 65, 0.26);
+  --color-focus-ring: rgba(21, 128, 61, 0.24);
 
   /* ---- typography (Poppins, as the app) ---- */
   --font-body: 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -134,9 +134,9 @@
 
   /* ---- shadows ---- */
   /* Soft, layered depth - the app's card shadow (0 6 18 / 8%) and Apple-like elevation. */
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-sm: 0 1px 2px rgba(23, 51, 35, 0.04), 0 4px 12px -6px rgba(23, 51, 35, 0.14);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.08);
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -6px rgba(16, 24, 40, 0.12);
+  --shadow-md: 0 8px 24px -6px rgba(16, 24, 40, 0.12);
   --shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, 0.18);
 
   /* ---- motion ---- */
@@ -151,40 +151,50 @@
   --content-max-width: none; /* the content fills the width beside the sidebar (owner, 26 Nov 2026: no blank space left and right) */
   --table-row-height: 48px;
 
-  --color-bg-subtle: #f3f6f4;
-  --color-table-heading: #eef3ef;
+  --color-bg-subtle: #f6f7f9;
+  /* The conversation view, drawn like a messaging app: wallpaper, received and sent bubbles. */
+  --color-chat-wallpaper: #efeae2;
+  --color-chat-in: #ffffff;
+  --color-chat-out: #d9fdd3;
+  --color-chat-chip: #ffffff;
+  --color-chat-name-in: #0f766e;
+  --color-chat-name-out: #166534;
+  --color-chat-tick: #0b7fb8;
+  --color-chat-meta-out: #4b5563;
+  --shadow-chat: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  --color-table-heading: #f8f9fb;
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --color-bg-app: #101714;
-  --color-bg-surface: #19231e;
-  --color-bg-surface-raised: #1d2521;
-  --color-bg-sidebar: #141e18;
+  --color-bg-app: #0e1116;
+  --color-bg-surface: #171b21;
+  --color-bg-surface-raised: #1c2128;
+  --color-bg-sidebar: #12151a;
   --color-bg-logo: var(--color-logo-chip);
   /* Dark has its own step (validator: dark PASS on #171d1a - CVD dE 29.8, normal dE 31, contrast >= 3:1). */
   --color-chart-sales: #3d8bff;
-  --color-bg-sidebar-active: #24412d;
-  --color-bg-glass: rgba(21, 31, 25, 0.94);
-  --color-text-on-sidebar: #d2d7cf;
+  --color-bg-sidebar-active: #143222;
+  --color-bg-glass: rgba(18, 21, 26, 0.9);
+  --color-text-on-sidebar: #cfd4dc;
   --color-text-on-sidebar-strong: #ffffff;
-  --color-bg-input: #121c16;
-  --color-bg-hover: #223028;
-  --color-bg-selected: #254331;
+  --color-bg-input: #11151a;
+  --color-bg-hover: #222830;
+  --color-bg-selected: #143222;
   --color-overlay: rgba(0, 0, 0, 0.6);
 
-  --color-border: #3a4b40;
-  --color-border-strong: #516556;
-  --color-border-subtle: #2b3930;
+  --color-border: #343b45;
+  --color-border-strong: #4a5360;
+  --color-border-subtle: #262c34;
 
-  --color-text-primary: #f3f5f1;
+  --color-text-primary: #f2f4f7;
   --color-text-heading: #ffffff;
-  --color-text-secondary: #d2dfd5;
-  --color-text-muted: #a9baae;
-  --color-text-placeholder: #a6b6aa;
-  --color-text-disabled: #5b625a;
-  --color-text-inverse: #0f1412;
-  --color-text-link: #b1e2ad;
+  --color-text-secondary: #d3d8df;
+  --color-text-muted: #a8b0bb;
+  --color-text-placeholder: #a3abb6;
+  --color-text-disabled: #5a626d;
+  --color-text-inverse: #0e1116;
+  --color-text-link: #86efac;
 
   --badge-text-warning: #ffd166;
   --badge-text-info: #99c2ff;
@@ -196,8 +206,8 @@
   --color-danger-50: #2a1414;
   --color-warning-50: #2a2010;
   --color-info-50: #121d2e;
-  --color-brand-50: #16211a;
-  --color-brand-100: #1b2a1e;
+  --color-brand-50: #0f2318;
+  --color-brand-100: #143222;
   --color-calendar-50: #0f2320;
   --color-message-50: #1a1930;
   --color-invite-50: #2b121c;
@@ -207,14 +217,23 @@
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
 
-  --color-table-heading: #202d25;
-  --color-bg-subtle: #1e2b23;
-  --color-ink-50: #1e2b23;
-  --color-ink-100: #28372e;
-  --color-ink-200: #3c5042;
-  --color-ink-300: #4e6355;
-  --color-brand-700: #acdba7;
-  --color-brand-600: #396d44;
-  --color-brand-500: #3c7748;
+  --color-table-heading: #1c2128;
+  --color-chat-wallpaper: #0b141a;
+  --color-chat-in: #202c33;
+  --color-chat-out: #005c4b;
+  --color-chat-chip: #182229;
+  --color-chat-name-in: #53d6c7;
+  --color-chat-name-out: #a5f3c4;
+  --color-chat-tick: #53bdeb;
+  --color-chat-meta-out: #cfe9e2;
+  --shadow-chat: 0 1px 0.5px rgba(0, 0, 0, 0.4);
+  --color-bg-subtle: #1c2128;
+  --color-ink-50: #1c2128;
+  --color-ink-100: #262c34;
+  --color-ink-200: #3a424d;
+  --color-ink-300: #4d5663;
+  --color-brand-700: #86efac;
+  --color-brand-600: #166534;
+  --color-brand-500: #15803d;
   color-scheme: dark;
 }

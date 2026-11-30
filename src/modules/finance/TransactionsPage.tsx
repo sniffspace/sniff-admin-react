@@ -115,7 +115,7 @@ export default function TransactionsPage() {
       </nav>
       {guestView ? <Movements ledgerColumns /> : <>
       {list.data ? (
-        <div className={financeStyles.figures} aria-label="Transaction totals">
+        <div className={financeStyles.figures} role="group" aria-label="Transaction totals">
           <StatCard label="Transactions" value={list.data.total.toLocaleString('en-AU')} icon={<Receipt size={18} />} />
           <StatCard label="Credits" value={formatMoney(list.data.summary.credits_cents)} icon={<ArrowDownLeft size={18} />} tone="success" />
           <StatCard label="Debits" value={formatMoney(list.data.summary.debits_cents)} icon={<ArrowUpRight size={18} />} />

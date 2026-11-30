@@ -54,6 +54,8 @@ describe('GlobalLoader', () => {
     mount(<Page />);
     act(() => vi.advanceTimersByTime(600));
     expect(screen.queryByRole('progressbar')).toBeNull();
+    /* Owner, 30 Nov 2026: a loader whenever the server is doing anything - a read shows the slim top bar. */
+    expect(screen.getByTestId('server-bar')).toBeInTheDocument();
   });
 
   it('shows while something is being saved', () => {
@@ -66,6 +68,7 @@ describe('GlobalLoader', () => {
     mount(<Page silent />);
     act(() => vi.advanceTimersByTime(600));
     expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByTestId('server-bar')).toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+import { ReadMore } from '@/components/common/ReadMore';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,10 +31,13 @@ type Tab = (typeof TABS)[number]['key'];
 const TAB_KEYS: readonly string[] = TABS.map((t) => t.key);
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  /* A long written answer takes the full width under the short facts: in one narrow column it made
+     a tall strip of text with a blank area beside it (owner, 30 Nov 2026). */
+  const long = typeof value === 'string' && value.length > 80;
   return (
-    <div className={styles.fact}>
+    <div className={long ? `${styles.fact} ${styles.factWide}` : styles.fact}>
       <dt>{label}</dt>
-      <dd>{value === '' || value === null || value === undefined ? <span className="text-muted">—</span> : value}</dd>
+      <dd>{value === '' || value === null || value === undefined ? <span className="text-muted">—</span> : long ? <ReadMore text={value} /> : value}</dd>
     </div>
   );
 }
@@ -57,7 +61,7 @@ function TextBlock({ title, text }: { title: string; text: string }) {
     <div className={styles.textBlock}>
       <h3>{title}</h3>
       {/* Stored text is shown as text: line breaks kept, nothing interpreted as markup. */}
-      <p className={styles.text}>{text.replace(/<br\s*\/?>/gi, '\n')}</p>
+      <ReadMore className={styles.text} text={text.replace(/<br\s*\/?>/gi, '\n')} />
     </div>
   );
 }
@@ -255,8 +259,14 @@ export default function SpaceDetailPage() {
             <ul className={styles.week}>
               {calendar.weekly.map((d) => (
                 <li key={d.day}>
-                  <span>{d.day}</span>
-                  {d.open && d.times.length ? <span>{d.times.map((t) => `${t.from}–${t.to}`).join(', ')}</span> : <span className={styles.closed}>{d.open ? 'Open (no times saved)' : 'Closed'}</span>}
+                  <span className={styles.weekDay}>{d.day}</span>
+                  {/* Each opening is its own chip, so a day with several openings wraps into tidy rows
+                      and a closed day is plain at a glance (owner, 30 Nov 2026). */}
+                  {d.open && d.times.length ? (
+                    <span className={styles.slots}>
+                      {d.times.map((t) => <span className={styles.slot} key={`${t.from}-${t.to}`}>{`${t.from}–${t.to}`}</span>)}
+                    </span>
+                  ) : <span className={styles.closed}>{d.open ? 'Open (no times saved)' : 'Closed'}</span>}
                 </li>
               ))}
             </ul>

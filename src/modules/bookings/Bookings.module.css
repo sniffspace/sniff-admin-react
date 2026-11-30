@@ -304,7 +304,7 @@
   color: var(--color-brand-700);
 }
 .debit {
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger, var(--color-danger-700)); /* the lighter red on dark, as badges use */
 }
 .chatLine {
   display: flex;

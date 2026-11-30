@@ -13,7 +13,7 @@
   color: var(--color-text-secondary);
 }
 .required {
-  color: var(--color-danger-600);
+  color: var(--badge-text-danger, var(--color-danger-600)); /* the lighter red on dark, as badges use */
 }
 .hint {
   font-size: var(--fs-xs);
