@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CalendarCheck, UserRound } from 'lucide-react';
 import type { ColumnDef, RowActionDef } from '@/types';
 import { Card, PageHead } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
-import { DateTimeStack } from '@/components/common/DateTimeStack';
-import { formatNumber, formatWallClock } from '@/lib/format';
+
+import { formatNumber } from '@/lib/format';
 import { bookingKeys, bookingsApi } from './api';
 import type { BookingGuest } from './api';
 import styles from './Bookings.module.css';
@@ -46,7 +48,7 @@ export default function GuestBookingsPage() {
     { key: 'account_no', label: 'Account number', width: '170px', render: (g) => g.account_no || <span className="text-muted">—</span> },
     { key: 'state', label: 'State', width: '100px', render: (g) => g.state || <span className="text-muted">—</span> },
     { key: 'postcode', label: 'Postcode', width: '110px', render: (g) => g.postcode || <span className="text-muted">—</span> },
-    { key: 'joined', label: 'Joined', sortable: true, width: '150px', render: (g) => (g.joined ? <DateTimeStack text={formatWallClock(g.joined)} /> : <span className="text-muted">—</span>) },
+    { key: 'joined', label: 'Joined', sortable: true, width: '150px', render: (g) => (g.joined ? <Timestamp value={g.joined} wall stack /> : <span className="text-muted">—</span>) },
     {
       key: 'total_bookings',
       label: 'Total bookings',
@@ -68,6 +70,7 @@ export default function GuestBookingsPage() {
   return (
     <>
       <PageHead title="Guest booking list" subtitle="Every guest who holds a booking, most bookings first." crumbs={[{ label: 'Bookings' }, { label: 'Guest booking list' }]} />
+      <IdentityAccessBar />
       <div className={styles.filters}>
       <FilterPanel
         search={<SearchInput value={table.search} onChange={table.setSearch} label="Search guests" placeholder="First name, customer ID or account number" />}

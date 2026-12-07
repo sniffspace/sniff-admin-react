@@ -15,7 +15,8 @@ import type { Permission } from '@/types';
  *
  * The screen must show the masked values it is given, offer the code, walk the
  * admin through it, and only then ask the server again. The flow runs on a
- * customer's own page: lists stay masked even after the code (owner, 26 Nov 2026). The 30-minute window,
+ * customer's own page; once entered, lists and filters show real details too until the window ends (owner,
+ * 4 Dec 2026, replacing the 26 Nov rule). The 30-minute window,
  * the code itself and what the server refuses are proven on the server side
  * (node-admin identity-access-qc / identity-masking-qc).
  */
@@ -327,10 +328,12 @@ const walk = (dir: string): string[] =>
     return statSync(full).isDirectory() ? walk(full) : [full];
   });
 
-/* Owner, 26 Nov 2026: lists, exports and pickers stay masked even after the code, as in myAdmin. The bar offers
-   the code, so it sits on each record's own page and in the payout dialogs - never on a list, where entering the
-   code would reveal nothing. */
-it('the access bar is on every record page and in the payout dialogs, and on no list page', () => {
+/* Owner, 4 Dec 2026: once the code is entered real details show everywhere - lists and filters too - until the
+   window ends, so the bar that offers the code (and hides them again) is on every list that shows people or codes as
+   well as on each record's own page and in the payout dialogs ("Real details are hidden - it shows on the listing
+   too, right?"). The finance pages are not listed here: their server side is changed by the finance work, which
+   decides where their bar goes. */
+it('the access bar is on every record page, in the payout dialogs and on every list that shows people or codes', () => {
   const records = [
     'customers/CustomerDetailPage.tsx',
     'customers/CustomerEditPage.tsx',
@@ -351,25 +354,31 @@ it('the access bar is on every record page and in the payout dialogs, and on no 
     'access/AdminUsersPage.tsx',
     'bookings/BookingsPage.tsx',
     'bookings/BookingCalendarPage.tsx',
+    'bookings/GuestBookingsPage.tsx',
     'spaces/SpacesPage.tsx',
+    'spaces/SpaceLogsPage.tsx',
     'dogs/DogsPage.tsx',
-    'chat/ChatPage.tsx',
+    'chat/ChatWorkspace.tsx',
     'coupons/CouponsPage.tsx',
     'gift-cards/GiftCardsPage.tsx',
     'space-alerts/SpaceAlertsPage.tsx',
     'reviews/ReviewsPage.tsx',
-    'finance/HostPayoutsPage.tsx',
-    'finance/TransactionsPage.tsx',
   ];
   const root = join(process.cwd(), 'src/modules');
   const has = (file: string) => readFileSync(join(root, file), 'utf8').includes('<IdentityAccessBar');
   expect(records.filter((file) => !has(file))).toEqual([]);
-  expect(lists.filter(has)).toEqual([]);
+  expect(lists.filter((file) => !has(file))).toEqual([]);
   expect(walk(root).filter((f) => f.endsWith('IdentityAccessBar.tsx')).length).toBe(1);
 });
 
-it('the bar says lists and exports stay masked, so nobody expects a list to change', () => {
-  const source = readFileSync(join(process.cwd(), 'src/modules/identity/IdentityAccessBar.tsx'), 'utf8');
-  expect(source).toMatch(/Lists and exports (always )?stay masked/);
-  expect(source).not.toMatch(/(shown in full|see them) on every screen/);
+it('the bar and the code dialog say real details show everywhere - lists and filters too - and that downloaded files stay masked (owner, 4 Dec 2026)', () => {
+  const read = (file: string) => readFileSync(join(process.cwd(), 'src/modules/identity', file), 'utf8');
+  const bar = read('IdentityAccessBar.tsx');
+  expect(bar).toMatch(/shown in full everywhere - on each record’s own page, in lists and in filters/);
+  expect(bar).toMatch(/see them in full everywhere - records, lists and filters - for 30 minutes/);
+  expect(bar).toMatch(/Downloaded files \(exports\) (always )?stay masked/);
+  expect(bar).not.toMatch(/Lists and exports (always )?stay masked|as in myAdmin/);
+  const dialog = read('IdentityAccessDialog.tsx');
+  expect(dialog).toMatch(/everywhere for 30 minutes - records, lists and filters\. Downloaded files stay masked\./);
+  for (const source of [bar, dialog]) expect(source).not.toMatch(/on each record's own page\.`/);
 });

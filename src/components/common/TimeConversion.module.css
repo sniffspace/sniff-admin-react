@@ -1,0 +1,43 @@
+/* The time and full date keep their own columns at every viewport width. */
+.card {
+  box-sizing: border-box;
+  width: min(29rem, calc(100% - 16px));
+  max-width: calc(100% - 16px);
+  padding: var(--space-3);
+}
+.title {
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-heading);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.table :is(th, td) {
+  padding: 5px var(--space-1);
+  vertical-align: middle;
+}
+.clock { width: 100%; text-align: start; font-weight: var(--fw-regular); }
+.clockLabel { display: grid; grid-template-columns: 4.9rem minmax(0, 1fr); align-items: baseline; gap: 0 5px; }
+.code { color: var(--color-text-heading); font-weight: var(--fw-semibold); white-space: nowrap; }
+.note { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.time, .date { text-align: end; white-space: nowrap; }
+.time { color: var(--color-text-primary); }
+.date { color: var(--color-text-secondary); }
+.here > * { background: var(--color-bg-sidebar-active); }
+.here .clock { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.here .date { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.divider > * { border-top: 1px solid var(--color-border-subtle); }
+@media (max-width: 28rem) {
+  .card { padding: var(--space-2); }
+  .clockLabel { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .table :is(th, td) { padding-block: 4px; }
+}

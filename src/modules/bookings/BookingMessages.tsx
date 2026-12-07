@@ -1,9 +1,9 @@
 import { useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui';
-import { ErrorState } from '@/components/common/States';
-import { SpaceTime } from '@/components/common/SpaceTime';
-import { formatDateTime } from '@/lib/format';
+import { ErrorState, ContentSkeleton } from '@/components/common/States';
+
 import { bookingsApi } from './api';
 import styles from './Bookings.module.css';
 
@@ -17,10 +17,10 @@ export function BookingMessages({ id }: { id: number }) {
   });
   if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>View messages</Button>;
   const rows = messages.data?.pages.flatMap(page => page.rows) ?? [];
-  return <div aria-label="Messages">
-    {messages.isPending ? <p role="status">Loading messages…</p> : null}
+  return <div role="group" aria-label="Messages">
+    {messages.isPending ? <ContentSkeleton shape="messages" label="Loading messages…" /> : null}
     {rows.length ? <ol className={styles.plainList}>
-      {rows.map(m => <li key={m.id}><strong>{m.sender}</strong> <small>{formatDateTime(m.sent_at)}</small><SpaceTime text={m.sent_space_time} />
+      {rows.map(m => <li key={m.id}><strong>{m.sender}</strong> <small>{<Timestamp value={m.sent_at} />}</small>
         <p>{m.deleted_at ? 'This message was deleted.' : m.text}</p>
         {!m.deleted_at && /^https?:\/\//i.test(m.image) ? <a href={m.image} target="_blank" rel="noreferrer">View attachment</a> : null}</li>)}
     </ol> : !messages.isPending && !messages.error ? <p>No messages recorded.</p> : null}

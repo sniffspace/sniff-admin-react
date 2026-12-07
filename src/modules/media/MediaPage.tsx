@@ -8,12 +8,13 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
+import { RowLegend } from '@/components/common/RowLegend';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { formatDay } from '@/lib/format';
 import { messageOf } from '@/lib/http';
-import { mediaApi, mediaKeys } from './api';
+import { MEDIA_STATUS, mediaApi, mediaKeys, mediaStatus } from './api';
 import type { MediaItem } from './api';
 import styles from './Media.module.css';
 
@@ -50,7 +51,8 @@ export default function MediaPage() {
     onError: (error) => toast.error('The item was not deleted', messageOf(error)),
   });
 
-  const open = (item: MediaItem) => `/marketing/media/${item.id}/edit`;
+  /* Every row opens the item's own page, as in the other modules; Edit is one step further. */
+  const open = (item: MediaItem) => `/marketing/media/${item.id}`;
   const columns: ColumnDef<MediaItem>[] = [
     { key: 'id', label: 'ID', sortable: true, width: '80px' },
     {
@@ -60,7 +62,7 @@ export default function MediaPage() {
       render: (item) => (
         <span className={styles.titleCell}>
           {item.image_url ? <img className={styles.thumb} src={item.image_url} alt="" loading="lazy" /> : <span className={styles.thumbEmpty}><ImageOff size={18} aria-hidden="true" /></span>}
-          {canEdit ? <Link to={open(item)}>{item.name}</Link> : <span>{item.name}</span>}
+          <Link to={open(item)}>{item.name}</Link>
         </span>
       ),
     },
@@ -72,16 +74,17 @@ export default function MediaPage() {
     },
     { key: 'publish_date', label: 'Published', sortable: true, width: '130px', render: (item) => (item.publish_date ? formatDay(item.publish_date) : <span className="text-muted">—</span>) },
     { key: 'sort_order', label: 'Sort order', sortable: true, width: '120px', align: 'right' },
-    { key: 'enabled', label: 'Status', sortable: true, width: '120px', render: (item) => <Badge tone={item.enabled ? 'success' : 'neutral'} dot>{item.enabled ? 'Shown' : 'Hidden'}</Badge> },
+    { key: 'enabled', label: 'Status', sortable: true, width: '120px', render: (item) => <Badge tone={mediaStatus(item).tone} dot>{mediaStatus(item).label}</Badge> },
   ];
   const actions: RowActionDef<MediaItem>[] = canEdit
     ? [
-        { key: 'edit', label: 'Edit', icon: <Pencil size={16} aria-hidden="true" />, to: open },
+        { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: open },
+        { key: 'edit', label: 'Edit', icon: <Pencil size={16} aria-hidden="true" />, to: (item) => `${open(item)}/edit` },
         { key: 'hide', label: 'Hide from the app', icon: <EyeOff size={16} aria-hidden="true" />, show: (item) => item.enabled, onSelect: (item) => status.mutate(item) },
         { key: 'show', label: 'Show in the app', icon: <Eye size={16} aria-hidden="true" />, show: (item) => !item.enabled, onSelect: (item) => status.mutate(item) },
         { key: 'delete', label: 'Delete', icon: <Trash2 size={16} aria-hidden="true" />, tone: 'danger', onSelect: (item) => setToDelete(item) },
       ]
-    : [];
+    : [{ key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: open }];
 
   return (
     <>
@@ -99,6 +102,7 @@ export default function MediaPage() {
           onChange={table.setFilter}
           onClear={table.clearFilters}
           activeCount={table.activeFilterCount}
+          aside={<RowLegend items={Object.values(MEDIA_STATUS)} />}
         />
       </div>
       <Card flush>
@@ -115,6 +119,7 @@ export default function MediaPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={actions}
+          rowTone={(item) => mediaStatus(item).tone}
           emptyTitle="No media items yet"
           emptyMessage="Add the first press item with “Add media item”."
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}

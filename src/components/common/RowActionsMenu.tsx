@@ -24,7 +24,7 @@ const EDGE = 8;
  * stays usable from the sticky actions column. It opens upwards when there is
  * no room below, and closes on Escape, an outside click, scroll or resize.
  */
-export function RowActionsMenu({ rowId, items }: { rowId: Id; items: RowMenuItem[] }) {
+export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}` }: { rowId: Id; items: RowMenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -40,7 +40,8 @@ export function RowActionsMenu({ rowId, items }: { rowId: Id; items: RowMenuItem
     if (!open || !buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
     const height = menuRef.current?.offsetHeight ?? 0;
-    const right = Math.max(EDGE, window.innerWidth - rect.right);
+    const width = menuRef.current?.offsetWidth ?? 0;
+    const right = Math.max(EDGE, Math.min(window.innerWidth - rect.right, window.innerWidth - width - EDGE));
     const roomBelow = window.innerHeight - rect.bottom - EDGE;
     if (height && roomBelow < height + MENU_GAP && rect.top > roomBelow) setPlace({ bottom: window.innerHeight - rect.top + MENU_GAP, right });
     else setPlace({ top: rect.bottom + MENU_GAP, right });
@@ -87,7 +88,7 @@ export function RowActionsMenu({ rowId, items }: { rowId: Id; items: RowMenuItem
         ref={buttonRef}
         type="button"
         className={styles.menuButton}
-        aria-label={`Actions for row ${rowId}`}
+        aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
@@ -103,7 +104,7 @@ export function RowActionsMenu({ rowId, items }: { rowId: Id; items: RowMenuItem
               ref={menuRef}
               className={styles.menu}
               role="menu"
-              aria-label={`Actions for row ${rowId}`}
+              aria-label={label}
               style={{ position: 'fixed', top: place?.top, bottom: place?.bottom, right: place?.right ?? 0, visibility: place ? 'visible' : 'hidden' }}
             >
               {items.map((item) => (

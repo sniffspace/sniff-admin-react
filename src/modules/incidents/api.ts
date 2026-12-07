@@ -1,6 +1,6 @@
 import { upperFirst } from '@/lib/format';
 import { http } from '@/lib/http';
-import type { ListResult } from '@/types';
+import type { ListResult, RowTone, StatusDef } from '@/types';
 
 export const statuses = ['new','reviewed','closed'] as const;
 export type IncidentStatus = typeof statuses[number];
@@ -20,3 +20,9 @@ export const incidents = {
   export:(params:Params)=>http.download('/incident-reports/export.csv',{params}),
   file:(id:number,file:number)=>http.download('/incident-reports/'+id+'/files/'+file),
 };
+
+/** The colour of each incident report status, for its badge, its list row and the colour key (owner, 3 Dec 2026). */
+export const INCIDENT_TONE: Record<IncidentStatus, RowTone> = { new: 'warning', reviewed: 'info', closed: 'success' };
+
+/** Every status an incident report can have, in order, with its word and colour. */
+export const INCIDENT_STATUS: readonly StatusDef[] = statuses.map((s) => ({ label: statusLabel(s), tone: INCIDENT_TONE[s] }));

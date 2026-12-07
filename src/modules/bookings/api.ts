@@ -1,13 +1,14 @@
 import type { ChatMessage } from '@/modules/chat/api';
 import { http } from '@/lib/http';
-import type { BadgeTone, Id, ListResult } from '@/types';
+import type { BadgeTone, Id, ListResult, StatusDef } from '@/types';
 
 export type BookingStatus = 'upcoming' | 'completed' | 'cancelled' | 'other';
 export type PaymentKind = 'card' | 'paypal' | 'wallet' | 'free' | 'unknown';
 export type CancelledBy = 'guest' | 'host' | 'admin' | 'unknown';
 
 /** masked = no access code yet (the booking's stored masked copies); the rest after one. */
-export type BookingIdentityState = 'masked' | 'ok' | 'unavailable' | 'missing' | 'unreadable';
+/* 'pending': after the access code, still being read by the server - the masked copy shows for a moment. */
+export type BookingIdentityState = 'masked' | 'pending' | 'ok' | 'unavailable' | 'missing' | 'unreadable';
 
 export interface BookingPerson {
   id: number;
@@ -15,6 +16,38 @@ export interface BookingPerson {
   email: string | null;
   identity: BookingIdentityState;
 }
+
+/** Who bought a gift card: the guest, an admin (a card issued from the admin), another account, or a buyer without one. */
+export interface GiftCardBuyer {
+  kind: 'guest' | 'admin' | 'account' | 'no_account';
+  id: number | null;
+  /** First name and masked surname (in full on a booking's own page after the access code); null when not recorded. */
+  name: string | null;
+}
+
+/** The gift card that paid for a booking, and what the card's own history records for that booking. */
+export interface BookingGiftCard {
+  kind: 'gift';
+  label: string;
+  /** The booking's own record of what the card paid. */
+  amount_cents: number;
+  /** missing = the booking names a card that is not there; code is masked in every list. */
+  card: { id: number | null; code: string | null; bought_by: GiftCardBuyer | null; missing: boolean };
+  /** What the card's history records for this booking: used from it, and put back on it; null = nothing recorded. */
+  history: { used_cents: number; restored_cents: number } | null;
+  /** True when the booking's amount is what the card's history says this booking used. */
+  matches: boolean;
+}
+
+/** A coupon (or a discount rule) behind a booking's discount. */
+export interface BookingCoupon {
+  kind: 'coupon';
+  label: string;
+  amount_cents: number;
+  title: string;
+}
+
+export type BookingDiscount = BookingGiftCard | BookingCoupon;
 
 export interface BookingRow {
   id: Id;
@@ -32,6 +65,8 @@ export interface BookingRow {
   cancelled_by: CancelledBy | null;
   total_cents: number;
   discount_cents: number;
+  /** The gift card or coupon behind discount_cents; null when the booking had no discount. */
+  discount?: BookingDiscount | null;
   paid_cents: number;
   wallet_cents: number;
   payment: PaymentKind;
@@ -46,7 +81,10 @@ export interface BookingRow {
   host_reviewed: boolean;
 }
 
+export type BookingStatusTab = { key: '' | Exclude<BookingStatus, 'other'>; label: string; count: number };
+
 export interface BookingList extends ListResult<BookingRow> {
+  status_tabs: BookingStatusTab[];
   counts: Record<BookingStatus, number>;
   all_count: number;
   identity_revealed: boolean;
@@ -62,8 +100,10 @@ export interface CalendarDayCount {
 }
 export interface CalendarCount { key: Exclude<BookingStatus, 'other'>; label: string; count: number }
 export interface CalendarMonth {
-  cells: ({ date: string; number: number; counts: CalendarCount[] } | null)[];
-  status_tabs: { key: string; label: string; count: number }[];
+  navigation: { title: string; previous_month: string | null; next_month: string | null; today_month: string; default_day: string };
+  weeks: CalendarMonth['cells'][];
+  cells: ({ date: string; number: number; counts: CalendarCount[]; label: string; outside_range: boolean } | null)[];
+  status_tabs: BookingStatusTab[];
   month: string;
   days: CalendarDayCount[];
   totals: { upcoming: number; completed: number; cancelled: number };
@@ -71,6 +111,7 @@ export interface CalendarMonth {
   today: string;
 }
 export interface CalendarDay {
+  status_tabs: BookingStatusTab[];
   status_counts: CalendarCount[];
   shown: number;
   date: string;
@@ -154,6 +195,8 @@ export interface BookingRecord {
     payment_reference: string;
     host_earns_cents: number;
     gift_card_cents: number;
+    /** The card that paid, with its history; null when no gift card was used. */
+    gift_card?: BookingGiftCard | null;
     sniffspace_keeps_cents: number;
   };
   cancellation: { by: CancelledBy; by_label: string; who: BookingPerson | null; reason: string } | null;
@@ -453,7 +496,41 @@ export const toCents = (text: string): number | null => {
   return Number(whole) * 100 + Number(part.padEnd(2, '0'));
 };
 
-export const STATUS_TONE: Record<BookingStatus, BadgeTone> = { upcoming: 'info', completed: 'success', cancelled: 'danger', other: 'neutral' };
+/** Every status a booking can have: the server's status_label words, and the colour of the badge, the list row and the colour key (owner, 3 Dec 2026). */
+export const BOOKING_STATUS: Record<BookingStatus, StatusDef> = {
+  upcoming: { label: 'Upcoming', tone: 'info' },
+  completed: { label: 'Completed', tone: 'success' },
+  cancelled: { label: 'Cancelled', tone: 'danger' },
+  other: { label: 'Unknown status', tone: 'neutral' },
+};
+export const STATUS_TONE: Record<BookingStatus, BadgeTone> = {
+  upcoming: BOOKING_STATUS.upcoming.tone,
+  completed: BOOKING_STATUS.completed.tone,
+  cancelled: BOOKING_STATUS.cancelled.tone,
+  other: BOOKING_STATUS.other.tone,
+};
+
+/**
+ * The Booking Log's statuses (the old site's words, as the server sends them), in the order a booking
+ * meets them, each in the colour of the booking status it leads to: paid = upcoming (blue), completed
+ * (green), cancelled (red); still paying is amber and a payment that stopped is grey (owner, 3 Dec 2026).
+ */
+export const BOOKING_LOG_STATUS: readonly StatusDef[] = [
+  { label: 'Processing', tone: 'warning' },
+  { label: 'Payment Done', tone: 'info' },
+  { label: 'Booking Completed', tone: 'success' },
+  { label: 'Booking Cancel', tone: 'danger' },
+  { label: 'Payment Cancel', tone: 'neutral' },
+];
+
+/**
+ * The colour of a Booking Log line; a line the log does not know (e.g. "Status changed") gets none, so
+ * no colour ever claims a meaning the key does not give.
+ *
+ * @param {string} label - The line's status words.
+ * @returns {StatusDef['tone'] | undefined} Its colour, if it is a known status.
+ */
+export const bookingLogTone = (label: string): StatusDef['tone'] | undefined => BOOKING_LOG_STATUS.find((s) => s.label === label)?.tone;
 
 /** "09:00 am" -> "9:00 AM" (the app's booking times). */
 export const visitTime = (label: string) =>

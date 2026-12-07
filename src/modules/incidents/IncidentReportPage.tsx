@@ -1,4 +1,6 @@
+import { SpaceTime } from '@/components/common/SpaceTime';
 import { EmailLink, PhoneLink } from '@/components/common/Contact';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useRef, useState } from 'react';
 import { CalendarDays, ClipboardPlus, Clock3, Download, FileText, Hash, LockKeyhole, MapPin } from 'lucide-react';
 import { Link, useParams } from 'react-router';
@@ -6,11 +8,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, PageHead, selectClassName } from '@/components/ui';
 import { PawLoader } from '@/components/common/PawLoader';
 import { ErrorState } from '@/components/common/States';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
 import { useAuth } from '@/context/useAuth';
 import { messageOf, saveFile } from '@/lib/http';
-import { formatDateTime, formatDay, formatWallClock, upperFirst } from '@/lib/format';
+import { formatDay, upperFirst } from '@/lib/format';
 import { toast } from '@/hooks/useToast';
 import { incidents, statusLabel, statuses, type IncidentDetail, type IncidentStatus } from './api';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
@@ -121,7 +122,7 @@ export default function IncidentReportPage() {
             <div><dt><CalendarDays />Incident date</dt><dd>{report.incident_date ? formatDay(report.incident_date) : '—'}</dd></div>
             <div><dt><MapPin />Space</dt><dd>{report.space_id && can('spaces.view') ? <Link to={'/spaces/' + report.space_id}>{upperFirst(report.space_name) || 'Space #' + report.space_id}</Link> : upperFirst(report.space_name) || '—'}</dd></div>
             <div><dt><Hash />Booking number</dt><dd>{report.booking_id && can('bookings.view') ? <Link to={'/bookings/' + report.booking_id}>{booking}</Link> : booking}</dd></div>
-            <div><dt><Clock3 />Submitted</dt><dd>{report.created_date ? formatWallClock(report.created_date) : '—'}<SpaceTime text={report.created_space_time} /></dd></div>
+            <div><dt><Clock3 />Submitted</dt><dd>{report.created_date ? <Timestamp value={report.created_date} wall /> : '—'}<SpaceTime text={report.created_space_time} /></dd></div>
           </dl>
         </Card>
         {can('incidents.edit') && <StatusEditor key={id + '-' + report.status} id={id} previous={report.status || 'new'} />}
@@ -142,7 +143,7 @@ export default function IncidentReportPage() {
       <Card title="Report history">
         {events.length ? <ol className={styles.timeline} aria-label="Report history">{events.map(event => <li key={event.id}>
           <strong>{historyLabels[event.action?.toUpperCase()] || upperFirst(event.action?.toLowerCase().replace(/_/g, ' ')) || 'Report updated'}</strong>
-          {event.createdAt && <span><time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time><SpaceTime text={event.created_space_time} /></span>}
+          {event.createdAt && <span><time dateTime={event.createdAt}>{<Timestamp value={event.createdAt} />}</time></span>}
         </li>)}</ol> : <p className={styles.empty}>No report history yet.</p>}
       </Card>
     </div>

@@ -8,7 +8,16 @@ export type IsoDateTime = string;
 /** Money is whole cents everywhere in this app; formatting to dollars happens in one place (lib/format). */
 export type Cents = number;
 
-export type BadgeTone = 'success' | 'danger' | 'warning' | 'info' | 'neutral' | 'brand';
+export type BadgeTone = 'success' | 'danger' | 'warning' | 'info' | 'neutral' | 'brand' | 'violet';
+
+/** A status colour a list row can carry (owner, 3 Dec 2026): always the colour of that row's status badge. */
+export type RowTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral' | 'violet';
+
+/** One status a list shows: the word on its badge, and the colour of the badge, the row and the colour key. */
+export interface StatusDef {
+  label: string;
+  tone: RowTone;
+}
 
 export interface Badge {
   label: string;

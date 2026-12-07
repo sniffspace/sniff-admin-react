@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
+import { HoverCard } from './HoverCard';
 import styles from './InfoTip.module.css';
 
 export interface InfoTipProps {
-  /** What the icon explains. Shown on hover or keyboard focus, and read out by a screen reader. */
+  /** What the icon explains. Shown on hover, on keyboard focus and on a tap. */
   text: string;
   /** What the icon itself is called, for a screen reader (e.g. "About this refund"). */
   label: string;
@@ -12,44 +12,21 @@ export interface InfoTipProps {
 
 /**
  * A small information icon that shows its text on hover, and on keyboard focus for
- * anyone not using a mouse. The text is in the page and tied to the icon with
- * aria-describedby, so it is never hover-only knowledge: a screen reader reads it
- * when the icon is reached, and Escape closes it.
+ * anyone not using a mouse. The text is tied to the icon with aria-describedby, so
+ * it is never hover-only knowledge, and Escape closes it.
+ *
+ * It uses the admin's one hover card, which is drawn over the page and measured
+ * against the window, so the text can never be clipped by a scrolling panel or
+ * run off the side of a small screen (owner, 4 Dec 2026).
+ *
+ * @param {InfoTipProps} props - The text, what the icon is called and any extra class.
+ * @returns {JSX.Element | null} The icon, or nothing when there is no text.
  */
 export function InfoTip({ text, label, className }: InfoTipProps) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-
   if (!text.trim()) return null;
   return (
-    <span className={[styles.wrap, className ?? ''].filter(Boolean).join(' ')} ref={wrap}>
-      <button
-        type="button"
-        className={styles.trigger}
-        aria-label={label}
-        aria-describedby={`${id}-tip`}
-        aria-expanded={open}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Info size={15} aria-hidden="true" />
-      </button>
-      <span id={`${id}-tip`} role="tooltip" className={[styles.tip, open ? styles.tipOpen : ''].filter(Boolean).join(' ')}>
-        {text}
-      </span>
-    </span>
+    <HoverCard as="button" label={label} className={className} cardClassName={styles.tip} content={text}>
+      <Info size={15} aria-hidden="true" />
+    </HoverCard>
   );
 }

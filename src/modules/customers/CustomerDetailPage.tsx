@@ -1,19 +1,20 @@
 import { EmailLink, PhoneLink } from '@/components/common/Contact';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { CalendarCheck, CalendarClock, MapPin, PawPrint, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import type { Flag } from '@/types';
-import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
+import { Badge, Button, Card, LinkButton, PageHead, StatCard } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { formatDateTime, formatNumber, formatWallClock } from '@/lib/format';
+import { formatDateTime, formatNumber } from '@/lib/format';
 import { IdentityAccessBar } from '@/modules/identity';
-import { customerKeys, customersApi, unreadableText } from './api';
+import { customerKeys, customersApi, customerStatus, unreadableText } from './api';
 import type { CustomerDetail, FlagColumn } from './api';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog';
 import { CustomerSessions } from './CustomerSessions';
@@ -38,15 +39,6 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
     <div className={styles.fact}>
       <dt>{label}</dt>
       <dd>{value === '' || value === null || value === undefined ? <span className="text-muted">—</span> : value}</dd>
-    </div>
-  );
-}
-
-function Count({ value, label }: { value: number; label: string }) {
-  return (
-    <div className={styles.count}>
-      <div className={styles.countValue}>{formatNumber(value)}</div>
-      <div className={styles.countLabel}>{label}</div>
     </div>
   );
 }
@@ -117,7 +109,7 @@ export default function CustomerDetailPage() {
         subtitle={`Customer ${c.id} · ${c.account_label} · signs in with ${c.sign_in}`}
         aside={
           <span className={styles.headBadges}>
-            {c.deleted ? <Badge tone="danger">Deleted</Badge> : c.active === '1' ? <Badge tone="success" dot>Active</Badge> : <Badge dot>Deactivated</Badge>}
+            <Badge tone={customerStatus(c).tone} dot>{customerStatus(c).label}</Badge>
             {c.verified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Not fully verified</Badge>}
             {c.user_type === 'business' ? <Badge tone="info">Business</Badge> : null}
           </span>
@@ -159,7 +151,7 @@ export default function CustomerDetailPage() {
 
       <div className={styles.tabs} role="tablist" aria-label="Customer sections">
         {allowedTabs.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={styles.tab} onClick={() => setTab(t.key)}>
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}
@@ -199,9 +191,9 @@ export default function CustomerDetailPage() {
                     <Fact label="ABN" value={c.abn} />
                   </>
                 ) : null}
-                <Fact label="Joined" value={formatWallClock(c.created_date)} />
-                <Fact label="Last sign-in" value={c.last_login_time ? formatWallClock(c.last_login_time) : 'Never'} />
-                <Fact label="Profile completed" value={c.profile_completed ? (c.profile_completed_at ? formatWallClock(c.profile_completed_at) : 'Yes') : 'No'} />
+                <Fact label="Joined" value={<Timestamp value={c.created_date} wall />} />
+                <Fact label="Last sign-in" value={c.last_login_time ? <Timestamp value={c.last_login_time} wall /> : 'Never'} />
+                <Fact label="Profile completed" value={c.profile_completed ? (c.profile_completed_at ? <Timestamp value={c.profile_completed_at} wall /> : 'Yes') : 'No'} />
                 <Fact label="Newsletter" value={`${c.newsletter ? 'Subscribed' : 'Not subscribed'} (changed by the customer in the app)`} />
                 <Fact label="Email code at sign-in" value={c.is_2fa_enable === '1' ? 'On' : 'Off'} />
               </dl>
@@ -209,12 +201,12 @@ export default function CustomerDetailPage() {
 
             <Card title="Activity">
               <div className={styles.counts}>
-                <Count value={counts.dogs.total} label={`dogs (${formatNumber(counts.dogs.active)} active)`} />
-                <Count value={counts.spaces.total} label={`spaces (${formatNumber(counts.spaces.live)} live)`} />
-                <Count value={counts.bookings_as_guest.completed} label="visits completed" />
-                <Count value={counts.bookings_as_guest.upcoming} label="visits upcoming" />
-                <Count value={counts.bookings_as_host.completed} label="hosted, completed" />
-                <Count value={counts.bookings_as_host.upcoming} label="hosted, upcoming" />
+                <StatCard label="Dogs" value={formatNumber(counts.dogs.total)} note={`${formatNumber(counts.dogs.active)} active`} icon={<PawPrint size={18} />} tone="brand" />
+                <StatCard label="Spaces" value={formatNumber(counts.spaces.total)} note={`${formatNumber(counts.spaces.live)} live`} icon={<MapPin size={18} />} tone="brand" />
+                <StatCard label="Visits completed" value={formatNumber(counts.bookings_as_guest.completed)} icon={<CalendarCheck size={18} />} tone="success" />
+                <StatCard label="Visits upcoming" value={formatNumber(counts.bookings_as_guest.upcoming)} icon={<CalendarClock size={18} />} tone="info" />
+                <StatCard label="Hosted, completed" value={formatNumber(counts.bookings_as_host.completed)} icon={<CalendarCheck size={18} />} tone="success" />
+                <StatCard label="Hosted, upcoming" value={formatNumber(counts.bookings_as_host.upcoming)} icon={<CalendarClock size={18} />} tone="info" />
               </div>
             </Card>
           </div>

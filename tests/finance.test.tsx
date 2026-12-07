@@ -6,8 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/context/AuthContext';
 import { session } from '@/lib/session';
 import { toast } from '@/hooks/useToast';
+import { formatDateTime } from '@/lib/format';
 import { ToastViewport } from '@/components/common/Toast';
 import HostPayoutsPage from '@/modules/finance/HostPayoutsPage';
+import HostCompletedPaymentsPage from '@/modules/finance/HostCompletedPaymentsPage';
 import HostPayoutDetailPage from '@/modules/finance/HostPayoutDetailPage';
 import TransactionsPage from '@/modules/finance/TransactionsPage';
 import SniffBankPage from '@/modules/finance/SniffBankPage';
@@ -30,12 +32,31 @@ const PAYOUT_ROW = (id: number, name: string, o: Record<string, unknown> = {}) =
   paid_at: null,
   invoice: { exists: false, name: `invoice_september_2026_${id}.pdf`, made_at: null },
   can_pay: true,
+  status: null,
   ...o,
 });
+/* A paid month in each state the API names (finance.payouts paidStatus). */
+const PAID_ROW = (id: number, name: string, status: string, o: Record<string, unknown> = {}) =>
+  PAYOUT_ROW(id, name, { fingerprint: null, can_pay: false, status, paid_at: '2026-10-02T10:15:00.000Z', invoice: { exists: status !== 'no_invoice', name: `invoice_september_2026_${id}.pdf`, made_at: '2026-10-02T00:15:00.000Z' }, ...o });
+const PAID_MONTHS = {
+  rows: [
+    PAID_ROW(501, "Sarah O'Brien", 'paid'),
+    PAID_ROW(502, 'Tom Nguyen', 'zero', { amount_cents: 0, credits_cents: 3000, debits_cents: 3000 }),
+    PAID_ROW(503, 'Ava Smith', 'no_invoice'),
+    PAID_ROW(504, 'Liam Chen', 'more_to_settle'),
+  ],
+  total: 4,
+  page: 1,
+  per_page: 25,
+  total_pages: 1,
+  summary: { hosts: 4, amount_cents: 41400, without_bank: 0, to_pay_hosts: 1, paid_hosts: 4 },
+  month: { month: 9, year: 2026, label: 'September 2026', future: false },
+  notice: null,
+};
 const PAYOUTS = (state: string) => ({
   rows:
     state === 'paid'
-      ? [PAYOUT_ROW(501, "Sarah O'Brien", { fingerprint: null, paid_at: '2026-10-02T10:15:00.000Z', invoice: { exists: true, name: 'invoice_september_2026_501.pdf', made_at: '2026-10-02T00:15:00.000Z' }, can_pay: false })]
+      ? [PAYOUT_ROW(501, "Sarah O'Brien", { fingerprint: null, paid_at: '2026-10-02T10:15:00.000Z', invoice: { exists: true, name: 'invoice_september_2026_501.pdf', made_at: '2026-10-02T00:15:00.000Z' }, can_pay: false, status: 'paid' })]
       : [PAYOUT_ROW(501, "Sarah O'Brien"), { ...PAYOUT_ROW(502, 'Tom Nguyen'), host: HOST(502, 'Tom Nguyen', false), can_pay: false }],
   total: state === 'paid' ? 1 : 2,
   page: 1,
@@ -127,6 +148,8 @@ function mount(path: string, permissions: Permission[] = ALL) {
     [
       { path: '/finance/payouts', element: <HostPayoutsPage /> },
       { path: '/finance/payouts/:hostId', element: <HostPayoutDetailPage /> },
+      { path: '/finance/payouts/completed', element: <HostCompletedPaymentsPage /> },
+      { path: '/finance/payouts/completed/:hostId', element: <HostPayoutDetailPage /> },
       { path: '/finance/transactions', element: <TransactionsPage /> },
       { path: '/finance/ledger', element: <SniffBankPage /> },
       { path: '/finance/ledger/:userId', element: <GuestWalletPage /> },
@@ -247,21 +270,96 @@ describe('Host payouts', () => {
     expect(posts('/payouts/paid')).toHaveLength(0);
   });
 
-  it('paid tab: the request asks for paid months; the invoice can be made again with finance.invoice', async () => {
+  it('paid tab: the request asks for paid months; the invoice can be viewed, "Make the invoice again" is hidden for now', async () => {
     mount('/finance/payouts?month=9&year=2026&state=paid');
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for row 501' }));
-    expect(await screen.findByRole('menuitem', { name: 'Make the invoice again' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'View the invoice' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'View the invoice' })).toBeInTheDocument();
+    /* Owner, 4 Dec 2026: "Make the invoice again" hidden as of now (SHOW_REMAKE_INVOICE). */
+    expect(screen.queryByRole('menuitem', { name: 'Make the invoice again' })).toBeNull();
     expect(calls.some((c) => c.path.includes('state=paid'))).toBe(true);
   });
 });
 
+describe('Host completed payments (owner, 3 Dec 2026)', () => {
+  it('asks for the paid months only, with no To pay tab, no ticks and no Mark as paid', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok(PAID_MONTHS) : undefined);
+    mount('/finance/payouts/completed?month=9&year=2026');
+    expect(await screen.findByRole('heading', { name: 'Host completed payments' })).toBeInTheDocument();
+    expect(await screen.findByText("Sarah O'Brien")).toBeInTheDocument();
+    const asked = calls.filter((c) => c.path.startsWith('/payouts?'));
+    expect(asked.length).toBeGreaterThan(0);
+    for (const c of asked) expect(c.path).toContain('state=paid');
+    expect(screen.queryByRole('radiogroup', { name: 'Payout state' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('4 hosts settled for September 2026: $414.00 in total.');
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for row 501' }));
+    expect(screen.queryByRole('menuitem', { name: 'Mark as paid' })).toBeNull();
+    expect(await screen.findByRole('menuitem', { name: 'View the invoice' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Make the invoice again' })).toBeNull();
+  });
+
+  it('each paid month is coloured and named by what it still needs, with the colour key', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok(PAID_MONTHS) : undefined);
+    mount('/finance/payouts/completed?month=9&year=2026');
+    await screen.findByText("Sarah O'Brien");
+    const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
+    const expected: [string, string, string][] = [
+      ["Sarah O'Brien", 'success', 'Paid'],
+      ['Tom Nguyen', 'neutral', 'Settled at $0.00'],
+      ['Ava Smith', 'warning', 'Invoice not generated'],
+      ['Liam Chen', 'danger', 'More to settle'],
+    ];
+    for (const [name, tone, word] of expected) {
+      expect(rowOf(name)).toHaveAttribute('data-row-tone', tone);
+      expect(within(rowOf(name)).getByText(word)).toBeInTheDocument();
+    }
+    const key = screen.getByRole('note', { name: 'What the row colours mean' });
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Paid', 'Grey: Settled at $0.00', 'Amber: Invoice not generated', 'Red: More to settle']);
+    /* Owner, 4 Dec 2026: the Invoice column says "Generated", and a dash when there is none. */
+    const index = [...screen.getByRole('table').querySelectorAll('thead th')].findIndex((h) => h.textContent?.trim().startsWith('Invoice'));
+    expect(index).toBeGreaterThan(-1);
+    expect(rowOf("Sarah O'Brien").children[index]).toHaveTextContent(/^Generated$/);
+    expect(rowOf('Ava Smith').children[index]).toHaveTextContent(/^—$/);
+  });
+
+  it('every column sorts on the server', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok(PAID_MONTHS) : undefined);
+    mount('/finance/payouts/completed?month=9&year=2026');
+    await screen.findByText("Sarah O'Brien");
+    const sortOf: [string, string][] = [['Host', 'name'], ['Spaces', 'spaces'], ['Credits', 'credits_cents'], ['Debits', 'debits_cents'], ['Settled', 'amount_cents'], ['Paid on', 'paid_at'], ['Status', 'status'], ['Invoice', 'invoice']];
+    for (const [name, key] of sortOf) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      await waitFor(() => expect(calls.some((c) => c.path.startsWith('/payouts?') && c.path.includes(`sort=${key}`))).toBe(true));
+    }
+  });
+
+  it('a host is opened inside the list, and the way back returns to it', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok(PAID_MONTHS) : undefined);
+    mount('/finance/payouts/completed?month=9&year=2026');
+    expect(await screen.findByRole('link', { name: /Sarah O'Brien/ })).toHaveAttribute('href', '/finance/payouts/completed/501?month=9&year=2026');
+    handler = () => undefined;
+    await userEvent.click(screen.getByRole('link', { name: /Sarah O'Brien/ }));
+    expect(await screen.findByRole('heading', { name: "Sarah O'Brien · September 2026" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Host completed payments' })).toHaveAttribute('href', '/finance/payouts/completed?month=9&year=2026');
+  });
+});
+
 describe('A host’s month', () => {
-  it('the rows with their bookings, the invoice not made yet, and the bank details only on request', async () => {
+  it('a paid month names when its invoice was generated; "Make it again" is hidden for now (owner, 4 Dec 2026)', async () => {
+    const madeAt = '2026-10-02T00:15:00.000Z';
+    const paidMonth = { ...DETAIL, paid: { credit_rows: 1, debit_rows: 0, credits_cents: 1600, debits_cents: 0, amount_cents: 1600 }, invoice: { exists: true, name: 'invoice_september_2026_501.pdf', made_at: madeAt, size: 2048 } };
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok(paidMonth) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026');
+    expect(await screen.findByRole('button', { name: 'View the invoice' })).toBeInTheDocument();
+    expect(screen.getByText('Generated', { selector: 'dt' }).nextElementSibling).toHaveTextContent(formatDateTime(madeAt));
+    expect(screen.queryByRole('button', { name: 'Make it again' })).toBeNull();
+  });
+
+  it('the rows with their bookings, no invoice generated yet (a dash), and the bank details only on request', async () => {
     mount('/finance/payouts/501?month=9&year=2026');
     expect(await screen.findByRole('heading', { name: "Sarah O'Brien · September 2026" })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '#50047001' })).toHaveAttribute('href', '/bookings/47001');
-    expect(screen.getByText('Not made yet')).toBeInTheDocument();
+    expect(screen.getByText('Generated', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^—$/);
     expect(calls.some((c) => c.path === '/payouts/501/bank')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Show bank details' }));
     expect(await screen.findByText('123456789')).toBeInTheDocument();

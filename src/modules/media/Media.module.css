@@ -1,6 +1,10 @@
+/* Media: the list, the item's page and its add / edit form, laid out like the other modules' pages
+   (gift cards, coupons, dogs): cards of facts beside a side column, and a form with a save bar. */
 .filters {
   margin-bottom: var(--space-4);
 }
+
+/* ---------- list ---------- */
 .thumb {
   display: block;
   width: 64px;
@@ -12,6 +16,7 @@
 }
 .thumbEmpty {
   display: grid;
+  flex: none;
   place-items: center;
   width: 64px;
   height: 44px;
@@ -31,15 +36,110 @@
   font-weight: var(--fw-medium);
   text-overflow: ellipsis;
 }
+
+/* ---------- the item's page ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+.facts div {
+  min-width: 0;
+}
+.facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.facts dd {
+  margin: 2px 0 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.opens {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  color: var(--color-text-link);
+  font-weight: var(--fw-medium);
+}
+.opens svg {
+  flex: none;
+  margin-top: 3px;
+}
+.opens span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.description {
+  margin: 0;
+  color: var(--color-text-primary);
+  white-space: pre-line;
+}
+.pictureButton {
+  display: block;
+  width: 100%;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+  cursor: zoom-in;
+}
+.pictureButton:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  transition: transform 200ms var(--ease-out);
+}
+.pictureButton:hover .picture {
+  transform: scale(1.02);
+}
+.pictureEmpty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  aspect-ratio: 4 / 3;
+  margin: 0 0 var(--space-4);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+.layout .stack:last-child .facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- the form ---------- */
 .formLayout {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   padding-bottom: 96px;
 }
-.cards {
+.columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -51,56 +151,99 @@
 .wide {
   grid-column: 1 / -1;
 }
-.choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+.pictureFields {
+  margin-top: var(--space-4);
 }
-.choice label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  font-size: var(--fs-sm);
-  cursor: pointer;
+/* Article link / PDF file: the admin's one segmented look (FilterNav). */
+.kinds {
+  composes: group from '../../components/common/FilterNav.module.css';
+  margin-bottom: var(--space-4);
 }
-.choice input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--color-brand-500);
-}
-.fileRow {
+.fileTile {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-.preview {
-  display: block;
-  max-width: 100%;
-  width: 260px;
-  height: 150px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
-  object-fit: contain;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
 }
-.previewEmpty {
+.fileIcon {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 260px;
-  max-width: 100%;
-  height: 150px;
-  border: 1px dashed var(--color-border-strong);
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-md);
-  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-danger-500) 12%, var(--color-bg-surface));
+  color: var(--color-row-danger-bar, var(--color-danger-700));
+}
+.fileInfo {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   font-size: var(--fs-sm);
 }
-.fileName {
+.fileInfo strong {
+  color: var(--color-text-heading);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.fileInfo small {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+.fileChoose {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out);
+}
+.fileChoose:hover {
+  background: var(--color-bg-hover);
+}
+.fileChoose:focus-within {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.fileChoose:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.switchLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.switchLabel strong {
+  color: var(--color-text-heading);
+  font-weight: var(--fw-semibold);
+}
+.switchLabel small {
   color: var(--color-text-secondary);
   font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
+}
+/* The same switch as the customer's Account switch. */
+.toggle {
+  composes: toggle from '../customers/Customers.module.css';
 }
 .hint {
   margin: var(--space-2) 0 0;
@@ -119,11 +262,12 @@
   font-weight: var(--fw-medium);
 }
 .error {
-  margin: 0;
+  margin: var(--space-2) 0 0;
   color: var(--badge-text-danger, var(--color-danger-700));
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }
+/* The save bar: the same frosted bar as the gift card form, with the form's state on the left. */
 .actions {
   position: fixed;
   right: 0;
@@ -131,15 +275,31 @@
   left: var(--sidebar-width);
   z-index: 700;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-surface);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-glass, var(--color-bg-surface));
+  backdrop-filter: saturate(180%) blur(16px);
+}
+.actions .error {
+  margin: 0;
+}
+.saveState {
+  margin-right: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
 }
 :global(.app-body--sidebar-sm) .actions {
   left: var(--sidebar-width-collapsed);
+}
+@media (max-width: 1100px) {
+  .columns,
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 900px) {
   .actions {
@@ -148,7 +308,14 @@
   }
 }
 @media (max-width: 600px) {
-  .grid {
+  .grid,
+  .facts {
     grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picture,
+  .fileChoose {
+    transition: none;
   }
 }

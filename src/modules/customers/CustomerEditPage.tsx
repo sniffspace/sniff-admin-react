@@ -209,12 +209,12 @@ export default function CustomerEditPage() {
         <Card title="Name and contact" description="As in the app’s Personal Details. The surname and mobile are saved in the sign-in service too.">
           <div className={styles.formGrid}>
             {text('firstname', 'First name', { required: true, max: 50, disabled: c.identity === 'unavailable' || c.identity === 'masked' })}
-            {identityOk ? text('lastname', 'Surname', { max: 50 }) : <Field label="Surname">{() => <p className={styles.readOnly}>{unreadableText(c.identity)}</p>}</Field>}
+            {identityOk ? text('lastname', 'Surname', { max: 50 }) : <Field label="Surname">{({ id }) => <output id={id} className={styles.readOnly}>{unreadableText(c.identity)}</output>}</Field>}
             {identityOk
               ? text('mobile', 'Mobile', { type: 'tel', max: 20, hint: 'Australian number, e.g. 0412 345 678.' })
-              : <Field label="Mobile">{() => <p className={styles.readOnly}>{unreadableText(c.identity)}</p>}</Field>}
+              : <Field label="Mobile">{({ id }) => <output id={id} className={styles.readOnly}>{unreadableText(c.identity)}</output>}</Field>}
             <Field label="Email" hint="Their sign-in address. Only the customer can change it, in the app.">
-              {() => <p className={styles.readOnly}>{c.email ?? unreadableText(c.identity)}</p>}
+              {({ id, describedBy }) => <output id={id} aria-describedby={describedBy} className={styles.readOnly}>{c.email ?? unreadableText(c.identity)}</output>}
             </Field>
             <Field label="State" error={errors.state}>
               {({ id: fieldId, describedBy, invalid }) => (

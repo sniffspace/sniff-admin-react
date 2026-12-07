@@ -11,7 +11,7 @@ import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { ApiError, messageOf } from '@/lib/http';
-import { spaceKeys, spacesApi } from './api';
+import { SPACE_STATUS, spaceKeys, spacesApi } from './api';
 import type { SpaceEditData, SpaceForm, SpacePhoto } from './api';
 import styles from './SpaceEdit.module.css';
 import { GoogleAddressField } from './GoogleAddressField';
@@ -327,7 +327,7 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
         title={creating ? 'Add space' : `Edit ${name}`}
         crumbs={creating ? [{ label: 'Listings' }, { label: 'Spaces', to: '/spaces' }, { label: 'Add' }] : [{ label: 'Listings' }, { label: 'Spaces', to: '/spaces' }, { label: name, to: `/spaces/${id}` }, { label: 'Edit' }]}
         subtitle={creating ? 'Create a space for a selected host using the same listing fields as the customer app.' : `Space ${d.id}${d.space_no ? ` · number ${d.space_no}` : ''}${d.host ? ` · host ${d.host.name}` : ''}`}
-        aside={creating ? undefined : d.isdraft ? <Badge tone="neutral">Draft</Badge> : <Badge tone="success">Published</Badge>}
+        aside={creating ? undefined : d.isdraft ? <Badge tone={SPACE_STATUS.draft.tone}>Draft</Badge> : <Badge tone="success">Published</Badge>}
       />
       <IdentityAccessBar />
       {errors.form ? (
@@ -469,7 +469,7 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
           <ul className={styles.photos}>
             {form.photos.map((p, i) => (
               <li key={p.main} className={styles.photo}>
-                <img src={p.thumb || p.main} alt={i === 0 ? 'Cover' : `Number ${i + 1}`} loading="lazy" />
+                <img src={p.thumb || p.main} alt={i === 0 ? `Cover photo of ${form.name || 'the space'}` : `Space photo ${i + 1}`} loading="lazy" />
                 {i === 0 ? (
                   <span className={styles.cover}>
                     <Star size={12} aria-hidden="true" /> Cover

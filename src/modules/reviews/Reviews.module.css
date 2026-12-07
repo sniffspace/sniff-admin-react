@@ -29,7 +29,7 @@
 }
 
 /* ---------- kind tabs with counts ---------- */
-.kinds { composes: group from '../../components/common/FilterNav.module.css'; }
+.kinds { composes: group from '../../components/common/FilterNav.module.css'; margin-bottom: var(--space-4); }
 
 /* ---------- stars ---------- */
 .stars {

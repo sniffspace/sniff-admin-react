@@ -1,5 +1,5 @@
 import { http } from '@/lib/http';
-import type { ListResult } from '@/types';
+import type { ListResult, StatusDef } from '@/types';
 
 export type CouponStatus = 'active' | 'inactive' | 'upcoming' | 'expired' | 'exhausted';
 export interface Coupon {
@@ -24,4 +24,17 @@ export const couponApi = {
   edit: (id: number, body: CouponForm) => http.put<{ id: number }>(`/coupons/${id}`, body),
   setStatus: (id: number, active: boolean) => http.patch<{ id: number; enabled: boolean }>(`/coupons/${id}/status`, { active }),
   remove: (id: number) => http.post<{ id: number }>(`/coupons/${id}/delete`, { confirm: 'DELETE' }),
+};
+
+/**
+ * Every status a coupon can have: the word on its badge and the colour of the badge, the list row and
+ * the colour key (owner, 3 Dec 2026: each status its own colour). Upcoming is blue as for bookings; a
+ * coupon with no uses left is grey (nothing left to use), apart from the red of one past its end date.
+ */
+export const COUPON_STATUS: Record<CouponStatus, StatusDef> = {
+  active: { label: 'Active', tone: 'success' },
+  upcoming: { label: 'Upcoming', tone: 'info' },
+  inactive: { label: 'Inactive', tone: 'warning' },
+  exhausted: { label: 'Exhausted', tone: 'neutral' },
+  expired: { label: 'Expired', tone: 'danger' },
 };

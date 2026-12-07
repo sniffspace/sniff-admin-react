@@ -6,16 +6,20 @@ export interface NavSection {
   items: ModuleDef[];
 }
 
-/** The sidebar order. A group with nothing the session may open is not shown. */
+/**
+ * The sidebar order, by how often the work comes up (owner, 3 Dec 2026: "proper order"): the day's
+ * bookings first, then the people and listings behind them, chat, money, reports and marketing. A group
+ * with nothing the session may open is not shown.
+ */
 const GROUP_ORDER: readonly ModuleGroup[] = [
   'Overview',
+  'Bookings',
   'People',
   'Listings',
-  'Bookings',
+  'Communication',
   'Finance',
   'Reports',
   'Marketing',
-  'Communication',
   'System',
 ];
 

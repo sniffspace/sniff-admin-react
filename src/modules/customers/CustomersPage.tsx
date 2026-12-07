@@ -4,9 +4,11 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Download, Eye, Power, X } from 'lucide-react';
 import type { ColumnDef, FilterDef, Id, RowActionDef } from '@/types';
 import { Badge, Button, Card, PageHead } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { RowLegend } from '@/components/common/RowLegend';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { toast } from '@/hooks/useToast';
@@ -14,7 +16,7 @@ import { useAuth } from '@/context/useAuth';
 import { messageOf, saveFile } from '@/lib/http';
 import { formatNumber } from '@/lib/format';
 import { STATE_OPTIONS } from '@/modules/dashboard/api';
-import { customerKeys, customersApi, unreadableText } from './api';
+import { CUSTOMER_STATUS, customerKeys, customersApi, customerStatus, unreadableText } from './api';
 import type { BulkAction, CustomerRow } from './api';
 import styles from './Customers.module.css';
 
@@ -26,7 +28,7 @@ const TABLE = {
 };
 
 const FILTERS: FilterDef[] = [
-  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'deactivated', label: 'Deactivated' }, { value: 'deleted', label: 'Deleted (pending removal)' }], placeholder: 'Active and deactivated' },
+  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'deactivated', label: 'Deactivated' }, { value: 'deleted', label: 'Deleted (pending removal)' }], placeholder: 'All statuses' },
   { key: 'verified', label: 'Verification', type: 'select', options: [{ value: '1', label: 'Fully verified' }, { value: '0', label: 'Not fully verified' }] },
   { key: 'account_type', label: 'Account', type: 'multiselect', options: [{ value: 'dog', label: 'Dog owner' }, { value: 'space', label: 'Host' }, { value: 'both', label: 'Both' }, { value: 'none', label: 'Not set' }] },
   { key: 'user_type', label: 'Kind', type: 'select', options: [{ value: '2', label: 'Personal' }, { value: '1', label: 'Business' }] },
@@ -40,6 +42,9 @@ const FILTERS: FilterDef[] = [
 ];
 
 const fullName = (c: CustomerRow) => [c.firstname, c.lastname].filter(Boolean).join(' ') || `Customer ${c.id}`;
+
+/** Each row carries its status colour (owner, 3 Dec 2026) - the same colour as its Status badge. */
+const rowTone = (c: CustomerRow) => customerStatus(c).tone;
 
 const BULK_MAX = 100;
 const BULK_TEXT: Record<BulkAction, { label: string; done: string; title: string; message: (n: string) => string; tone: 'default' | 'danger' }> = {
@@ -175,8 +180,10 @@ export default function CustomersPage() {
       key: 'active',
       label: 'Status',
       sortable: true,
-      render: (c) =>
-        c.deleted ? <Badge tone="danger">Deleted</Badge> : c.active === '1' ? <Badge tone="success" dot>Active</Badge> : <Badge tone="neutral" dot>Deactivated</Badge>,
+      render: (c) => {
+        const status = customerStatus(c);
+        return <Badge tone={status.tone} dot>{status.label}</Badge>;
+      },
     },
     { key: 'created_date', label: 'Joined', type: 'datetime', sortable: true },
     { key: 'last_login_time', label: 'Last sign-in', type: 'datetime', sortable: true },
@@ -220,8 +227,9 @@ export default function CustomersPage() {
           ) : undefined
         }
       />
+      <IdentityAccessBar />
       <div className={styles.filters}>
-        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Name, email, mobile or ID" label="Search customers" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Name, email, mobile or ID" label="Search customers" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(CUSTOMER_STATUS)} />} />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -261,6 +269,7 @@ export default function CustomersPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={rowTone}
           zone="UTC"
           emptyTitle="No customers yet"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}
@@ -272,7 +281,9 @@ export default function CustomersPage() {
       </Card>
       <p className={styles.footnote}>
         Times are Sydney time.{' '}
-        Email, mobile and surname are masked in this list and in its export, as in myAdmin - open a customer and enter your access code to see them.
+        {list.data?.identity_revealed
+          ? 'Email, mobile and surname are shown in full until your access code’s time runs out. The export stays masked.'
+          : 'Email, mobile and surname are masked. Choose Show real details above to see them in full in this list too, for 30 minutes. The export always stays masked.'}
       </p>
       <ConfirmDialog
         open={Boolean(bulkAction)}

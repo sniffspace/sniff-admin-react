@@ -1,5 +1,5 @@
 import { http } from '@/lib/http';
-import type { Id, ListResult } from '@/types';
+import type { Id, ListResult, StatusDef } from '@/types';
 
 type Params = Record<string, string | number | string[]>;
 
@@ -30,6 +30,8 @@ export interface PayoutRow {
   paid_at: string | null;
   invoice: { exists: boolean; name: string; made_at: string | null };
   can_pay: boolean;
+  /** What a paid month still needs, worked out by the API (paid tab only; null while it is still to pay). */
+  status: PaidStatusKey | null;
 }
 
 export interface PayoutMonth {
@@ -161,15 +163,11 @@ export interface Movement {
 export interface MovementList extends ListResult<Movement> {
   notice: string | null;
 }
-export interface GuestWallet {
+export interface GuestWallet extends ListResult<Movement> {
   guest: WalletPerson;
   balance_cents: number;
   last_row_id: number;
   movements: number;
-  rows: Movement[];
-  total: number;
-  page: number;
-  per_page: number;
   cancelled_bookings: { id: number; code: string; date: string | null; space_name: string }[];
   notice: string | null;
 }
@@ -269,3 +267,77 @@ export const financeKeys = {
   wallet: (userId: Id, key: string) => ['finance', 'wallet', userId, key] as const,
   fee: (userId: Id, bookingId: number, amount: number) => ['finance', 'fee', userId, bookingId, amount] as const,
 };
+
+/** Every status a transaction can have: the word on its badge and the colour of the badge, the list row and the colour key (owner, 3 Dec 2026). */
+export const LEDGER_STATUS = {
+  paid: { label: 'Paid', tone: 'success' },
+  unpaid: { label: 'Unpaid', tone: 'warning' },
+  reversed: { label: 'Reversed', tone: 'neutral' },
+} as const satisfies Record<string, StatusDef>;
+
+/**
+ * A transaction's status: paid, reversed, or still unpaid.
+ *
+ * @param {Pick<LedgerRow, 'paid' | 'reversed'>} r - The transaction.
+ * @returns {StatusDef} The status's word and colour.
+ */
+export const ledgerStatus = (r: Pick<LedgerRow, 'paid' | 'reversed'>): StatusDef => (r.paid ? LEDGER_STATUS.paid : r.reversed ? LEDGER_STATUS.reversed : LEDGER_STATUS.unpaid);
+
+/**
+ * Whether a host on the "To pay" tab can be paid, by their bank account: the words on the Bank account
+ * badge and the colour of the badge, the row and the colour key (owner, 3 Dec 2026). Amber asks for a
+ * check before paying an account that changed recently; red cannot be paid at all.
+ */
+export const PAYOUT_BANK_STATUS = {
+  ready: { label: 'On file', tone: 'success' },
+  changed: { label: 'Changed recently', tone: 'warning' },
+  missing: { label: 'Missing', tone: 'danger' },
+} as const satisfies Record<string, StatusDef>;
+
+/** The colour key's words, which need "bank account" because the key stands away from the column. */
+export const PAYOUT_BANK_LEGEND: readonly StatusDef[] = [
+  { label: 'Bank account on file', tone: PAYOUT_BANK_STATUS.ready.tone },
+  { label: 'Bank account changed recently', tone: PAYOUT_BANK_STATUS.changed.tone },
+  { label: 'No bank account', tone: PAYOUT_BANK_STATUS.missing.tone },
+];
+
+/**
+ * A host's bank account state for a payout.
+ *
+ * @param {Pick<PayoutRow, 'host'>} r - The payout row.
+ * @returns {StatusDef} The state's word and colour.
+ */
+export const payoutBankStatus = (r: Pick<PayoutRow, 'host'>): StatusDef =>
+  !r.host.bank.on_file ? PAYOUT_BANK_STATUS.missing : r.host.bank.changed_recently ? PAYOUT_BANK_STATUS.changed : PAYOUT_BANK_STATUS.ready;
+
+/**
+ * A paid month's state, worked out by the API (owner, 3 Dec 2026: row colours on Host completed payments):
+ * the words on the Status badge and the colour of the badge, the row and the colour key. Red: rows added
+ * after the payment are still to settle; amber: the host has no invoice file to download; grey: settled at
+ * $0.00, so nothing was transferred; green: paid ("Paid" is green on every screen).
+ */
+export const PAID_STATUS = {
+  paid: { label: 'Paid', tone: 'success' },
+  zero: { label: 'Settled at $0.00', tone: 'neutral' },
+  no_invoice: { label: 'Invoice not generated', tone: 'warning' },
+  more_to_settle: { label: 'More to settle', tone: 'danger' },
+} as const satisfies Record<string, StatusDef>;
+
+export type PaidStatusKey = keyof typeof PAID_STATUS;
+
+/* Owner, 4 Dec 2026: "Make the invoice again" is hidden as of now, on Host completed payments and on a host's
+   month. Set this to true to bring it back; the server still allows it with the finance.invoice permission. */
+export const SHOW_REMAKE_INVOICE = false;
+
+/** The colour key for paid months, in the order the API sorts the Status column. */
+export const PAID_LEGEND: readonly StatusDef[] = [PAID_STATUS.paid, PAID_STATUS.zero, PAID_STATUS.no_invoice, PAID_STATUS.more_to_settle];
+
+/**
+ * A paid month's state as the API named it. A name this screen does not know is shown as it came, in its own
+ * colour, and never passed off as Paid.
+ *
+ * @param {Pick<PayoutRow, 'status'>} r - The payout row.
+ * @returns {StatusDef} The state's word and colour.
+ */
+export const paidStatus = (r: Pick<PayoutRow, 'status'>): StatusDef =>
+  r.status && Object.prototype.hasOwnProperty.call(PAID_STATUS, r.status) ? PAID_STATUS[r.status] : { label: r.status ? String(r.status) : 'Unknown', tone: 'violet' };

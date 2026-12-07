@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, LinkButton, PageHead } from '@/components/ui';
@@ -9,7 +10,7 @@ import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { formatWallClock } from '@/lib/format';
+
 import { alertApi, alertKeys } from './api';
 import styles from './SpaceAlerts.module.css';
 
@@ -49,8 +50,8 @@ export default function SpaceAlertDetailPage() {
         <div><dt>Location</dt><dd>{alert.alert_address}</dd></div>
         <div><dt>Resolved place</dt><dd>{[alert.suburb, alert.state, alert.alert_postcode].filter(Boolean).join(', ')}</dd></div>
         <div><dt>Radius</dt><dd>{alert.postcode_distance === null ? 'No radius stored' : `${alert.postcode_distance} km`}</dd></div>
-        <div><dt>Created</dt><dd>{alert.created_date ? formatWallClock(alert.created_date) : '—'}</dd></div>
-        <div><dt>Updated</dt><dd>{alert.updated_date ? formatWallClock(alert.updated_date) : '—'}</dd></div>
+        <div><dt>Created</dt><dd>{alert.created_date ? <Timestamp value={alert.created_date} wall /> : '—'}</dd></div>
+        <div><dt>Updated</dt><dd>{alert.updated_date ? <Timestamp value={alert.updated_date} wall /> : '—'}</dd></div>
       </dl></Card>
       <Card title="Actions" description="The matching job checks the postcode first, then this radius. Editing an alert does not send a notification.">
         {can('alerts.edit') ? <Button type="button" variant="danger" onClick={() => setConfirm(true)}>Delete alert</Button> : null}

@@ -1,5 +1,6 @@
+import { ScrollArea } from '@/components/common/ScrollArea';
+import { Timestamp } from '@/components/common/Timestamp';
 import { BookingPaymentDialog } from './BookingPaymentDialog';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { BookingPriceSummary, MoneyLine } from './BookingPriceSummary';
 import { DebitCreditDialog } from './DebitCreditDialog';
 import type { CreditTarget } from './api';
@@ -22,6 +23,7 @@ import { upperFirst, formatLedgerDescription, formatDay, formatMoney, formatNumb
 import { REFUND_TONE, STATUS_TONE, bookingKeys, bookingsApi, visitTime } from './api';
 import type { BookingPerson, BookingRecord } from './api';
 import { CancelBookingDialog } from './CancelBookingDialog';
+import { GiftCardPayment } from './BookingDiscount';
 import { RefundBookingDialog } from './RefundBookingDialog';
 import { CreditHostDialog } from './CreditHostDialog';
 import { CloseRefundDialog, MarkRefundSentDialog } from './RefundDialogs';
@@ -54,6 +56,7 @@ function PaymentMethod({ m, id }: { m: BookingRecord['money']; id: number }) {
       <div className={styles.paymentMethod}>{icon ? <img src={icon} alt="" width={48} height={34} /> : null}<strong>{m.payment === 'card' ? 'Credit Card' : m.payment_label}</strong></div>
       {m.wallet_cents > 0 ? <MoneyLine label="From the wallet" cents={m.wallet_cents} /> : null}
       {m.other_cents > 0 ? <MoneyLine label={m.payment === 'paypal' ? 'By PayPal' : m.payment === 'card' ? 'By card' : 'Other payment'} cents={m.other_cents} /> : null}
+      {m.gift_card ? <GiftCardPayment g={m.gift_card} /> : null}
       {m.payment_reference ? (
         <p className={styles.reference}>
           Payment reference {can('finance.view') ? <button type="button" className={styles.paymentRef} onClick={() => setOpen(true)}>{m.payment_reference}</button> : <code>{m.payment_reference}</code>}
@@ -85,7 +88,6 @@ function RefundCard({ d, canRefund, onSent, onClose }: { d: BookingRecord; canRe
               {r.sent.at_cancel ? 'When the booking was cancelled' : 'Marked as a Sniffspace credit'}
               {r.sent.by ? `, by ${r.sent.by}` : ''}
               {r.sent.at ? ` · ${formatWallClock(r.sent.at)}` : ''}
-              <SpaceTime text={r.sent.space_time} />
             </span>
           </Fact>
         ) : null}
@@ -97,7 +99,6 @@ function RefundCard({ d, canRefund, onSent, onClose }: { d: BookingRecord; canRe
               {r.sent.by ? `Marked by ${r.sent.by}` : ''}
               {r.sent.at ? ` on ${formatWallClock(r.sent.at)}` : ''}
               {r.sent.note ? ` · ${r.sent.note}` : ''}
-              <SpaceTime text={r.sent.space_time} />
             </span>
           </Fact>
         ) : null}
@@ -112,7 +113,6 @@ function RefundCard({ d, canRefund, onSent, onClose }: { d: BookingRecord; canRe
           <Fact label="Cancelled by">
             {r.cancelled_by.name}, for the {r.side}
             {r.cancelled_at ? ` · ${formatWallClock(r.cancelled_at)}` : ''}
-            <SpaceTime text={r.cancelled_space_time} />
           </Fact>
         ) : null}
         {r.gift_card_restored_cents ? <Fact label="Gift card">{formatMoney(r.gift_card_restored_cents)} put back on the card.</Fact> : null}
@@ -223,8 +223,8 @@ export default function BookingDetailPage() {
                 {b.kids ? `, ${b.kids} child${b.kids === 1 ? '' : 'ren'}` : ''}
                 {b.adult_names ? ` (${b.adult_names})` : ''}
               </Fact>
-              <Fact label="Booked">{b.booked ? formatWallClock(b.booked) : '—'}<SpaceTime text={b.booked_space_time} /></Fact>
-              {b.completed ? <Fact label="Completed">{formatWallClock(b.completed)}<SpaceTime text={b.completed_space_time} /></Fact> : null}
+              <Fact label="Booked">{b.booked ? <Timestamp value={b.booked} wall /> : '—'}</Fact>
+              {b.completed ? <Fact label="Completed">{<Timestamp value={b.completed} wall />}</Fact> : null}
               {b.joined ? (
                 <Fact label="Joined booking">
                   <Link to={`/bookings/${b.joined.id}`}>#{b.joined.code ?? b.joined.id}</Link> as an invited friend
@@ -256,7 +256,7 @@ export default function BookingDetailPage() {
 
           <Card title={`Dogs (${d.dogs.length})`}>
             {d.dogs.length ? (
-              <div className={styles.dogTableWrap}><table className={styles.dogTable}>
+              <ScrollArea label="Dogs on this booking"><table className={styles.dogTable}>
                 <thead><tr><th scope="col">Dog Name</th><th scope="col">Gender</th><th scope="col">Size of Dog</th><th scope="col">Price</th></tr></thead>
                 <tbody>
                 {d.dogs.map((g) => (
@@ -268,7 +268,7 @@ export default function BookingDetailPage() {
                     <td>{g.cost_cents === 0 ? 'Included' : formatMoney(g.cost_cents)}</td>
                   </tr>
                 ))}
-              </tbody></table></div>
+              </tbody></table></ScrollArea>
             ) : (
               <p className="text-muted">No dogs are recorded on this booking.</p>
             )}
@@ -289,7 +289,6 @@ export default function BookingDetailPage() {
                       {formatLedgerDescription(w.description || '') || (w.type === 'credit' ? 'Credit' : 'Debit')}
                       <span className={styles.whoSub}>
                         {formatDay(w.day)} · <PersonLink p={w.person} /> · balance {formatMoney(w.balance_cents)}
-                        <SpaceTime text={w.created_space_time} />
                       </span>
                     </span>
                     <span className={w.type === 'credit' ? styles.credit : styles.debit}>
@@ -310,8 +309,8 @@ export default function BookingDetailPage() {
                     <span>
                       {formatLedgerDescription(h.description || '') || (h.type === 'credit' ? 'Credit' : 'Debit')}
                       <span className={styles.whoSub}>
-                        {formatDay(h.day)}{h.balance_cents != null ? ' · balance ' + formatMoney(h.balance_cents) : ''}<SpaceTime text={h.created_space_time} />
-                        {' · '}{h.paid_out ? `paid out ${formatDay(h.paid_day)}` : 'not paid out yet'}{h.paid_out && <SpaceTime text={h.paid_space_time} />}
+                        {formatDay(h.day)}{h.balance_cents != null ? ' · balance ' + formatMoney(h.balance_cents) : ''}
+                        {' · '}{h.paid_out ? `paid out ${formatDay(h.paid_day)}` : 'not paid out yet'}
                       </span>
                     </span>
                     <span className={h.type === 'credit' ? styles.credit : styles.debit}>
@@ -394,7 +393,6 @@ export default function BookingDetailPage() {
                       by <PersonLink p={r.author} />
                       {r.dog ? ` about ${r.dog.name}` : ''}
                       {r.created ? ` · ${formatWallClock(r.created)}` : ''}
-                      <SpaceTime text={r.created_space_time} />
                     </span>
                     {r.text ? <p className={styles.reviewText}>{r.text}</p> : null}
                   </li>
@@ -410,7 +408,6 @@ export default function BookingDetailPage() {
             <p className={styles.chatLine}>
               <MessagesSquare size={18} aria-hidden="true" />
               {d.chat.messages ? `${formatNumber(d.chat.messages)} message${d.chat.messages === 1 ? '' : 's'} between the guest and the host${d.chat.last_at ? `, the last on ${formatWallClock(d.chat.last_at)}` : ''}.` : 'The guest and the host have not messaged about this booking.'}
-              <SpaceTime text={d.chat.last_space_time} />
             </p>
             {d.chat.messages > 0 && can('chat.view') ? <BookingMessages key={id} id={id} /> : null}
           </Card>

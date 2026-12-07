@@ -1,5 +1,5 @@
 import { http } from '@/lib/http';
-import type { Flag, Id, ListResult } from '@/types';
+import type { Flag, Id, ListResult, StatusDef } from '@/types';
 
 /**
  * How the real details (email, mobile, surname) were read from the Laravel store:
@@ -11,7 +11,8 @@ import type { Flag, Id, ListResult } from '@/types';
  * screen is showing the masked copies the database itself holds (the old admin's
  * own behaviour). The value is the mask, not a real one.
  */
-export type IdentityState = 'masked' | 'ok' | 'unavailable' | 'missing' | 'unreadable';
+/* 'pending': after the access code, still being read by the server - the masked copy shows for a moment. */
+export type IdentityState = 'masked' | 'pending' | 'ok' | 'unavailable' | 'missing' | 'unreadable';
 
 export interface CustomerRow {
   id: Id;
@@ -191,6 +192,22 @@ export const customerKeys = {
   sessions: (id: Id) => ['customers', 'sessions', id] as const,
   bank: (id: Id) => ['customers', 'bank', id] as const,
 };
+
+/** Every status a customer can have: the word on its badge and the colour of the badge and the list row (owner, 3 Dec 2026). */
+export const CUSTOMER_STATUS = {
+  active: { label: 'Active', tone: 'success' },
+  deactivated: { label: 'Deactivated', tone: 'neutral' },
+  deleted: { label: 'Deleted', tone: 'danger' },
+} as const satisfies Record<string, StatusDef>;
+
+/**
+ * A customer's status. Deleted wins over the on/off switch, exactly as in the list's Status filter.
+ *
+ * @param {Pick<CustomerRow, 'deleted' | 'active'>} c - The customer.
+ * @returns {StatusDef} The status's word and colour.
+ */
+export const customerStatus = (c: Pick<CustomerRow, 'deleted' | 'active'>): StatusDef =>
+  CUSTOMER_STATUS[c.deleted ? 'deleted' : c.active === '1' ? 'active' : 'deactivated'];
 
 /** What to show where a real value could not be read - never a masked copy. */
 export const unreadableText = (state: IdentityState): string =>

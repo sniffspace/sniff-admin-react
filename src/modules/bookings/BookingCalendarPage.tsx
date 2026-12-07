@@ -1,10 +1,16 @@
+import { ContentSkeleton } from '@/components/common/States';
+import { RowLegend } from '@/components/common/RowLegend';
+import { ScrollArea } from '@/components/common/ScrollArea';
+import { DateRangePicker } from '@/components/common/DateRangePicker';
+import { Pagination } from '@/components/common/Pagination';
 import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, List, RotateCcw } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead, selectClassName } from '@/components/ui';
-import { formatDay, formatNumber, pluralise } from '@/lib/format';
-import { STATUS_TONE, bookingKeys, bookingsApi, visitTime } from './api';
+import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
+import { formatDay, formatNumber, knownStatus, pluralise } from '@/lib/format';
+import { BOOKING_STATUS, STATUS_TONE, bookingKeys, bookingsApi, visitTime } from './api';
 import type { BookingPerson, BookingRow, BookingStatus } from './api';
 import styles from './BookingCalendar.module.css';
 
@@ -22,22 +28,6 @@ const CANCELLED_BY: Record<string, string> = { guest: 'by the guest', host: 'by 
 const MONTH = /^(19|20)\d\d-(0[1-9]|1[0-2])$/;
 const DAY = /^(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-/* Day keys on the UTC calendar, so no device zone can shift a day. */
-const monthOf = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
-const shiftMonth = (month: string, by: number) => {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const d = new Date(Date.UTC(y, m - 1 + by, 1));
-  return monthOf(d.getUTCFullYear(), d.getUTCMonth() + 1);
-};
-const monthTitle = (month: string) => {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-};
-/** The device's own month, only until the server says what today is. */
-const deviceMonth = () => {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).slice(0, 7);
-};
-
 function Who({ p, fallback }: { p: BookingPerson | null; fallback: string }) {
   if (!p) return <span>{fallback}: —</span>;
   return (
@@ -47,11 +37,11 @@ function Who({ p, fallback }: { p: BookingPerson | null; fallback: string }) {
   );
 }
 
-function DayRow({ b }: { b: BookingRow }) {
+function DayRow({ b, showDate }: { b: BookingRow; showDate?: boolean }) {
   return (
-    <li className={styles.dayRow} data-status={b.status}>
+    <li className={styles.dayRow} data-status={b.status} data-row-tone={knownStatus(BOOKING_STATUS[b.status], b.status).tone}>
       <span className={styles.time}>
-        <span className={styles.timeZone}>Space time</span>
+        <span className={styles.timeZone}>{showDate ? formatDay(b.date) : 'Space time'}</span>
         {visitTime(b.from)}
         <span className={styles.timeZone}>
           to {visitTime(b.to)}
@@ -87,9 +77,14 @@ function DayRow({ b }: { b: BookingRow }) {
  */
 export default function BookingCalendarPage() {
   const [params, setParams] = useSearchParams();
-  const month = MONTH.test(params.get('month') ?? '') ? (params.get('month') as string) : deviceMonth();
+  const access = useIdentityAccess();
+  const requestedMonth = MONTH.test(params.get('month') ?? '') ? (params.get('month') as string) : 'current';
+  const from = params.get('date_from') || '';
+  const to = params.get('date_to') || '';
+  const rangePage = Number(params.get('page')) || 1;
+  const rangeSize = Number(params.get('per_page')) || 25;
   const rawDay = params.get('day') ?? '';
-  const chosenDay = DAY.test(rawDay) && rawDay.startsWith(month) && new Date(`${rawDay}T12:00:00Z`).toISOString().startsWith(rawDay) ? rawDay : '';
+  const chosenDay = DAY.test(rawDay) && new Date(`${rawDay}T12:00:00Z`).toISOString().startsWith(rawDay) ? rawDay : '';
   const wanted = params.get('status') ?? '';
   const status: CalendarStatus | '' = STATUS_TABS.some((x) => x.value === wanted) ? (wanted as CalendarStatus | '') : '';
   const state = STATES.find((s) => s === params.get('state')) ?? '';
@@ -109,20 +104,44 @@ export default function BookingCalendarPage() {
 
   const scope = useMemo(() => ({ ...(status ? { status } : {}), ...(state ? { state } : {}) }), [status, state]);
   const monthQuery = useQuery({
-    queryKey: bookingKeys.calendarMonth(`${month}|${status}|${state}`),
-    queryFn: ({ signal }) => bookingsApi.calendarMonth({ month, ...scope }, signal),
+    queryKey: bookingKeys.calendarMonth(`${requestedMonth}|${status}|${state}|${from}|${to}`),
+    queryFn: ({ signal }) => bookingsApi.calendarMonth({ month: requestedMonth, ...scope, date_from: from, date_to: to }, signal),
+    placeholderData: keepPreviousData,
   });
-  const today = monthQuery.data?.today ?? '';
-  /* The day to show: the one in the address, else today when it is in this month, else the 1st. */
-  const day = chosenDay || (today.startsWith(month) ? today : `${month}-01`);
+  const calendar = monthQuery.data;
+  const month = requestedMonth === 'current' ? calendar?.month : requestedMonth;
+  const nav = calendar?.navigation;
+  const today = calendar?.today;
+  const ready = Boolean(nav && calendar?.month === month && !monthQuery.isPlaceholderData);
+  const selected = chosenDay.startsWith(month || ' ') && (!from || chosenDay >= from) && (!to || chosenDay <= to) ? chosenDay : '';
+  const day = selected || nav?.default_day || '';
+  const rangeView = Boolean((from || to) && !selected);
   const dayQuery = useQuery({
-    queryKey: bookingKeys.calendarDay(`${day}|${status}|${state}`),
-    enabled: Boolean(chosenDay || today),
+    queryKey: [...bookingKeys.calendarDay(`${day}|${status}|${state}`), access.revealed],
+    enabled: Boolean(day && !rangeView && !access.loading && (selected || ready)),
     queryFn: ({ signal }) => bookingsApi.calendarDay({ date: day, ...scope }, signal),
   });
-
-  const title = monthTitle(month);
-  const listHref = `/bookings?date_from=${day}&date_to=${day}${status ? `&status=${status}` : ''}${state ? `&state=${state}` : ''}`;
+  const rangeQuery = useQuery({
+    queryKey: [...bookingKeys.list(`calendar-range|${from}|${to}|${status}|${state}|${rangePage}|${rangeSize}`), access.revealed],
+    enabled: rangeView && !access.loading,
+    queryFn: ({ signal }) => bookingsApi.list({ ...scope, date_from: from, date_to: to, sort: 'date', order: 'asc', page: rangePage, per_page: rangeSize }, signal),
+  });
+  const agenda = rangeView ? rangeQuery : dayQuery;
+  const data = !access.loading && (access.revealed || !agenda.data?.identity_revealed) ? agenda.data : undefined;
+  const tabs = agenda.data?.status_tabs ?? calendar?.status_tabs;
+  const hasFilters = Boolean(from || to || status || state);
+  const resetFilters = () => set({ date_from: '', date_to: '', status: '', state: '', day: '', page: '' });
+  const title = nav?.title ?? 'Booking month';
+  const agendaTitle = rangeView ? [from && formatDay(from), to && formatDay(to)].filter(Boolean).join(' – ') : formatDay(day);
+  const listParams = new URLSearchParams();
+  if (rangeView ? from : day) listParams.set('date_from', rangeView ? from : day);
+  if (rangeView ? to : day) listParams.set('date_to', rangeView ? to : day);
+  if (status) listParams.set('status', status);
+  if (state) listParams.set('state', state);
+  const listHref = '/bookings?' + listParams;
+  const goToday = () => {
+    if (today && nav) set({ month: nav.today_month, day: today, page: '', ...(from && today < from || to && today > to ? { date_from: '', date_to: '' } : {}) });
+  };
 
   return (
     <>
@@ -135,6 +154,7 @@ export default function BookingCalendarPage() {
           </LinkButton>
         }
       />
+      <IdentityAccessBar />
 
       {monthQuery.error ? (
         <p className={styles.notice} role="alert">
@@ -145,50 +165,71 @@ export default function BookingCalendarPage() {
         </p>
       ) : null}
 
-      <div className={styles.layout}>
+      <div className={styles.layout} data-scroll-scope="agenda">
         <Card flush className={styles.monthCard}>
           <header className={styles.monthHead}>
             <div className={styles.monthLine}>
               <label className={styles.jumpMonth}>
                 <CalendarDays size={19} aria-hidden="true" />
-                <span aria-live="polite">{title}</span>
-                <input type="month" aria-label="Go to month" min="1900-01" max="2099-12" value={month}
-                  onChange={e => { if (MONTH.test(e.target.value)) set({ month: e.target.value, day: '' }); }} />
+                <span aria-live="polite">{title}</span><ChevronDown size={15} aria-hidden="true" />
+                <input type="month" aria-label="Go to month" min={from.slice(0, 7) || '1900-01'} max={to.slice(0, 7) || '2099-12'} value={month || ''}
+                  onChange={e => { if (MONTH.test(e.target.value) && e.target.validity.valid) set({ month: e.target.value, day: '', page: '' }); }} />
               </label>
               <div className={styles.monthNav}>
-                <Button size="sm" variant="ghost" icon={<ChevronLeft size={17} aria-hidden="true" />} aria-label="Previous month" onClick={() => set({ month: shiftMonth(month, -1), day: '' })} />
-                {today && today !== day && <Button size="sm" variant="ghost" onClick={() => set({ month: today.slice(0, 7), day: today })}>Today</Button>}
-                <Button size="sm" variant="ghost" icon={<ChevronRight size={17} aria-hidden="true" />} aria-label="Next month" onClick={() => set({ month: shiftMonth(month, 1), day: '' })} />
+                <Button size="sm" variant="ghost" icon={<ChevronLeft size={17} aria-hidden="true" />} aria-label="Previous month" disabled={!nav?.previous_month || !ready} onClick={() => nav?.previous_month && set({ month: nav.previous_month, day: '', page: '' })} />
+                <Button size="sm" variant="ghost" disabled={!today} onClick={goToday}>Today</Button>
+                <Button size="sm" variant="ghost" icon={<ChevronRight size={17} aria-hidden="true" />} aria-label="Next month" disabled={!nav?.next_month || !ready} onClick={() => nav?.next_month && set({ month: nav.next_month, day: '', page: '' })} />
               </div>
+            </div>
+            <div className={styles.dateFilters}>
+              <DateRangePicker label="Visit dates" emptyText="All visit dates" ahead value={from || to ? { from, to } : undefined}
+                onChange={range => set({ date_from: range?.from || '', date_to: range?.to || '', day: '', page: '', ...(range?.from ? { month: range.from.slice(0, 7) } : {}) })} />
+              <label className={styles.stateField}><span>State</span><select className={selectClassName} value={state} onChange={e => set({ state: e.target.value, page: '' })}>
+                <option value="">Every state</option>{STATES.map(s => <option key={s}>{s}</option>)}
+              </select></label>
             </div>
             <div className={styles.filters}>
-              <div className={styles.statusTabs} role="radiogroup" aria-label="Booking status">
-                {monthQuery.data?.status_tabs?.map(t => <button key={t.key || 'all'} type="button" role="radio" aria-checked={status === t.key}
-                  data-status={t.key} onClick={() => set({ status: t.key })}>{t.key && <i aria-hidden="true" />}{t.label}<span>{formatNumber(t.count)}</span></button>)}
+              <div className={styles.filterHeading}>
+                <span className={styles.filterTitle}><span id="calendar-booking-status">Booking status</span> · {rangeView ? 'Selected date range' : 'Selected day'}</span>
+                <button type="button" className={styles.resetFilters} disabled={!hasFilters} onClick={resetFilters}>
+                  <RotateCcw size={14} aria-hidden="true" /> Reset filters
+                </button>
               </div>
-              <select className={selectClassName} aria-label="State" value={state} onChange={e => set({ state: e.target.value })}>
-                <option value="">Every state</option>{STATES.map(s => <option key={s}>{s}</option>)}
-              </select>
+              <div className={styles.statusTabs} role="radiogroup" aria-labelledby="calendar-booking-status">
+                {tabs?.map(tab => <button key={tab.key || 'all'} type="button" role="radio"
+                  aria-checked={status === tab.key} tabIndex={status === tab.key ? 0 : -1} data-status={tab.key} data-row-tone={tab.key ? BOOKING_STATUS[tab.key].tone : 'neutral'}
+                  onClick={() => { if (status !== tab.key) set({ status: tab.key, page: '' }); }}
+                  onKeyDown={event => {
+                    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+                    event.preventDefault();
+                    const buttons = Array.from(event.currentTarget.parentElement!.querySelectorAll('button'));
+                    const offset = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
+                    const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (buttons.indexOf(event.currentTarget) + offset + buttons.length) % buttons.length;
+                    buttons[index]?.focus();
+                    buttons[index]?.click();
+                  }}>{tab.key && <i aria-hidden="true" />}<b>{tab.label}</b>{' '}<span>{agenda.data?.status_tabs ? formatNumber(tab.count) : '…'}</span></button>)}
+              </div>
             </div>
           </header>
-          {monthQuery.data ? <div className={styles.grid} role="grid" aria-label={title} aria-busy={monthQuery.isFetching}>
-            {WEEKDAYS.map((d) => (
+          {calendar && ready ? <div className={styles.grid} role="grid" aria-label={title} aria-busy={monthQuery.isFetching}>
+            <div role="row" className={styles.gridRow}>{WEEKDAYS.map((d) => (
               <span key={d} className={styles.weekday} role="columnheader">
                 {d}
               </span>
-            ))}
-            {monthQuery.data?.cells?.map((cell, index) => {
-              if (!cell) return <span key={'lead' + index} />;
+            ))}</div>
+            {monthQuery.data.weeks.map((week, w) => <div role="row" className={styles.gridRow} key={w}>{week.map((cell, index) => {
+              if (!cell) return <span role="presentation" aria-hidden="true" key={'lead' + index} />;
               const key = cell.date;
-              const parts = cell.counts.map(item => item.key === 'upcoming' ? pluralise(item.count, 'upcoming booking') : item.count + ' ' + item.label.toLowerCase());
-              const label = formatDay(key) + ': ' + (parts.join(', ') || 'no bookings');
+              const label = cell.label;
               return (
                 <button
                   key={key}
                   type="button"
                   role="gridcell"
                   aria-label={label}
-                  aria-selected={key === day}
+                  disabled={cell.outside_range}
+                  tabIndex={key === day ? 0 : -1}
+                  aria-selected={!rangeView && key === day}
                   aria-current={key === today ? 'date' : undefined}
                   onKeyDown={e => {
                     const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -199,7 +240,7 @@ export default function BookingCalendarPage() {
                     buttons[buttons.indexOf(e.currentTarget) + offset]?.focus();
                   }}
                   title={label}
-                  className={[styles.cell, today && key < today ? styles.cellPast : '', key === today ? styles.cellToday : '', key === day ? styles.cellChosen : ''].filter(Boolean).join(' ')}
+                  className={[styles.cell, today && key < today ? styles.cellPast : '', key === today ? styles.cellToday : '', !rangeView && key === day ? styles.cellChosen : ''].filter(Boolean).join(' ')}
                   onClick={() => set({ day: key })}
                 >
                   <span className={styles.num}>{cell.number}</span>
@@ -208,53 +249,61 @@ export default function BookingCalendarPage() {
                   </span>}
                 </button>
               );
-            })}
-          </div> : !monthQuery.error ? <p role="status" className={styles.empty}>Loading calendar…</p> : null}
+            })}</div>)}
+          </div> : !monthQuery.error ? <ContentSkeleton shape="calendar" label="Loading calendar…" /> : null}
           <button type="button" className={styles.jumpAgenda} onClick={() => document.getElementById('day-agenda')?.focus()}>
-            View bookings for {formatDay(day)} <ChevronRight size={16} aria-hidden="true" />
+            {rangeView ? `View bookings for ${agendaTitle}` : `View bookings for ${formatDay(day)}`} <ChevronRight size={16} aria-hidden="true" />
           </button>
         </Card>
 
         <Card
           id="day-agenda" tabIndex={-1} className={styles.dayCard}
-          title={formatDay(day)}
-          description={dayQuery.data ? pluralise(dayQuery.data.total, 'booking') : undefined}
+          title={agendaTitle}
+          description={data ? pluralise(data.total, 'booking') : undefined}
           actions={
             <LinkButton to={listHref} size="sm" variant="secondary">
-              In the list
+              {rangeView ? 'View range in list' : 'View day in list'}
             </LinkButton>
           }
-          aria-busy={dayQuery.isFetching}
+          aria-busy={agenda.isFetching}
         >
-          {dayQuery.data && !dayQuery.error && <div className={styles.daySummary} aria-live="polite">
-            <ul className={styles.legend} aria-label="Selected day booking counts">
-              {dayQuery.data.status_counts?.map(item => <li key={item.key}><span className={`${styles.chip} ${styles[item.key]}`}>{formatNumber(item.count)}</span>{item.label}</li>)}
-            </ul>
+          {data && data.rows.length > 0 && <div className={styles.daySummary}>
+            <RowLegend items={rangeView ? Object.values(BOOKING_STATUS) : [BOOKING_STATUS.upcoming, BOOKING_STATUS.completed, BOOKING_STATUS.cancelled]} />
           </div>}
-          {dayQuery.data?.notice ? (
+          {data?.notice ? (
             <p className={styles.notice} role="status">
-              {dayQuery.data.notice}
+              {data.notice}
             </p>
           ) : null}
-          {dayQuery.error ? (
+          {agenda.error ? (
             <p className={styles.notice} role="alert">
-              The day could not be loaded.{' '}
-              <Button size="sm" variant="secondary" onClick={() => void dayQuery.refetch()}>
+              Bookings could not be loaded.{' '}
+              <Button size="sm" variant="secondary" onClick={() => void agenda.refetch()}>
                 Try again
               </Button>
             </p>
-          ) : !dayQuery.data ? (
-            <p className={styles.empty} role="status">Loading bookings…</p>
-          ) : dayQuery.data.rows.length === 0 ? (
-            <p className={styles.empty}>No bookings on this day{status ? ` with the status “${STATUS_TABS.find((t) => t.value === status)?.label}”` : ''}.</p>
+          ) : !data ? (
+            <ContentSkeleton shape="records" label="Loading bookings…" />
           ) : (
-            <ul className={styles.dayList} aria-label={`Bookings on ${formatDay(day)}`}>
-              {(dayQuery.data?.rows ?? []).map((b) => (
-                <DayRow key={b.id} b={b} />
-              ))}
-            </ul>
+            <ScrollArea
+              key={rangeView ? `${from}|${to}|${rangePage}` : day}
+              label={rangeView ? 'Bookings in selected date range' : 'Selected day bookings'}
+              footer={rangeView && rangeQuery.data?.pagination && (
+                <Pagination pagination={rangeQuery.data.pagination} onPage={n => set({ page: String(n) })}
+                  onPerPage={n => set({ per_page: String(n), page: '' })} />
+              )}
+            >
+              {data.rows.length === 0 ? (
+                <p className={styles.empty}>{rangeView ? 'No bookings in this date range' : 'No bookings on this day'}{status ? ` with the status “${STATUS_TABS.find((t) => t.value === status)?.label}”` : ''}.</p>
+              ) : (
+                <ul className={styles.dayList} aria-label={rangeView ? 'Bookings in date range' : `Bookings on ${formatDay(day)}`}>
+                  {data.rows.map((b) => <DayRow key={b.id} b={b} showDate={rangeView} />)}
+                </ul>
+              )}
+            </ScrollArea>
           )}
-          {dayQuery.data?.truncated ? (
+          {!rangeView && (from || to) && <Button variant="ghost" size="sm" onClick={() => set({ day: '', page: '' })}>All bookings in range</Button>}
+          {!rangeView && dayQuery.data?.truncated ? (
             <p className={styles.more}>
               Only the first {formatNumber(dayQuery.data.shown)} are shown here. <Link to={listHref}>Open the list for this day</Link> to see every one.
             </p>

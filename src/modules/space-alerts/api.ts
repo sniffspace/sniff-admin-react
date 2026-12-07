@@ -4,7 +4,7 @@ import type { ListResult } from '@/types';
 export interface SpaceAlert {
   id: number; user_id: number; alert_name: string; alert_address: string; alert_postcode: string;
   postcode_distance: number | null; suburb: string; state: string; latitude: number | null; longitude: number | null;
-  owner_name: string; owner_email: string | null; identity: 'masked' | 'revealed' | 'missing' | 'unavailable';
+  owner_name: string; owner_email: string | null; identity: 'masked' | 'pending' | 'revealed' | 'missing' | 'unavailable';
   created_date: string | null; updated_date: string | null;
 }
 export interface SpaceAlertForm {

@@ -1,15 +1,19 @@
+/* A status pill: a soft fill of its own colour with its words in the deeper shade, no outline (owner,
+   3 Dec 2026: "tables old type"). The fill is the tone mixed into the card (--badge-fill: 12-14% light,
+   24% dark), a clear step stronger than a list row's 5% / 10% tint of the same colour, so a badge never
+   fades into its row. Every pair is 4.5:1 or more (measured in both themes). */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 24px;
   padding: 0 10px;
+  border: 0;
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   line-height: 1;
   white-space: nowrap;
-  border: 1px solid transparent;
 }
 .dot {
   width: 6px;
@@ -18,32 +22,30 @@
   background: currentColor;
 }
 .neutral {
-  background: var(--color-ink-50);
+  background: color-mix(in srgb, var(--color-row-neutral) var(--badge-fill), var(--color-bg-surface));
   color: var(--color-text-secondary);
-  border-color: var(--color-border-subtle);
 }
 .brand {
-  background: var(--color-brand-50);
+  background: color-mix(in srgb, var(--color-brand-500) var(--badge-fill), var(--color-bg-surface));
   color: var(--badge-text-brand, var(--color-brand-700));
-  border-color: var(--color-brand-100);
 }
 .success {
-  background: var(--color-success-50);
+  background: color-mix(in srgb, var(--color-row-success) var(--badge-fill), var(--color-bg-surface));
   color: var(--badge-text-success, var(--color-success-700));
-  border-color: var(--color-success-100);
 }
 .danger {
-  background: var(--color-danger-50);
+  background: color-mix(in srgb, var(--color-row-danger) var(--badge-fill), var(--color-bg-surface));
   color: var(--badge-text-danger, var(--color-danger-700));
-  border-color: var(--color-danger-200);
 }
 .warning {
-  background: var(--color-warning-50);
+  background: color-mix(in srgb, var(--color-row-warning) var(--badge-fill-warning), var(--color-bg-surface));
   color: var(--badge-text-warning, var(--color-warning-700));
-  border-color: var(--color-warning-200);
 }
 .info {
-  background: var(--color-info-50);
+  background: color-mix(in srgb, var(--color-row-info) var(--badge-fill), var(--color-bg-surface));
   color: var(--badge-text-info, var(--color-info-700));
-  border-color: var(--color-info-200);
+}
+.violet {
+  background: color-mix(in srgb, var(--color-row-violet) var(--badge-fill), var(--color-bg-surface));
+  color: var(--badge-text-violet);
 }

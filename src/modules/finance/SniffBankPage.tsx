@@ -1,4 +1,5 @@
 import { formatLedgerDescription } from '@/lib/format';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -13,8 +14,7 @@ import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf, saveFile } from '@/lib/http';
-import { SpaceTime } from '@/components/common/SpaceTime';
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
+import { formatMoney, formatNumber } from '@/lib/format';
 import styles from '../bookings/Bookings.module.css';
 import { financeApi, financeKeys } from './api';
 import type { Movement, WalletRow } from './api';
@@ -77,7 +77,7 @@ function Wallets() {
     },
     { key: 'balance_cents', label: 'Balance', sortable: true, align: 'right', render: (r) => <strong className={r.balance_cents < 0 ? styles.debit : undefined}>{formatMoney(r.balance_cents)}</strong> },
     { key: 'movements', label: 'Movements', sortable: true, align: 'right', render: (r) => formatNumber(r.movements) },
-    { key: 'last_at', label: 'Last movement', sortable: true, render: (r) => (r.last_at ? <>{formatDateTime(r.last_at)}<SpaceTime text={r.last_space_time} /></> : '—') },
+    { key: 'last_at', label: 'Last movement', sortable: true, render: (r) => (r.last_at ? <Timestamp value={r.last_at} /> : '—') },
   ];
   const rowActions: RowActionDef<WalletRow>[] = [{ key: 'open', label: 'Open the wallet', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/finance/ledger/${r.id}` }];
 
@@ -92,9 +92,9 @@ function Wallets() {
         {BALANCE_TABS.map((t) => {
           const n = countOf(t.value);
           return (
-            <button key={t.value || 'all'} type="button" role="radio" aria-checked={balance === t.value} className={styles.tab} onClick={() => table.setFilter('balance', t.value || undefined)}>
+            <button key={t.value || 'all'} type="button" role="radio" aria-checked={balance === t.value} onClick={() => table.setFilter('balance', t.value || undefined)}>
               {t.label}
-              {n !== null ? <span className={styles.tabCount}>{formatNumber(n)}</span> : null}
+              {n !== null ? <span>{formatNumber(n)}</span> : null}
             </button>
           );
         })}
@@ -143,7 +143,7 @@ export function Movements({ ledgerColumns = false }: { ledgerColumns?: boolean }
   const table = useServerTable(MOVEMENTS);
   const list = useQuery({ queryKey: ledgerColumns ? ['finance','guest-transactions',table.key] : financeKeys.movements(table.key), queryFn: ({ signal }) => ledgerColumns ? financeApi.guestTransactions(table.queryParams,signal) : financeApi.movements(table.queryParams, signal), placeholderData: keepPreviousData });
   const standard: ColumnDef<Movement>[] = [
-    { key: 'created_at', label: 'Date', sortKey: 'id', sortable: true, render: (r) => (r.created_at ? <>{formatDateTime(r.created_at)}<SpaceTime text={r.created_space_time} /></> : '—') },
+    { key: 'created_at', label: 'Date', sortKey: 'id', sortable: true, render: (r) => (r.created_at ? <Timestamp value={r.created_at} /> : '—') },
     {
       key: 'guest',
       label: 'Customer',
@@ -189,11 +189,8 @@ export function Movements({ ledgerColumns = false }: { ledgerColumns?: boolean }
   ] : standard;
   return (
     <>
-      <div className={styles.toolbar}>
-        <SearchInput value={table.search} onChange={table.setSearch} placeholder="Details, booking number, customer name, email or ID" label="Search movements" />
-      </div>
       <div className={styles.filters}>
-        <FilterPanel filters={MOVEMENT_FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Details, booking number, customer name, email or ID" label="Search movements" />} filters={MOVEMENT_FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -243,7 +240,6 @@ export default function SniffBankPage() {
             type="button"
             role="radio"
             aria-checked={view === v}
-            className={styles.tab}
             onClick={() => {
               const next = new URLSearchParams();
               if (v === 'movements') next.set('view', 'movements');

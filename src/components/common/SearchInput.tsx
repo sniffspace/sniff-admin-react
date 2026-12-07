@@ -1,35 +1,42 @@
 import { Search, X } from 'lucide-react';
+import { useRef } from 'react';
 import { inputClassName } from '@/components/ui';
+import styles from './PickerFilter.module.css';
 
 export interface SearchInputProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   label?: string;
+  onEscape?: () => void;
+  maxLength?: number;
 }
 
 /** The list search box: debounced by the table hook, clearable, labelled for screen readers. */
-export function SearchInput({ value, onChange, placeholder = 'Search…', label = 'Search' }: SearchInputProps) {
+export function SearchInput({ value, onChange, placeholder = 'Search…', label = 'Search', onEscape, maxLength = 100 }: SearchInputProps) {
+  const input = useRef<HTMLInputElement>(null);
   return (
-    <div style={{ position: 'relative', minWidth: 0, flex: '1 1 240px', width: '100%' }}>
-      <Search size={16} aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-placeholder)' }} />
+    <div className={styles.searchBox}>
+      <Search size={16} aria-hidden="true" className={styles.icon} />
       <input
+        ref={input}
         type="search"
-        maxLength={100}
+        onKeyDown={onEscape ? event => { if (event.key === 'Escape') { event.preventDefault(); onEscape(); } } : undefined}
+        maxLength={maxLength}
         className={inputClassName}
-        style={{ paddingLeft: 36, paddingRight: value ? 36 : undefined }}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={label}
         autoComplete="off"
       />
+      <span className={styles.shortHint} aria-hidden="true">{label}</span>
       {value ? (
         <button
           type="button"
-          onClick={() => onChange('')}
+          onClick={() => { onChange(''); input.current?.focus(); }}
           aria-label="Clear search"
-          style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 0, background: 'none', color: 'var(--color-text-muted)', padding: 4, display: 'inline-grid', placeItems: 'center' }}
+          className={styles.clear}
         >
           <X size={14} aria-hidden="true" />
         </button>

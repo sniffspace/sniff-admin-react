@@ -1,6 +1,8 @@
+import { PawLoader } from '@/components/common/PawLoader';
 import { EmailLink, PhoneLink } from '@/components/common/Contact';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, FileText, Landmark, RefreshCw } from 'lucide-react';
 import { Badge, Button, Card, PageHead } from '@/components/ui';
@@ -9,11 +11,10 @@ import { ErrorState } from '@/components/common/States';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { upperFirst, formatDateTime, formatDay, formatMoney, formatWallClock } from '@/lib/format';
 import styles from '../bookings/Bookings.module.css';
 import fin from './Finance.module.css';
-import { financeApi, financeKeys } from './api';
+import { SHOW_REMAKE_INVOICE, financeApi, financeKeys } from './api';
 import type { BankAccount } from './api';
 import { MarkPaidDialog } from './PayoutDialogs';
 import type { PayoutTarget } from './PayoutDialogs';
@@ -33,6 +34,8 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 export default function HostPayoutDetailPage() {
   const hostId = Number(useParams().hostId) || 0;
   const [search] = useSearchParams();
+  /* Opened from Host completed payments: the way back, and the menu item that stays lit, are that list's. */
+  const fromCompleted = useLocation().pathname.startsWith('/finance/payouts/completed/');
   const { month, year } = readMonth(search.get('month'), search.get('year'));
   const { can } = useAuth();
   const queryClient = useQueryClient();
@@ -46,7 +49,7 @@ export default function HostPayoutDetailPage() {
     document.title = `${one.data ? `${one.data.host.name} · ${one.data.month.label}` : 'Host payout'} · SniffSpace Admin`;
   }, [one.data]);
 
-  if (one.isPending) return <p className={fin.muted}>Loading…</p>;
+  if (one.isPending) return <PawLoader label="Loading the host payout…" />;
   if (one.error) return <ErrorState error={one.error} onRetry={() => void one.refetch()} />;
   const d = one.data;
   const label = d.month.label;
@@ -64,10 +67,10 @@ export default function HostPayoutDetailPage() {
   const remakeInvoice = async () => {
     try {
       const made = await remake.mutateAsync();
-      toast.success('Invoice made', `${made.name} is ready.`);
+      toast.success('Invoice generated', `${made.name} is ready.`);
       void queryClient.invalidateQueries({ queryKey: financeKeys.all });
     } catch (error) {
-      toast.error('The invoice was not made', messageOf(error));
+      toast.error('The invoice was not generated', messageOf(error));
     }
   };
   const target: PayoutTarget = {
@@ -89,7 +92,13 @@ export default function HostPayoutDetailPage() {
       <PageHead
         title={`${d.host.name} · ${label}`}
         subtitle={open ? `${formatMoney(d.to_pay.to_pay_cents)} to pay for ${label}.` : d.paid.credit_rows + d.paid.debit_rows ? `${label} is paid.` : `Nothing for ${label}.`}
-        crumbs={[{ label: 'Finance' }, { label: 'Host payouts', to: `/finance/payouts?month=${month}&year=${year}` }, { label: d.host.name }]}
+        crumbs={[
+          { label: 'Finance' },
+          fromCompleted
+            ? { label: 'Host completed payments', to: `/finance/payouts/completed?month=${month}&year=${year}` }
+            : { label: 'Host payouts', to: `/finance/payouts?month=${month}&year=${year}` },
+          { label: d.host.name },
+        ]}
         actions={
           can('finance.payout') && d.to_pay.can_pay ? (
             <Button variant="primary" icon={<CircleCheck size={16} aria-hidden="true" />} onClick={() => setPaying(target)}>
@@ -136,9 +145,8 @@ export default function HostPayoutDetailPage() {
                       <span>{r.description}</span>
                       <span className={styles.whoSub}>
                         {r.booking.id ? <Link to={`/bookings/${r.booking.id}`}>#{r.booking.code}</Link> : `#${r.booking.code}`} · visit {formatDay(r.booking_date)} · written {formatDateTime(r.created_at)}
-                        <SpaceTime text={r.created_space_time} />
                       </span>
-                      <span className={styles.whoSub}>{r.paid ? `Paid ${r.paid_at ? formatWallClock(r.paid_at) : ''}` : 'Not paid yet'}{r.paid && <SpaceTime text={r.paid_space_time} />}</span>
+                      <span className={styles.whoSub}>{r.paid ? `Paid ${r.paid_at ? formatWallClock(r.paid_at) : ''}` : 'Not paid yet'}</span>
                     </span>
                     <span className={r.type === 'debit' ? styles.debit : styles.credit}>
                       {r.type === 'debit' ? '−' : '+'}
@@ -156,7 +164,7 @@ export default function HostPayoutDetailPage() {
           <Card title="Invoice">
             <dl className={styles.facts}>
               <Fact label="File">{d.invoice.name}</Fact>
-              <Fact label="Made">{d.invoice.exists && d.invoice.made_at ? formatDateTime(d.invoice.made_at) : 'Not made yet'}</Fact>
+              <Fact label="Generated">{d.invoice.exists ? (d.invoice.made_at ? <Timestamp value={d.invoice.made_at} /> : 'Yes') : '—'}</Fact>
             </dl>
             <div className={styles.cardActions}>
               {d.invoice.exists ? (
@@ -164,7 +172,7 @@ export default function HostPayoutDetailPage() {
                   View the invoice
                 </Button>
               ) : null}
-              {can('finance.invoice') && d.paid.credit_rows + d.paid.debit_rows ? (
+              {SHOW_REMAKE_INVOICE && can('finance.invoice') && d.paid.credit_rows + d.paid.debit_rows ? (
                 <Button variant="secondary" icon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => void remakeInvoice()} loading={remake.isPending}>
                   Make it again
                 </Button>

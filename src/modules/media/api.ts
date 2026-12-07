@@ -1,5 +1,5 @@
 import { http } from '@/lib/http';
-import type { ListResult } from '@/types';
+import type { ListResult, StatusDef } from '@/types';
 
 /** One media item (the old admin's newsroom): what the app's "News room" page shows. */
 export interface MediaItem {
@@ -56,3 +56,20 @@ export const mediaApi = {
   uploadImage: (id: number, file: File) => http.post<{ id: number; name: string; url: string | null }>(`/media/${id}/image`, fileBody(file)),
   uploadPdf: (id: number, file: File) => http.post<{ id: number; name: string; url: string | null }>(`/media/${id}/pdf`, fileBody(file)),
 };
+
+/**
+ * Every status a media item can have: the word on its badge and the colour of the badge, the list row and
+ * the colour key (owner, 3 Dec 2026). "Hidden" is amber, as it is for reviews.
+ */
+export const MEDIA_STATUS = {
+  shown: { label: 'Shown', tone: 'success' },
+  hidden: { label: 'Hidden', tone: 'warning' },
+} as const satisfies Record<string, StatusDef>;
+
+/**
+ * A media item's status: shown in the app or hidden.
+ *
+ * @param {Pick<MediaItem, 'enabled'>} item - The media item.
+ * @returns {StatusDef} The status's word and colour.
+ */
+export const mediaStatus = (item: Pick<MediaItem, 'enabled'>): StatusDef => (item.enabled ? MEDIA_STATUS.shown : MEDIA_STATUS.hidden);

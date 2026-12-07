@@ -23,6 +23,7 @@ coverage/
 
 # logs
 logs/
+!/src/modules/logs/
 *.log
 npm-debug.log*
 

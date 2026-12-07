@@ -1,4 +1,6 @@
+import { PawLoader } from '@/components/common/PawLoader';
 import { formatLedgerDescription } from '@/lib/format';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -10,8 +12,7 @@ import { ServerTable } from '@/components/common/ServerTable';
 import { ErrorState } from '@/components/common/States';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
-import { SpaceTime } from '@/components/common/SpaceTime';
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
+import { formatMoney, formatNumber } from '@/lib/format';
 import styles from '../bookings/Bookings.module.css';
 import fin from './Finance.module.css';
 import { financeApi, financeKeys } from './api';
@@ -32,12 +33,12 @@ export default function GuestWalletPage() {
     document.title = `${one.data ? `${one.data.guest.name}’s SniffBank` : 'SniffBank'} · SniffSpace Admin`;
   }, [one.data]);
 
-  if (one.isPending) return <p className={fin.muted}>Loading…</p>;
+  if (one.isPending) return <PawLoader label="Loading the guest wallet…" />;
   if (one.error) return <ErrorState error={one.error} onRetry={() => void one.refetch()} />;
   const w = one.data;
 
   const columns: ColumnDef<Movement>[] = [
-    { key: 'created_at', label: 'Date', sortKey: 'id', sortable: true, render: (r) => (r.created_at ? <>{formatDateTime(r.created_at)}<SpaceTime text={r.created_space_time} /></> : '—') },
+    { key: 'created_at', label: 'Date', sortKey: 'id', sortable: true, render: (r) => (r.created_at ? <Timestamp value={r.created_at} /> : '—') },
     {
       key: 'description',
       label: 'Details',
@@ -63,7 +64,6 @@ export default function GuestWalletPage() {
     },
     { key: 'balance_cents', label: 'Balance after', align: 'right', render: (r) => formatMoney(r.balance_cents) },
   ];
-  const result = { rows: w.rows, total: w.total, page: w.page, per_page: w.per_page, total_pages: Math.max(1, Math.ceil(w.total / w.per_page)) };
 
   return (
     <>
@@ -107,7 +107,7 @@ export default function GuestWalletPage() {
       <Card flush>
         <ServerTable<Movement>
           columns={columns}
-          result={result}
+          result={w}
           isLoading={false}
           isFetching={one.isFetching}
           error={null}

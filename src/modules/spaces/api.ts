@@ -1,5 +1,6 @@
+import type { ServerPagination } from '@/types';
 import { http } from '@/lib/http';
-import type { Id, ListResult } from '@/types';
+import type { Id, ListResult, RowTone, StatusDef } from '@/types';
 import type { Review } from '@/modules/reviews/api';
 
 export type SpaceStatus = 'live' | 'draft' | 'inactive' | 'no_calendar';
@@ -11,7 +12,8 @@ export interface SpaceRow {
   host_id: number | null;
   host_name: string;
   host_email: string | null;
-  host_identity: 'ok' | 'unavailable' | 'missing';
+  /* 'masked' before the access code; 'pending' after it while the server is still reading the host. */
+  host_identity: 'masked' | 'pending' | 'ok' | 'unavailable' | 'missing';
   suburb: string;
   state: string;
   postcode: string;
@@ -203,17 +205,29 @@ export interface WorkingHours {
   end_time: Record<string, string[]>;
 }
 
-export interface SpaceCalendar {
-  space: { id: number; space_no: number | null; name: string; host_id: number | null; isdraft: boolean; isactive: boolean };
-  has_row: boolean;
+export interface CalendarEditor {
   working_hours: WorkingHours;
-  open_days: string[];
   first_available_date: string | null;
   blocks: { index: number; entry: CalendarEntry; from_old_site: boolean }[];
-  bookings: { id: number; booking_id: string; booking_date: string; booking_status: string; checkin_time: string; checkout_time: string }[];
-  /** The space's own today (its time zone). */
-  today: string;
-  zone: string | null;
+}
+export interface CalendarBlockPage {
+  rows: { key: string; index: number; added: boolean; fromOldSite: boolean; date: string; when: string; hours: string; repeat: string | null }[];
+  pagination: ServerPagination;
+  total: number;
+  all_count: number;
+  ahead: number;
+}
+export interface CalendarWeek {
+  rows: { day: string; short: string; windows: string; duration: string; label: string; segments: { left: number; width: number }[] }[];
+  hours: string; open_days: number;
+}
+export interface CalendarGrid {
+  title: string; previous_month: string; next_month: string; this_month: string;
+  weeks: ({ day: number; date: string; label: string; closed: boolean; blocked: boolean; partial: boolean; past: boolean; today: boolean; booked: number; tag: string | null } | null)[][];
+}
+export interface SpaceCalendar {
+  has_row: boolean; today: string; current_month: string; zone: string | null; first_available_date: string | null;
+  working_hours: WorkingHours; weekly: CalendarWeek; block_page: CalendarBlockPage; bookable_from: string;
 }
 
 export interface SpaceBooking {
@@ -230,12 +244,13 @@ export interface SpaceBooking {
 export type BookingsWhen = 'upcoming' | 'past' | 'all';
 
 export interface SpaceBookings {
+  pagination?: ServerPagination;
   rows: SpaceBooking[];
   total: number;
   page: number;
   per_page: number;
   total_pages: number;
-  sides: { upcoming: number; past: number };
+  sides: { upcoming: number; past: number; all: number };
   today: string;
   notice: string | null;
 }
@@ -252,6 +267,7 @@ export type ReviewVisibility = 'all' | 'shown' | 'hidden';
 export type ReviewSide = 'space' | 'guests';
 
 export interface SpaceReviews {
+  pagination?: ServerPagination;
   about: ReviewSide;
   rows: Review[];
   total: number;
@@ -280,6 +296,7 @@ export interface HistoryChange {
 }
 
 export interface HistoryEntry {
+  changed_fields?: string;
   id: number;
   /** "app": UTC; "old_site": Sydney wall clock. */
   when: string | null;
@@ -294,6 +311,7 @@ export interface HistoryEntry {
 export type HistorySource = 'app' | 'old_site';
 
 export interface SpaceHistory {
+  pagination?: ServerPagination;
   source: HistorySource;
   rows: HistoryEntry[];
   /** null for the old site's log: it is not counted (no index), `has_more` says if a next page exists. */
@@ -323,7 +341,7 @@ export interface SpaceLogList extends ListResult<SpaceLogRow> {
 }
 
 export const spacesApi = {
-  /** The site log's space entries, newest first; never counted (total_is_capped). */
+  /** The site log's space entries, newest first, with the exact filtered count. */
   logs: (params: Record<string, string | number | string[]>, signal?: AbortSignal) => http.get<SpaceLogList>('/spaces/logs', { params, signal }),
   newData: (signal?: AbortSignal) => http.get<SpaceEditData>('/spaces/new', { signal }),
   ownerOptions: (params: { search?: string; page?: number; ids?: string }, signal?: AbortSignal) => http.get<ListResult<{ id: number; label: string; detail: string }>>('/spaces/new/owners', { params, signal }),
@@ -345,10 +363,13 @@ export const spacesApi = {
     return http.post<SpacePhoto>(`/spaces/new/photos/${ownerId}`, body, { timeoutMs: 90_000 });
   },
   placeFromPostcode: (postcode: string, suburb: string) => http.get<{ latitude: number; longitude: number; suburb: string | null }>('/spaces/postcode-place', { params: { postcode, suburb } }),
-  calendar: (id: Id, signal?: AbortSignal) => http.get<SpaceCalendar>(`/spaces/${id}/calendar`, { signal }),
+  calendar: (id: Id, signal?: AbortSignal) => http.get<SpaceCalendar>(`/spaces/${id}/calendar`, { params: { view: 'summary' }, signal }),
+  calendarEditor: (id: Id) => http.get<CalendarEditor>(`/spaces/${id}/calendar`, { params: { view: 'edit' } }),
+  calendarBlocks: (id: Id, params: Record<string, string | number>, draft: { added: CalendarEntry[]; removed_indexes: number[] } | null, signal?: AbortSignal) =>
+    draft ? http.post<CalendarBlockPage>(`/spaces/${id}/calendar/blocks/preview`, draft, { params, signal }) : http.get<CalendarBlockPage>(`/spaces/${id}/calendar/blocks`, { params, signal }),
   calendarBookings: (id: Id, params: Record<string, string | number | string[]>, signal?: AbortSignal) => http.get<SpaceBookings>(`/spaces/${id}/calendar/bookings`, { params, signal }),
   calendarMonth: (id: Id, month: string, signal?: AbortSignal) =>
-    http.get<{ month: string; days: { date: string; upcoming: number; completed: number; cancelled: number }[] }>(`/spaces/${id}/calendar/month`, { params: { month }, signal }),
+    http.get<{ grid: CalendarGrid; month: string; days: { date: string; upcoming: number; completed: number; cancelled: number }[] }>(`/spaces/${id}/calendar/month`, { params: { month }, signal }),
   saveCalendar: (id: Id, body: CalendarSave) => http.put<{ created: boolean }>(`/spaces/${id}/calendar`, body),
   setActive: (id: Id, active: boolean) => http.patch<StatusChange>(`/spaces/${id}/status`, { active }),
   deletion: (id: Id, signal?: AbortSignal) => http.get<SpaceDeletionPreview>(`/spaces/${id}/deletion`, { signal }),
@@ -378,9 +399,21 @@ export const spaceKeys = {
   history: (id: Id, key: string) => ['spaces', 'history', id, key] as const,
 };
 
-export const STATUS_TONE: Record<SpaceStatus, 'success' | 'neutral' | 'warning' | 'danger'> = {
-  live: 'success',
-  draft: 'neutral',
-  inactive: 'danger',
-  no_calendar: 'warning',
+/**
+ * Every status a space can have: the words the server sends as status_label, and the colour of the
+ * badge, the list row and the colour key (owner, 3 Dec 2026: each status its own colour). A draft is blue,
+ * being set up, the same blue as a dog draft: one word, one colour on every screen.
+ */
+export const SPACE_STATUS: Record<SpaceStatus, StatusDef> = {
+  live: { label: 'Live', tone: 'success' },
+  draft: { label: 'Draft', tone: 'info' },
+  inactive: { label: 'Switched off', tone: 'danger' },
+  no_calendar: { label: 'No opening hours', tone: 'warning' },
+};
+
+export const STATUS_TONE: Record<SpaceStatus, RowTone> = {
+  live: SPACE_STATUS.live.tone,
+  draft: SPACE_STATUS.draft.tone,
+  inactive: SPACE_STATUS.inactive.tone,
+  no_calendar: SPACE_STATUS.no_calendar.tone,
 };

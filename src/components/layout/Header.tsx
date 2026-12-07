@@ -8,7 +8,7 @@ import { MODULES, moduleForPath } from '@/data/modules';
 import logo from '@/assets/sniffspace-logo.webp';
 import styles from './Header.module.css';
 
-export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
+export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick: () => void; menuOpen?: boolean }) {
   const { user, can, signOut } = useAuth();
   const { theme, toggle } = useTheme();
   const { pathname } = useLocation();
@@ -49,7 +49,8 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
 
   return (
     <header className={styles.header}>
-      <button type="button" className={styles.menuButton} onClick={onMenuClick} aria-label="Open menu">
+      <button type="button" id="admin-menu-toggle" className={styles.menuButton} onClick={onMenuClick}
+        aria-label="Open menu" aria-controls="admin-navigation" aria-expanded={menuOpen}>
         <Menu size={20} aria-hidden="true" />
       </button>
       {/* On a phone the sidebar is hidden, so the SniffSpace logo sits at the top here. */}
@@ -57,7 +58,7 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
         <img src={logo} alt="" width={154} height={74} />
       </Link>
       <div className={styles.where}>
-        <span className={styles.section}>{current?.group ?? ''}</span>
+        {current && current.group !== current.label ? <span className={styles.section}>{current.group}</span> : null}
         {current ? <span className={styles.module}>{current.label}</span> : null}
       </div>
 
@@ -105,6 +106,7 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
         <button
           type="button"
           className={styles.userButton}
+          aria-label={`Account menu for ${user?.name ?? 'Admin'}`}
           onClick={() => setUserOpen((open) => !open)}
           aria-haspopup="menu"
           aria-expanded={userOpen}

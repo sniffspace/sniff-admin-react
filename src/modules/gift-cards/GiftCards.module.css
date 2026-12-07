@@ -31,12 +31,12 @@
 .error { color: var(--color-danger-700); background: var(--color-danger-50); padding: var(--space-3); border-radius: var(--radius-md); }
 .history { width: 100%; border-collapse: collapse; }
 .history th, .history td { text-align: left; padding: var(--space-3); border-bottom: 1px solid var(--color-border-subtle); }
-.history th { font-weight: var(--fw-medium); }
+.history th { color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 .historyScroll { overflow-x: auto; }
-.historyPager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
+.historyPager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2); background: var(--color-bg-surface); border-top: 1px solid var(--color-border); }
 .historyPager .actions { margin-top: 0; }
 .credit { color: var(--color-success-700); font-weight: var(--fw-semibold); white-space: nowrap; }
-.debit { color: var(--color-danger-700); font-weight: var(--fw-semibold); white-space: nowrap; }
+.debit { color: var(--badge-text-danger); font-weight: var(--fw-semibold); white-space: nowrap; }
 @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .formLayout .actions { left: 0; padding: var(--space-3) var(--space-4); } }
 @media (max-width: 600px) { .grid, .facts { grid-template-columns: 1fr; } }
 

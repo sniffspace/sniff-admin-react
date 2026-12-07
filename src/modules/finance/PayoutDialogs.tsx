@@ -1,3 +1,4 @@
+import { PawLoader } from '@/components/common/PawLoader';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Info, TriangleAlert } from 'lucide-react';
@@ -37,14 +38,14 @@ const useRefresh = () => {
 };
 
 const outcomeLines = (r: PaidResult) => [
-  r.invoice.made ? `Invoice made: ${r.invoice.name}.` : `The invoice could not be made: ${r.invoice.reason}`,
+  r.invoice.made ? `Invoice generated: ${r.invoice.name}.` : `The invoice could not be generated: ${r.invoice.reason}`,
   r.email.sent ? 'The host has been emailed.' : r.email.blocked ? 'No email was sent: sending is switched off on this server.' : r.email.skipped ? 'No email: nothing was transferred.' : 'The email could not be sent.',
 ];
 
 /** The host's real bank details, to pay into. Loading them is recorded in the activity log. */
 function BankBox({ hostId }: { hostId: number }) {
   const bank = useQuery({ queryKey: ['finance', 'bank', hostId], queryFn: () => financeApi.bank(hostId), staleTime: 60_000 });
-  if (bank.isPending) return <p className={fin.muted}>Loading the bank account…</p>;
+  if (bank.isPending) return <PawLoader layout="section" label="Loading the bank account…" />;
   /* CHANGE-2820 - the access code has not been entered: offer it rather than an error. */
   if (bank.error instanceof ApiError && bank.error.type === 'identity_locked') return <IdentityAccessBar />;
   if (bank.error) return <p className={styles.notice} role="status">{messageOf(bank.error)}</p>;
@@ -182,7 +183,7 @@ export function MarkPaidDialog({ target, onClose }: { target: PayoutTarget | nul
           <ol>
             <li>The month’s {target.label} rows are marked paid with today’s date.</li>
             {nothing ? <li>No payout line is written: there is nothing to transfer.</li> : <li>The host’s ledger gets “Sniffspace transferred balance to your bank account”, {formatMoney(target.amountCents)}.</li>}
-            <li>The {target.label} invoice is made (the old admin’s design, same file name).</li>
+            <li>The {target.label} invoice is generated (the old admin’s design, same file name).</li>
             {nothing ? null : <li>The host gets the payout email, unless sending is switched off on this server.</li>}
           </ol>
         </div>
@@ -221,7 +222,7 @@ export function MarkManyPaidDialog({ targets, month, year, label, onClose, onDon
       refresh();
       onDone();
       if (r.not_changed === 0) {
-        toast.success(`${r.paid} host${r.paid === 1 ? '' : 's'} marked as paid`, `${formatMoney(r.amount_cents)} for ${label}. Invoices are made.`);
+        toast.success(`${r.paid} host${r.paid === 1 ? '' : 's'} marked as paid`, `${formatMoney(r.amount_cents)} for ${label}. Invoices are generated.`);
         onClose();
       }
     } catch (error) {

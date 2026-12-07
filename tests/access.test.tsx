@@ -1,3 +1,4 @@
+import { paging } from './paging-fixtures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -84,7 +85,7 @@ function mount(path: string, element: React.ReactNode, routePath: string, permis
 const defaultAnswer = (call: Call) => {
   if (call.path === '/auth/me') return ok(me());
   if (call.path.startsWith('/roles') && call.method === 'GET') return ok({ rows: ROLES, catalogue: CATALOGUE });
-  if (call.path.startsWith('/admins') && call.method === 'GET') return ok({ rows: ADMINS, total: 2, page: 1, per_page: 25, total_pages: 1 });
+  if (call.path.startsWith('/admins') && call.method === 'GET') return ok({ rows: ADMINS, pagination: paging(1, 25, 2, 2), total: 2, page: 1, per_page: 25, total_pages: 1 });
   return ok({});
 };
 

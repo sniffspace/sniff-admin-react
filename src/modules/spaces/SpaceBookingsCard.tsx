@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/common/ScrollArea';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -54,12 +55,12 @@ export function SpaceBookingsCard({ spaceId }: { spaceId: number }) {
             [
               ['upcoming', 'Upcoming', d?.sides.upcoming],
               ['past', 'History', d?.sides.past],
-              ['all', 'All', d ? d.sides.upcoming + d.sides.past : undefined],
+              ['all', 'All', d?.sides.all],
             ] as const
           ).map(([value, label, count]) => (
-            <button key={value} type="button" role="radio" aria-checked={when === value} className={cal.segment} onClick={() => setWhen(value)}>
+            <button key={value} type="button" role="radio" aria-checked={when === value} onClick={() => setWhen(value)}>
               {label}
-              {count !== undefined ? <span className={cal.count}>{formatNumber(count)}</span> : null}
+              {count !== undefined ? <span>{formatNumber(count)}</span> : null}
             </button>
           ))}
         </div>
@@ -83,32 +84,32 @@ export function SpaceBookingsCard({ spaceId }: { spaceId: number }) {
 
       {list.error ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : null}
       {d?.notice ? <p className={cal.notice}>{d.notice}</p> : null}
-      {d && d.rows.length === 0 ? (
-        <p className={cal.muted}>{filtered ? 'No bookings match these filters.' : when === 'upcoming' ? 'No upcoming bookings.' : when === 'past' ? 'No past bookings.' : 'No bookings yet.'}</p>
-      ) : null}
-      {d && d.rows.length ? (
-        <ul className={cal.blocks} aria-busy={list.isFetching}>
-          {d.rows.map((b) => (
-            <li key={b.id}>
-              <span>
-                <strong>{formatDay(b.booking_date)}</strong> · {tidy(b.checkin_time)} – {tidy(b.checkout_time)} · #{b.booking_id}
-                {b.guest ? (
-                  <>
-                    {' · '}
-                    <Link to={`/customers/${b.guest.id}`}>{b.guest.name}</Link>
-                  </>
-                ) : null}
-              </span>
-              <Badge tone={TONE[b.status] ?? 'neutral'}>{b.status_label}</Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {d && d.total > 0 ? (
-        <div className={cal.pager}>
-          <Pagination page={page} perPage={perPage} total={d.total} totalPages={d.total_pages} onPage={setPage} onPerPage={setPerPage} />
-        </div>
-      ) : null}
+      {d && (
+        <ScrollArea key={page} label="Space bookings" footer={d.pagination && (
+          <Pagination pagination={d.pagination} onPage={setPage} onPerPage={(size) => { setPerPage(size); setPage(1); }} />
+        )}>
+          {d.rows.length === 0 ? (
+            <p className={cal.muted}>{filtered ? 'No bookings match these filters.' : when === 'upcoming' ? 'No upcoming bookings.' : when === 'past' ? 'No past bookings.' : 'No bookings yet.'}</p>
+          ) : (
+            <ul className={cal.blocks} aria-busy={list.isFetching}>
+              {d.rows.map((b) => (
+                <li key={b.id}>
+                  <span>
+                    <strong>{formatDay(b.booking_date)}</strong> · {tidy(b.checkin_time)} – {tidy(b.checkout_time)} · #{b.booking_id}
+                    {b.guest ? (
+                      <>
+                        {' · '}
+                        <Link to={`/customers/${b.guest.id}`}>{b.guest.name}</Link>
+                      </>
+                    ) : null}
+                  </span>
+                  <Badge tone={TONE[b.status] ?? 'neutral'}>{b.status_label}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ScrollArea>
+      )}
     </Card>
   );
 }

@@ -1,8 +1,7 @@
-import { DateInput } from '@/components/common/DateInput';
 import { formatDay } from '@/lib/format';
 import { SliderFilter } from './SliderFilter';
 import { MinimumRating, ReviewStars } from './StarRatingFilter';
-import { useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -15,15 +14,22 @@ import { PickerFilter } from './PickerFilter';
 import { usePickerLabel } from './pickerOptions';
 import styles from './FilterPanel.module.css';
 
+const DatePicker = lazy(() => import('./DatePicker').then(({ DatePicker }) => ({ default: DatePicker })));
+
 export interface FilterPanelProps {
   filters: FilterDef[];
   values: Record<string, FilterValue>;
   onChange: (key: string, value: FilterValue | undefined) => void;
   onClear: () => void;
   activeCount: number;
+  onOpenChange?: (open: boolean) => void;
+  embedded?: boolean;
+  extraChips?: { key: string; label: string; value: number }[];
   children?: ReactNode;
   /** The list's search box, shown on the same toolbar row as the Filters button. */
   search?: ReactNode;
+  /** Shown at the far end of the toolbar row (a list's row-colour key); on a phone it takes its own line. */
+  aside?: ReactNode;
 }
 
 const toOption = (input: OptionInput): Option => (typeof input === 'string' ? { value: input, label: input } : input);
@@ -67,6 +73,42 @@ function labelFor(def: FilterDef, value: FilterValue, options: Option[]): string
   return String(value);
 }
 
+/** Commits a typed filter after a pause or on Enter, and immediately when a suggestion is selected.
+ * @param props - Current URL value, constraints, suggestions and change handler.
+ * @returns A labelled filter input.
+ */
+function TypedFilter({ id, label, value, options, numeric, maxLength, placeholder, onChange }: {
+  id: string; label: string; value: string; options: Option[]; numeric?: boolean; maxLength?: number;
+  placeholder?: string; onChange: (value: FilterValue | undefined) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const handler = useRef(onChange);
+  useEffect(() => { handler.current = onChange; }, [onChange]);
+  useEffect(() => { setDraft(value); return () => clearTimeout(timer.current); }, [value]);
+  function commit(text: string) {
+    clearTimeout(timer.current);
+    if (text !== value) handler.current(text || undefined);
+  }
+  return (
+    <div className={styles.control}>
+      <label htmlFor={id}>{label}</label>
+      <input id={id} className={inputClassName} type={numeric ? 'number' : 'text'}
+        min={numeric ? 1 : undefined} max={numeric ? 2147483647 : undefined} step={numeric ? 1 : undefined}
+        maxLength={maxLength} placeholder={placeholder} list={options.length ? id + '-options' : undefined}
+        value={draft} onChange={event => {
+          const text = event.target.value;
+          setDraft(text);
+          clearTimeout(timer.current);
+          if (!event.target.validity.valid) return;
+          if (!text || options.some(option => option.value === text)) commit(text);
+          else timer.current = setTimeout(() => commit(text), 350);
+        }} onKeyDown={event => { if (event.key === 'Enter' && event.currentTarget.validity.valid) commit(draft); }} />
+      {options.length ? <datalist id={id + '-options'}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</datalist> : null}
+    </div>
+  );
+}
+
 function FilterControl({ def, value, onChange }: { def: FilterDef; value: FilterValue | undefined; onChange: (v: FilterValue | undefined) => void }) {
   const id = useId();
   const options = useOptions(def);
@@ -89,6 +131,11 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
           />
         </label>
       );
+    case 'suggest':
+    case 'id':
+      return <TypedFilter id={id} label={def.label} value={typeof value === 'string' ? value : ''} options={options}
+        numeric={def.type === 'id'} maxLength={def.type === 'suggest' ? def.maxLength : undefined}
+        placeholder={placeholder} onChange={onChange} />;
     case 'select':
       return (
         <label className={styles.control} htmlFor={id}>
@@ -146,10 +193,12 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
       );
     case 'date':
       return (
-        <label className={styles.control} htmlFor={id}>
-          <span>{def.label}</span>
-          <DateInput id={id} className={inputClassName} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)} />
-        </label>
+        <div className={styles.control}>
+          <label htmlFor={id}>{def.label}</label>
+          <Suspense fallback={<input id={id} className={inputClassName} aria-busy="true" placeholder="Select date" disabled />}>
+            <DatePicker id={id} label={def.label} value={typeof value === 'string' ? value : ''} onChange={(day) => onChange(day || undefined)} clearable />
+          </Suspense>
+        </div>
       );
     case 'picker':
       return <PickerFilter label={def.label} source={def.source} value={typeof value === 'string' ? value : undefined} onChange={(v) => onChange(v)} placeholder={placeholder} />;
@@ -191,33 +240,38 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
  * removable chips so what is applied is always visible. Changes apply
  * immediately (the table is server-driven and debounced per control).
  */
-export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search }: FilterPanelProps) {
-  const [open, setOpen] = useState(activeCount > 0);
-  useEffect(() => {
-    if (activeCount > 0) setOpen(true);
-  }, [activeCount]);
+export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search, aside, embedded, extraChips, onOpenChange }: FilterPanelProps) {
+  const [open, setOpen] = useState(() => activeCount > 0);
+  const controlsId = useId();
+  const choices = filters.filter((def) => def.type === 'multiselect');
+  const fields = filters.filter((def) => def.type !== 'multiselect');
+  const renderControl = (def: FilterDef) => (
+    <FilterControl key={def.key} def={def} value={values[def.key]} onChange={(v) => onChange(def.key, v)} />
+  );
 
   /* A list with a search box and no filters keeps the same toolbar card as every other list. */
   if (filters.length === 0) {
-    return search ? (
+    return search || aside ? (
       <div className={styles.panel}>
         <div className={styles.bar}>
-          <div className={styles.search}>{search}</div>
+          {search ? <div className={styles.search}>{search}</div> : null}
+          {aside ? <div className={styles.aside}>{aside}</div> : null}
         </div>
       </div>
     ) : null;
   }
 
   return (
-    <div className={styles.panel}>
+    <div className={embedded ? styles.embedded : styles.panel}>
       <div className={styles.bar}>
         {search ? <div className={styles.search}>{search}</div> : null}
         <Button
           variant="secondary"
-          className={open ? styles.toggleOpen : undefined}
+          className={styles.toggle}
           icon={<SlidersHorizontal size={16} aria-hidden="true" />}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => { setOpen(!open); onOpenChange?.(!open); }}
           aria-expanded={open}
+          aria-controls={open ? controlsId : undefined}
           aria-label={activeCount ? `Filters, ${activeCount} applied` : 'Filters'}
         >
           Filters
@@ -227,8 +281,11 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
             </span>
           ) : null}
         </Button>
-        {activeCount ? (
+        {aside ? <div className={styles.aside}>{aside}</div> : null}
+      </div>
+      {activeCount ? (
           <ul className={styles.chips} aria-label="Active filters">
+            {extraChips?.map(chip => <li key={chip.key}><button type="button" className={styles.chip} aria-label={`Remove filter ${chip.label}`} onClick={() => onChange(chip.key, undefined)}>{chip.label} #{chip.value}<X size={14} aria-hidden="true" /></button></li>)}
             {filters
               .filter((def) => !isEmptyFilter(values[def.key]))
               .map((def) => (
@@ -240,14 +297,11 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
               </button>
             </li>
           </ul>
-        ) : null}
-      </div>
+      ) : null}
       {open ? (
-        <div className={styles.grid} role="group" aria-label="Filters">
-          {children}
-          {filters.map((def) => (
-            <FilterControl key={def.key} def={def} value={values[def.key]} onChange={(v) => onChange(def.key, v)} />
-          ))}
+        <div id={controlsId} className={styles.controls} role="group" aria-label="Filters">
+          {children || fields.length ? <div className={styles.grid}>{children}{fields.map(renderControl)}</div> : null}
+          {choices.length ? <div className={styles.choiceGrid}>{choices.map(renderControl)}</div> : null}
         </div>
       ) : null}
     </div>

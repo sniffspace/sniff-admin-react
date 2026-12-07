@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import type { RouteObject } from 'react-router';
+import { redirect, type RouteObject } from 'react-router';
 import { NotFound } from '@/app/RouteError';
 
 /**
@@ -30,17 +30,18 @@ const ReviewDetailPage = lazy(() => import('./reviews/ReviewDetailPage'));
 const ReviewEditPage = lazy(() => import('./reviews/ReviewEditPage'));
 const BookingsPage = lazy(() => import('./bookings/BookingsPage'));
 const BookingDetailPage = lazy(() => import('./bookings/BookingDetailPage'));
-const SpaceLogsPage = lazy(() => import('./spaces/SpaceLogsPage'));
 const BookingCalendarPage = lazy(() => import('./bookings/BookingCalendarPage'));
 const GuestBookingsPage = lazy(() => import('./bookings/GuestBookingsPage'));
 const HostPayoutsPage = lazy(() => import('./finance/HostPayoutsPage'));
 const HostPayoutDetailPage = lazy(() => import('./finance/HostPayoutDetailPage'));
+const HostCompletedPaymentsPage = lazy(() => import('./finance/HostCompletedPaymentsPage'));
 const TransactionsPage = lazy(() => import('./finance/TransactionsPage'));
 const GiftCardsPage = lazy(() => import('./gift-cards/GiftCardsPage'));
 const GiftCardDetailPage = lazy(() => import('./gift-cards/GiftCardDetailPage'));
 const GiftCardFormPage = lazy(() => import('./gift-cards/GiftCardFormPage'));
 const MediaPage = lazy(() => import('./media/MediaPage'));
 const MediaFormPage = lazy(() => import('./media/MediaFormPage'));
+const MediaDetailPage = lazy(() => import('./media/MediaDetailPage'));
 const SpaceAlertsPage = lazy(() => import('./space-alerts/SpaceAlertsPage'));
 const SpaceAlertDetailPage = lazy(() => import('./space-alerts/SpaceAlertDetailPage'));
 const SpaceAlertFormPage = lazy(() => import('./space-alerts/SpaceAlertFormPage'));
@@ -48,6 +49,8 @@ const CouponsPage = lazy(() => import('./coupons/CouponsPage'));
 const CouponDetailPage = lazy(() => import('./coupons/CouponDetailPage'));
 const CouponFormPage = lazy(() => import('./coupons/CouponFormPage'));
 const ChatWorkspace = lazy(() => import('./chat/ChatWorkspace'));
+const LogsPage = lazy(() => import('./logs/LogsPage'));
+const LogDetailPage = lazy(() => import('./logs/LogDetailPage'));
 
 export const MODULE_ROUTES: RouteObject[] = [
   { index: true, Component: DashboardPage },
@@ -64,7 +67,7 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'dogs/:id', Component: DogDetailPage },
   { path: 'dogs/:id/edit', Component: DogEditPage },
   { path: 'spaces', Component: SpacesPage },
-  { path: 'spaces/logs', Component: SpaceLogsPage },
+  { path: 'spaces/logs', loader: () => redirect('/spaces') },
   { path: 'spaces/:id', Component: SpaceDetailPage },
   { path: 'spaces/:id/edit', Component: SpaceEditPage },
   { path: 'spaces/new', Component: SpaceEditPage },
@@ -81,6 +84,8 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'bookings/:id', Component: BookingDetailPage },
   { path: 'finance/payouts', Component: HostPayoutsPage },
   { path: 'finance/payouts/:hostId', Component: HostPayoutDetailPage },
+  { path: 'finance/payouts/completed', Component: HostCompletedPaymentsPage },
+  { path: 'finance/payouts/completed/:hostId', Component: HostPayoutDetailPage },
   { path: 'finance/transactions', Component: TransactionsPage },
   /* SniffBank (Customer wallets, one guest's wallet, the banking explorer) is switched off for now - owner, 26 Nov
      2026. Its pages stay in ./finance/ (SniffBankPage, GuestWalletPage, BankingExplorerPage); add their four routes
@@ -95,11 +100,14 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'marketing/coupons/:id/edit', Component: CouponFormPage },
   { path: 'marketing/media', Component: MediaPage },
   { path: 'marketing/media/new', Component: MediaFormPage },
+  { path: 'marketing/media/:id', Component: MediaDetailPage },
   { path: 'marketing/media/:id/edit', Component: MediaFormPage },
   { path: 'marketing/space-alerts', Component: SpaceAlertsPage },
   { path: 'marketing/space-alerts/new', Component: SpaceAlertFormPage },
   { path: 'marketing/space-alerts/:id', Component: SpaceAlertDetailPage },
   { path: 'marketing/space-alerts/:id/edit', Component: SpaceAlertFormPage },
+  { path: 'system/logs', Component: LogsPage },
+  { path: 'system/logs/:id', Component: LogDetailPage },
   { path: 'communication/chat', Component: ChatWorkspace },
   { path: 'communication/chat/:id', Component: ChatWorkspace },
 ];

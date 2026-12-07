@@ -1,30 +1,220 @@
-.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--space-4); align-items: start; }
-.stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.checks { border: 0; padding: 0; margin: var(--space-4) 0 0; }
-.checks legend { font-size: var(--fs-sm); font-weight: var(--fw-medium); margin-bottom: var(--space-2); }
-.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.check { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); cursor: pointer; }
-.check input { accent-color: var(--color-brand-500); }
-.actions { display: flex; gap: var(--space-3); margin-top: var(--space-4); }
-.error { padding: var(--space-3); color: var(--color-danger-700); background: var(--color-danger-50); border-radius: var(--radius-md); }
-.photo { display: block; max-width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius-md); }
-.photoHint { color: var(--color-text-secondary); font-size: var(--fs-sm); }
-.photoEmpty { min-height: 160px; display: grid; place-items: center; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text-secondary); }
-.photoControls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.photoChoose, .photoClear { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); cursor: pointer; font: inherit; }
-.photoChoose:hover, .photoClear:hover { background: var(--color-ink-50); }
-.photoChoose:focus-within, .photoClear:focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
-.dateWrap { display: flex; align-items: stretch; gap: var(--space-2); }
-.dateWrap input { min-width: 0; flex: 1; }
-.dateWrap input::-webkit-calendar-picker-indicator { display: none; }
-.dateButton { width: 44px; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); cursor: pointer; }
-.dateButton:hover { background: var(--color-ink-50); }
-.dateButton:focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
-.aboutFields { display: flex; flex-direction: column; gap: var(--space-5); }
-.dogChip { min-height: 44px; }
-.ownerFacts { display: grid; gap: var(--space-2); }
-.ownerFacts p { margin: 0; }
-.ownerFacts strong { display: inline-block; min-width: 82px; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-@media (max-width: 580px) { .grid { grid-template-columns: 1fr; } }
+/* The dog form (new dog and edit dog): the profile and about cards on the left, Status and owner on the right
+   (one column on a narrow screen), the app's pill choices, the messages under each field and the save bar. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+.photoRow {
+  margin-bottom: var(--space-5);
+}
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+/* ---- a question with choices (Yes / No, Low / Medium / High, traits) ---- */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.groupGap {
+  margin-top: var(--space-5);
+}
+.group legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-heading);
+}
+.required {
+  color: var(--badge-text-danger, var(--color-danger-600));
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+.pill:hover {
+  border-color: var(--color-border-strong);
+}
+.pill:focus-within {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.pillOn,
+.pillOn:hover {
+  border-color: var(--color-brand-500);
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+  font-weight: var(--fw-semibold);
+}
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+/* The same message look as every Field. */
+.error {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-danger-700);
+}
+
+/* ---- Status: two choice cards per question, each with the badge the list shows ---- */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+/* The radio on the left over two rows; the badge, then the sentence, on the right. */
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+  transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.choice:hover {
+  border-color: var(--color-border-strong);
+}
+.choice:focus-within {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.choice input {
+  grid-row: span 2;
+  align-self: start;
+  margin: 3px 0 0;
+  accent-color: var(--color-brand-500);
+}
+.choiceOn,
+.choiceOn:hover {
+  border-color: var(--color-brand-500);
+  box-shadow: inset 0 0 0 1px var(--color-brand-500);
+}
+.choiceText {
+  font-size: var(--fs-xs);
+  color: var(--color-text-secondary);
+}
+.callout {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-left: 4px solid var(--color-brand-500);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.calloutWarn {
+  border-color: var(--color-warning-200);
+  border-left-color: var(--color-warning-600);
+  background: var(--color-warning-50);
+  color: var(--badge-text-warning, var(--color-warning-700));
+  font-weight: var(--fw-medium);
+}
+
+/* ---- the owner card on the edit page ---- */
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+.facts dt {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+.facts dd {
+  margin: 2px 0 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.note {
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+/* ---- the save bar, always in reach at the bottom of the window ---- */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-glass, var(--color-bg-surface));
+  backdrop-filter: saturate(180%) blur(16px);
+}
+.footer > span {
+  margin-right: auto;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .choice {
+    transition: none;
+  }
+}

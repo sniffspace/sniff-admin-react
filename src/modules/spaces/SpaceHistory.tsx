@@ -1,10 +1,12 @@
+import { ScrollArea } from '@/components/common/ScrollArea';
+import { Timestamp } from '@/components/common/Timestamp';
+import { useIdentityAccess } from '@/modules/identity';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { Badge, Card, selectClassName } from '@/components/ui';
 import { Pagination } from '@/components/common/Pagination';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { formatDateTime, formatWallClock } from '@/lib/format';
@@ -25,9 +27,10 @@ function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
           {e.who.role ? <Badge tone={ROLE_TONE[e.who.role] ?? 'neutral'}>{e.who.role}</Badge> : null}
           {e.who.id && e.who.role !== 'Admin' ? <Link to={`/customers/${e.who.id}`}>{e.who.name}</Link> : <span>{e.who.name}</span>}
         </span>
-        <span className={styles.entryTime}><time className="text-muted">{when}</time><SpaceTime text={e.when_space_time} /></span>
+        <span className={styles.entryTime}><Timestamp value={e.when} className="text-muted">{when}</Timestamp></span>
       </div>
       {e.summary ? <p className={styles.entrySummary}>{e.summary}</p> : null}
+      {e.changed_fields && <p className={styles.entrySummary}>Fields changed · {e.changed_fields}</p>}
       {e.changes.length ? (
         <table className={styles.changes}>
           <caption className="visually-hidden">What changed</caption>
@@ -43,11 +46,11 @@ function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
             {e.changes.map((c) => (
               <tr key={c.field}>
                 <th scope="row">{c.label}</th>
-                <td>{c.from === null ? <span className="text-muted">—</span> : c.from || <span className="text-muted">empty</span>}<SpaceTime text={c.from_space_time} /></td>
+                <td>{c.from === null ? <span className="text-muted">—</span> : c.from || <span className="text-muted">empty</span>}</td>
                 <td aria-hidden="true">
                   <ArrowRight size={14} />
                 </td>
-                <td>{c.to === null ? <span className="text-muted">—</span> : c.to || <span className="text-muted">empty</span>}<SpaceTime text={c.to_space_time} /></td>
+                <td>{c.to === null ? <span className="text-muted">—</span> : c.to || <span className="text-muted">empty</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -59,20 +62,25 @@ function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
 
 /** Everything that happened to a space, from the app's own log. */
 export function SpaceHistory({ spaceId }: { spaceId: number }) {
-  /* Owner, 30 Nov 2026: the old site's log is no longer offered here - History shows the space log only. */
-  const source: HistorySource = 'app';
+  const [source, setSource] = useState<HistorySource>('app');
+  const access = useIdentityAccess();
   const [action, setAction] = useState('');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const history = useQuery({
-    queryKey: spaceKeys.history(spaceId, `${source}:${action}:${page}:${perPage}`),
+    enabled: !access.loading,
+    queryKey: [...spaceKeys.history(spaceId, `${source}:${action}:${page}:${perPage}`), access.revealed],
     queryFn: ({ signal }) => spacesApi.history(spaceId, { source, page, per_page: perPage, action: action || undefined }, signal),
   });
 
   return (
     <div className={styles.stack}>
       <div className={styles.historyBar}>
-        {history.data ? (
+        <div className={styles.sourceSwitch} role="group" aria-label="Log source">
+          <button type="button" aria-pressed={source === 'app'} onClick={() => { setSource('app'); setAction(''); setPage(1); }}>Space activity</button>
+          <button type="button" aria-pressed={source === 'old_site'} onClick={() => { setSource('old_site'); setAction(''); setPage(1); }}>Site entries</button>
+        </div>
+        {source === 'app' && history.data ? (
           <label className={styles.inlineSelect}>
             <span>Kind of change</span>
             <select
@@ -96,39 +104,37 @@ export function SpaceHistory({ spaceId }: { spaceId: number }) {
 
       {history.error ? <ErrorState error={history.error} onRetry={() => void history.refetch()} /> : null}
       {!history.data && !history.error ? <PawLoader layout="section" label="Loading the history…" /> : null}
-      {history.data ? (
+      {!access.loading && history.data ? (
         <>
           {history.data.notice ? (
             <p className={styles.notice} role="status">
               {history.data.notice}
             </p>
           ) : null}
-          {history.data.rows.length === 0 && !history.data.notice ? (
-            <Card>
-              <p className="text-muted">
-                {action ? 'No changes of this kind yet.' : 'Nothing has been logged for this space yet.'}
-              </p>
-            </Card>
-          ) : (
-            <ol className={styles.timeline}>
-              {history.data.rows.map((e) => (
-                <Entry key={e.id} e={e} source={history.data.source} />
-              ))}
-            </ol>
-          )}
-          {history.data.total ? (
+          <ScrollArea key={page} label="Space activity" footer={history.data.pagination && (
             <Pagination
-              page={page}
-              perPage={perPage}
-              total={history.data.total}
-              totalPages={history.data.total_pages ?? 1}
+              pagination={history.data.pagination}
               onPage={setPage}
               onPerPage={(n) => {
                 setPerPage(n);
                 setPage(1);
               }}
             />
-          ) : null}
+          )}>
+            {history.data.rows.length === 0 && !history.data.notice ? (
+              <Card>
+                <p className="text-muted">
+                  {action ? 'No changes of this kind yet.' : 'Nothing has been logged for this space yet.'}
+                </p>
+              </Card>
+            ) : (
+              <ol className={styles.timeline}>
+                {history.data.rows.map((e) => (
+                  <Entry key={e.id} e={e} source={history.data.source} />
+                ))}
+              </ol>
+            )}
+          </ScrollArea>
         </>
       ) : null}
     </div>

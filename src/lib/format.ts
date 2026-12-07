@@ -4,7 +4,20 @@
  * with en-AU grouping. Nothing here guesses a zone: a caller that shows a
  * booking passes the booking's zone; a site timestamp uses SITE_ZONE.
  */
-import type { Cents, IsoDate, IsoDateTime } from '@/types';
+import type { Cents, IsoDate, IsoDateTime, StatusDef } from '@/types';
+
+/**
+ * The status a row shows, or a plain neutral one when the server did not send a status this
+ * build knows. A list must never lose its whole screen because one row's status is missing -
+ * an API that has not caught up with the app, mid-deploy or in development, sends exactly that.
+ *
+ * @param status - The status the server supplied for the row, if any.
+ * @param instead - What to show on the badge when there is none.
+ * @returns A status that is always safe to render.
+ */
+export function knownStatus(status: StatusDef | null | undefined, instead: string): StatusDef {
+  return status ?? { tone: 'neutral', label: instead || 'Unknown' };
+}
 
 /**
  * Capitalises the first letter of display text while preserving the rest of its casing.
@@ -94,11 +107,16 @@ export function formatDateTime(value: IsoDateTime | Date | null | undefined, zon
 }
 
 /**
- * A legacy wall-clock time. dtm_user / dtm_log / dtm_rolls times are stored as the
- * Sydney clock read (PHP date()), and the API hands them over as if they were UTC,
- * so they are shown exactly as stored - never shifted again.
+ * Formats the calendar fields written by the site's legacy Sydney clock.
+ *
+ * @param value - A database wall time or the same fields serialised as UTC.
+ * @returns The stored date and time in the site's display format.
  */
 export function formatWallClock(value: IsoDateTime | Date | null | undefined): string {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) {
+    // An explicit UTC carrier keeps the browser's own zone out of the stored calendar fields.
+    return formatDateTime(`${value.replace(' ', 'T')}Z`, 'UTC');
+  }
   return formatDateTime(value, 'UTC');
 }
 

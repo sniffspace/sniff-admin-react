@@ -47,13 +47,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   margin-bottom: var(--space-4);
   border: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-surface);
+  background: var(--color-bg-subtle);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-sm);
 }
 
 .barIcon {
@@ -69,7 +68,9 @@
 }
 
 .barText {
-  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  flex: 1 1 10rem;
   min-width: 0;
   margin: 0;
   font-size: var(--fs-sm);
@@ -77,13 +78,29 @@
 }
 
 .barTitle {
-  display: block;
-  font-size: var(--fs-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: var(--control-height);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   color: var(--color-text-primary);
   letter-spacing: -0.01em;
 }
-
+.infoButton {
+  display: inline-grid; place-items: center; flex: 0 0 44px;
+  width: 44px; height: 44px; border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text-link); cursor: pointer;
+}
+.infoButton:focus-visible { outline-offset: -6px; }
+.infoButton:hover, .infoButton:focus-visible { background: var(--color-bg-sidebar-active); }
+.accessTip {
+  position: fixed; z-index: 1300; width: max-content; max-width: min(22rem, calc(100vw - 16px));
+  margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+  background: var(--color-bg-surface); color: var(--color-text-primary); font-size: var(--fs-sm); line-height: 1.55;
+}
 /* The server's own window, counting down: steady digits so it does not jitter. */
 .clock {
   display: inline-flex;
@@ -115,14 +132,15 @@
   flex-shrink: 0;
 }
 
+.shortAction { display: none; }
 @media (max-width: 640px) {
-  .bar {
-    padding: var(--space-3);
-  }
-  .barActions {
-    width: 100%;
-  }
-  .barActions > button {
-    flex: 1 1 auto;
-  }
+  .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 2px var(--space-2); gap: 4px; }
+  .barIcon, .fullAction { display: none; }
+  .shortAction { display: inline; }
+  .barTitle { min-height: 44px; gap: 3px; }
+  .barActions { gap: 2px; }
+  .barActions > button { padding-inline: var(--space-2); min-height: 44px; }
+  .barActions .clock { height: 28px; padding-inline: 5px; font-size: var(--fs-xs); }
+  .barActions .clock > svg { display: none; }
+  .barActions { align-self: start; }
 }

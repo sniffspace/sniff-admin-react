@@ -1,4 +1,4 @@
-import { spacesApi } from './api';
+import { googleMapsLibrary } from '@/lib/googleMaps';
 
 type Component = { types: string[]; longText?: string; shortText?: string };
 export type PickedAddress = { address: string; suburb: string; state: string; postcode: string; latitude: number; longitude: number; flatNumber: string; streetNumber: string; streetName: string; streetType: string; country: 'AU'; addresstype: 'default' | 'other' };
@@ -6,11 +6,6 @@ export type ManualAddress = Omit<PickedAddress, 'latitude' | 'longitude'> & { la
 export type Prediction = { text: string; toPlace: () => Place };
 type Place = { addressComponents?: Component[]; formattedAddress?: string; location?: { lat: () => number; lng: () => number }; fetchFields: (fields: { fields: string[] }) => Promise<unknown> };
 type PlacesLibrary = { AutocompleteSessionToken: new () => unknown; AutocompleteSuggestion: { fetchAutocompleteSuggestions: (request: Record<string, unknown>) => Promise<{ suggestions: { placePrediction?: { text: { toString: () => string }; toPlace: () => Place } }[] }> } };
-type MapsWindow = Window & { google?: { maps?: { importLibrary: (name: string) => Promise<PlacesLibrary> } }; __sniffAdminMapsReady?: () => void };
-
-let loading: Promise<PlacesLibrary> | null = null;
-function mapsWindow() { return window as MapsWindow; }
-
 export function parseAustralianAddress(place: Pick<Place, 'addressComponents' | 'formattedAddress' | 'location'>): PickedAddress | null {
   const pieces = place.addressComponents || [];
   const part = (type: string, short = false) => { const item = pieces.find((x) => x.types.includes(type)); return (short ? item?.shortText : item?.longText) || ''; };
@@ -30,36 +25,9 @@ export function parseAustralianAddress(place: Pick<Place, 'addressComponents' | 
     streetType: routeParts.length >= 2 ? routeParts.at(-1) || '' : '', country: 'AU', addresstype: 'default' };
 }
 
-async function loadPlaces(): Promise<PlacesLibrary> {
-  const current = mapsWindow().google?.maps;
-  if (current?.importLibrary) return current.importLibrary('places');
-  if (loading) return loading;
-  loading = (async () => {
-    const { key } = await spacesApi.mapConfig();
-    if (!key) throw new Error('Google address search is not configured for this admin.');
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script');
-      script.id = 'sniff-admin-google-places';
-      let settled = false;
-      const finish = (error?: Error) => { if (settled) return; settled = true; window.clearTimeout(timer); if (error) { script.remove(); reject(error); } else resolve(); };
-      const timer = window.setTimeout(() => finish(new Error('Google address search timed out.')), 8000);
-      mapsWindow().__sniffAdminMapsReady = () => finish();
-      script.async = true;
-      script.defer = true;
-      script.onerror = () => finish(new Error('Google address search could not load.'));
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&loading=async&callback=__sniffAdminMapsReady`;
-      document.head.appendChild(script);
-    });
-    const maps = mapsWindow().google?.maps;
-    if (!maps?.importLibrary) throw new Error('Google address search is unavailable.');
-    return maps.importLibrary('places');
-  })();
-  try { return await loading; } catch (error) { loading = null; throw error; }
-}
-
 let session: unknown = null;
 export async function suggestAddresses(input: string): Promise<Prediction[]> {
-  const places = await loadPlaces();
+  const places = await googleMapsLibrary<PlacesLibrary>('places');
   if (!session) session = new places.AutocompleteSessionToken();
   const { suggestions } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: input.trim(), includedRegionCodes: ['au'], region: 'au', language: 'en-AU', sessionToken: session });
   return suggestions.flatMap((item) => item.placePrediction ? [{ text: item.placePrediction.text.toString(), toPlace: () => item.placePrediction!.toPlace() }] : []).slice(0, 6);
@@ -73,10 +41,8 @@ export async function chooseAddress(prediction: Prediction): Promise<PickedAddre
 
 export async function geocodeManualAddress(address: string, suburb: string, state: string, postcode: string): Promise<{ latitude: number; longitude: number } | null> {
   try {
-    await loadPlaces();
-    const maps = mapsWindow().google?.maps;
-    if (!maps) return null;
-    const library = await maps.importLibrary('geocoding') as unknown as { Geocoder: new () => { geocode: (request: Record<string, unknown>) => Promise<{ results: { address_components: { types: string[]; short_name: string; long_name: string }[]; geometry: { location: { lat: () => number; lng: () => number } } }[] }> } };
+    type Geocoding = { Geocoder: new () => { geocode: (request: Record<string, unknown>) => Promise<{ results: { address_components: { types: string[]; short_name: string; long_name: string }[]; geometry: { location: { lat: () => number; lng: () => number } } }[] }> } };
+    const library = await googleMapsLibrary<Geocoding>('geocoding');
     const { results } = await new library.Geocoder().geocode({ address, region: 'AU', componentRestrictions: { country: 'AU', postalCode: postcode } });
     const result = results[0];
     if (!result) return null;

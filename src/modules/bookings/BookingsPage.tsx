@@ -1,27 +1,30 @@
 import { useEffect, useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Ban, Download, Eye, Home, UserRound } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Button, Card, PageHead } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { RowLegend } from '@/components/common/RowLegend';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/useAuth';
 import { messageOf, saveFile } from '@/lib/http';
-import { upperFirst, formatDay, formatMoney, formatNumber, formatWallClock } from '@/lib/format';
-import { DateTimeStack } from '@/components/common/DateTimeStack';
-import { SpaceTime } from '@/components/common/SpaceTime';
-import { STATUS_TONE, bookingKeys, bookingsApi, visitTime } from './api';
+import { upperFirst, formatDay, formatMoney, formatNumber, knownStatus } from '@/lib/format';
+
+import { BOOKING_STATUS, STATUS_TONE, bookingKeys, bookingsApi, visitTime } from './api';
 import type { BookingPerson, BookingRow, BookingStatus } from './api';
 import { CancelBookingDialog } from './CancelBookingDialog';
+import { DiscountCell } from './BookingDiscount';
 import { STATE_OPTIONS } from '@/modules/dashboard/api';
 import styles from './Bookings.module.css';
 
 const TABLE = {
-  sortable: ['id', 'date', 'booked', 'total_cents', 'space', 'status'] as const,
+  sortable: ['id', 'date', 'booked', 'total_cents', 'discount_cents', 'space', 'status'] as const,
   defaultSort: 'id',
   defaultOrder: 'desc' as const,
   filterKeys: ['state', 'status', 'date', 'booked', 'cancelled_by', 'payment', 'total', 'discount', 'wallet', 'link', 'review', 'space_id', 'guest_id', 'host_id'] as const,
@@ -62,6 +65,7 @@ const FILTERS: FilterDef[] = [
       { value: 'any', label: 'Any discount' },
       { value: 'coupon', label: 'Coupon' },
       { value: 'gift', label: 'Gift card' },
+      { value: 'gift_check', label: 'Gift card not matching the card’s history' },
       { value: 'none', label: 'No discount' },
     ],
   },
@@ -205,6 +209,8 @@ export default function BookingsPage() {
         </span>
       ),
     },
+    /* Owner, 3 Dec 2026: which gift card paid, how much, who bought it, and whether the card's own history agrees. */
+    { key: 'discount_cents', label: 'Gift card / coupon', sortable: true, render: (b) => <DiscountCell discount={b.discount} /> },
     {
       key: 'payment',
       label: 'Paid by',
@@ -215,7 +221,7 @@ export default function BookingsPage() {
         </span>
       ),
     },
-    { key: 'booked', label: 'Booked', sortable: true, render: (b) => (b.booked ? <><DateTimeStack text={formatWallClock(b.booked)} /><SpaceTime text={b.booked_space_time} /></> : <span className="text-muted">—</span>) },
+    { key: 'booked', label: 'Booked', sortable: true, render: (b) => (b.booked ? <Timestamp value={b.booked} wall stack /> : <span className="text-muted">—</span>) },
     {
       key: 'guest_reviewed',
       label: 'Reviews',
@@ -254,6 +260,7 @@ export default function BookingsPage() {
           ) : undefined
         }
       />
+      <IdentityAccessBar />
 
       <div className={styles.tabs} role="radiogroup" aria-label="Booking status">
         {STATUS_TABS.map((t) => {
@@ -275,7 +282,7 @@ export default function BookingsPage() {
       </div>
 
       <div className={styles.filters}>
-        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Booking number, space, name, email or mobile" label="Search bookings" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Booking number, space, name, email or mobile" label="Search bookings" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(BOOKING_STATUS)} />} />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -296,6 +303,7 @@ export default function BookingsPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={(b) => knownStatus(BOOKING_STATUS[b.status], b.status).tone}
           zone="UTC"
           emptyTitle="No bookings"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}
@@ -305,9 +313,6 @@ export default function BookingsPage() {
           }}
         />
       </Card>
-      <p className={styles.footnote}>
-        The visit date and times are the space’s own; “Booked” is Sydney time. “Guest paid” is the booking price less any coupon or gift card, as in the app.
-      </p>
       {can('bookings.cancel') && cancelFor ? (
         <CancelBookingDialog open bookingId={Number(cancelFor.id)} code={cancelFor.code || String(cancelFor.id)} onClose={() => setCancelFor(null)} />
       ) : null}

@@ -10,7 +10,7 @@ it('keeps the recorded booking status timestamp and the server-formatted space t
     reschedules: [],
   } satisfies Pick<BookingRecord, 'timeline' | 'reschedules'>;
   render(<LegacyBookingHistory record={record} />);
-  const cell = within(screen.getByRole('table', { name: 'Booking Log' })).getByText(/02\/12\/2026/);
+  const cell = within(screen.getByRole('table', { name: 'Booking Log' })).getByRole('cell', { name: /02\/12\/2026/ });
   expect(cell).toHaveTextContent(/2:30\s*am/i);
   expect(within(cell).getByText('01/12/2026, 11:30 pm AWST')).toBeInTheDocument();
 });

@@ -1,5 +1,5 @@
 import { http } from '@/lib/http';
-import type { Flag, Id, ListResult, Permission } from '@/types';
+import type { Flag, Id, ListResult, Permission, StatusDef } from '@/types';
 
 export interface RoleSummary {
   id: Id;
@@ -20,7 +20,8 @@ export interface CatalogueEntry {
 }
 
 /** masked = no access code yet (the stored masked copy); ok/unavailable/missing/unreadable after one. */
-export type IdentityState = 'masked' | 'ok' | 'unavailable' | 'missing' | 'unreadable';
+/* 'pending': after the access code, still being read by the server - the masked copy shows for a moment. */
+export type IdentityState = 'masked' | 'pending' | 'ok' | 'unavailable' | 'missing' | 'unreadable';
 
 export interface AdminUser {
   id: Id;
@@ -62,3 +63,20 @@ export const accessKeys = {
   admins: (key: string) => ['admins', key] as const,
   adminsAll: ['admins'] as const,
 };
+
+/**
+ * Every status an admin account can have: the word on its badge and the colour of the badge, the list
+ * row and the colour key (owner, 3 Dec 2026). "Deactivated" is grey here as it is for customers.
+ */
+export const ADMIN_STATUS = {
+  active: { label: 'Active', tone: 'success' },
+  deactivated: { label: 'Deactivated', tone: 'neutral' },
+} as const satisfies Record<string, StatusDef>;
+
+/**
+ * An admin account's status.
+ *
+ * @param {Pick<AdminUser, 'active'>} u - The admin account.
+ * @returns {StatusDef} The status's word and colour.
+ */
+export const adminStatus = (u: Pick<AdminUser, 'active'>): StatusDef => (u.active === '1' ? ADMIN_STATUS.active : ADMIN_STATUS.deactivated);

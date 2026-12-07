@@ -1,11 +1,11 @@
+import { Timestamp } from '@/components/common/Timestamp';
 import { useState } from 'react';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { Id } from '@/types';
 import { Badge, Button } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
-import { formatWallClock } from '@/lib/format';
+
 import { customerKeys, customersApi } from './api';
 import type { MessageChannel } from './api';
 import styles from './Customers.module.css';
@@ -32,7 +32,7 @@ export function CustomerMessages({ customerId }: { customerId: Id }) {
     <div>
       <div className={styles.channels} role="tablist" aria-label="Message type">
         {CHANNELS.map((c) => (
-          <button key={c.key} type="button" role="tab" aria-selected={c.key === channel} className={styles.channel} onClick={() => setChannel(c.key)}>
+          <button key={c.key} type="button" role="tab" aria-selected={c.key === channel} onClick={() => setChannel(c.key)}>
             {c.label}
           </button>
         ))}
@@ -52,8 +52,7 @@ export function CustomerMessages({ customerId }: { customerId: Id }) {
                 {m.status === 'failed' ? <Badge tone="danger">Failed</Badge> : <Badge tone="success">Sent</Badge>}
               </div>
               <div className={styles.messageMeta}>
-                <time>{m.at ? formatWallClock(m.at) : 'Time not recorded'}</time>
-                <SpaceTime text={m.space_time} />
+                <Timestamp value={m.at}>{m.at ? <Timestamp value={m.at} wall /> : 'Time not recorded'}</Timestamp>
                 {m.detail ? <span> · {m.detail}</span> : null}
               </div>
               {m.error ? <div className={styles.messageError}>Reason: {m.error}</div> : null}

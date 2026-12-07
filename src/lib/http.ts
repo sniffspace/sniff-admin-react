@@ -98,10 +98,9 @@ export function withParams(path: string, params: RequestOptions['params']): stri
   return query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path;
 }
 
-function authHeaders(json: boolean): HeadersInit {
+function authHeaders(json: boolean, token = session.token): HeadersInit {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (json) headers['Content-Type'] = 'application/json';
-  const token = session.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
@@ -135,14 +134,16 @@ function isEnvelope(value: unknown): value is Envelope<unknown> {
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   const isMultipart = typeof FormData !== 'undefined' && body instanceof FormData;
   const mutation = method !== 'GET';
+  if (mutation) resetReadSharing();
   const notify = (tone: 'success' | 'danger', message: string) => { if (mutation && !options.quiet) queueHttpToast(tone, message); };
   const { signal, clear } = combineSignals(options.signal, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
+  const requestToken = session.token;
   let response: Response;
   try {
     response = await fetch(url(withParams(path, options.params)), {
       method,
-      headers: authHeaders(body !== undefined && !isMultipart),
+      headers: authHeaders(body !== undefined && !isMultipart, requestToken),
       body: body === undefined ? undefined : isMultipart ? (body as FormData) : JSON.stringify(body),
       signal,
       credentials: 'omit',
@@ -162,6 +163,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   }
   clear();
 
+  if (mutation) resetReadSharing();
   const isEmpty = response.status === 204 || response.headers.get('content-length') === '0';
   let payload: unknown;
   if (!isEmpty) {
@@ -174,7 +176,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
 
   /* A 401 means the session is gone, expired or revoked. Clearing it here turns
      a wall of failing requests into one redirect to sign-in. */
-  if (response.status === 401) session.clear();
+  if (response.status === 401 && session.token === requestToken) session.clear();
 
   if (isEnvelope(payload)) {
     if (payload.success === '1' && response.ok) { notify('success', payload.message || 'Saved.'); return payload.data as T; }
@@ -202,9 +204,10 @@ async function request<T>(method: string, path: string, body?: unknown, options:
  */
 async function download(path: string, options: RequestOptions = {}): Promise<{ blob: Blob; filename: string }> {
   const { signal, clear } = combineSignals(options.signal, options.timeoutMs ?? DOWNLOAD_TIMEOUT_MS);
+  const requestToken = session.token;
   let response: Response;
   try {
-    const headers = authHeaders(false) as Record<string, string>;
+    const headers = authHeaders(false, requestToken) as Record<string, string>;
     headers.Accept = 'text/csv, application/json';
     response = await fetch(url(withParams(path, options.params)), { method: 'GET', headers, signal, credentials: 'omit' });
   } catch (cause) {
@@ -213,7 +216,7 @@ async function download(path: string, options: RequestOptions = {}): Promise<{ b
     if (signal.aborted) throw new ApiError(TIMEOUT_MESSAGE, 0, 'timeout', cause);
     throw new ApiError(NETWORK_MESSAGE, 0, 'network', cause);
   }
-  if (response.status === 401) session.clear();
+  if (response.status === 401 && session.token === requestToken) session.clear();
   const type = response.headers.get('content-type') ?? '';
   if (!response.ok || type.includes('application/json')) {
     clear();
@@ -247,9 +250,65 @@ export function saveFile(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
+interface PendingRead {
+  controller: AbortController;
+  promise: Promise<unknown>;
+  readers: number;
+}
+const pendingReads = new Map<string, PendingRead>();
+
+/** Prevents a fresh permission state or a post-mutation read from sharing an older in-flight response. */
+export function resetReadSharing() { pendingReads.clear(); }
+
+/** Shares one in-flight GET for identical requests while each caller owns its cancellation.
+ * @param path - The endpoint being read.
+ * @param options - Query parameters, signal and timeout for this read.
+ * @returns The API response for the current session.
+ */
+function sharedRead<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const signal = options.signal;
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  const target = new URL(url(withParams(path, options.params)), window.location.origin);
+  target.searchParams.sort();
+  const token = session.token;
+  const key = JSON.stringify([token, target.href, options.timeoutMs ?? DEFAULT_TIMEOUT_MS]);
+  let read = pendingReads.get(key);
+  if (!read) {
+    const controller = new AbortController();
+    const promise = Promise.resolve().then(() => {
+      if (session.token !== token || !read?.readers) throw new DOMException('The read was cancelled.', 'AbortError');
+      if (controller.signal.aborted) throw controller.signal.reason;
+      return request<T>('GET', path, undefined, { ...options, signal: controller.signal });
+    }).finally(() => { if (pendingReads.get(key)?.controller === controller) pendingReads.delete(key); });
+    read = { controller, readers: 0, promise };
+    pendingReads.set(key, read);
+  }
+  const active = read;
+  active.readers++;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      active.readers--;
+      reject(signal?.reason);
+      if (!active.readers) {
+        queueMicrotask(() => {
+          if (!active.readers) {
+            if (pendingReads.get(key) === active) pendingReads.delete(key);
+            active.controller.abort();
+          }
+        });
+      }
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    active.promise.then(value => resolve(value as T), reject).finally(() => {
+      signal?.removeEventListener('abort', onAbort);
+      if (!signal?.aborted) active.readers--;
+    });
+  });
+}
+
 export const http = {
   download,
-  get: <T>(path: string, options?: RequestOptions) => request<T>('GET', path, undefined, options),
+  get: sharedRead,
   post: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('POST', path, body, options),
   put: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('PUT', path, body, options),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>('PATCH', path, body, options),
@@ -261,4 +320,17 @@ export function messageOf(error: unknown, fallback = 'Something went wrong. Plea
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error && error.message) return error.message;
   return fallback;
+}
+
+/**
+ * The form field a refused request names (the API's `data.field`), so its message is shown under that
+ * field (owner, 3 Dec 2026: validation messages sit under their field).
+ *
+ * @param {unknown} error - What the request threw.
+ * @returns {string | null} The field's key, or null when the answer named none.
+ */
+export function fieldOf(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const field = (error.body as { data?: { field?: unknown } } | undefined)?.data?.field;
+  return typeof field === 'string' && field ? field : null;
 }

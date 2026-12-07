@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
-import { RouterProvider } from 'react-router';
 import { QueryProvider } from './providers/QueryProvider';
 import { ThemeProvider } from './providers/ThemeProvider';
 import { AuthProvider } from '@/context/AuthContext';
 import { ScreenLoader } from '@/components/common/ScreenLoader';
 import { ToastViewport } from '@/components/common/Toast';
+import { AdminRouter } from './AdminRouter';
 import { router } from './routes';
 
 export default function App() {
@@ -13,7 +13,7 @@ export default function App() {
       <QueryProvider>
         <AuthProvider>
           <Suspense fallback={<ScreenLoader visible label="Loading SniffSpace Admin" />}>
-            <RouterProvider router={router} />
+            <AdminRouter router={router} />
           </Suspense>
           <ToastViewport />
         </AuthProvider>

@@ -11,7 +11,7 @@ vi.mock('@/modules/identity', () => ({
 }));
 vi.mock('@/context/useAuth', () => ({ useAuth: () => ({ can: () => false }) }));
 
-it('pairs each report time with the local value from Node and keeps the date of injury date-only', async () => {
+it('keeps the local submission time for incident triage and a single clock for administrative history', async () => {
   const detail = vi.spyOn(incidents, 'detail').mockResolvedValue({
     report: {
       id: 7, reference: 'GIR-7', status: 'new', space_id: 5, space_name: 'Perth yard', user_id: null,
@@ -33,7 +33,7 @@ it('pairs each report time with the local value from Node and keeps the date of 
   expect(screen.getByText('Incident date').nextElementSibling?.textContent).toBe('15/01/2026');
   const history = within(screen.getByRole('list', { name: 'Report history' }));
   expect(history.getByText('15/01/2026, 4:30 pm')).toBeVisible();
-  expect(history.getByText('15/01/2026, 1:30 pm AWST')).toBeVisible();
+  expect(history.queryByText('15/01/2026, 1:30 pm AWST')).not.toBeInTheDocument();
   expect(detail).toHaveBeenCalledTimes(1);
   detail.mockRestore();
 });

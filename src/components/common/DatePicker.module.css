@@ -1,0 +1,254 @@
+/* The admin's date field (DatePicker): the 44 px input of every form, a calendar button inside it on the right,
+   and the calendar card that opens under it (the look of DateRangePicker). Colours are tokens only, so it is
+   right in light and dark. */
+.wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.input {
+  font: inherit;
+  font-size: var(--fs-md);
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 calc(44px + var(--space-2)) 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-input);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+.input:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+.input:focus-visible {
+  outline: none;
+  border-color: var(--color-brand-500);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+.input:disabled {
+  background: var(--color-ink-50);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+/* The same error edge as every other input (Field.module.css). */
+.inputInvalid,
+.inputInvalid:hover:not(:disabled) {
+  border-color: var(--color-danger-600);
+}
+.calendarButton,
+.clear {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 0;
+  color: var(--color-text-muted);
+  transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.calendarButton {
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: none;
+}
+.calendarButton:hover:not(:disabled),
+.calendarButton[aria-expanded='true'] {
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+}
+.calendarButton:focus-visible,
+.clear:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 1px;
+}
+.clear {
+  right: 42px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-ink-50);
+}
+.clear:hover {
+  background: var(--color-brand-100);
+  color: var(--color-brand-700);
+}
+.wrap:has(.clear) .input {
+  padding-right: calc(44px + 32px);
+}
+
+/* ---- the calendar card ---- */
+.popover {
+  position: fixed;
+  z-index: 1250;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - var(--space-4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-lg);
+  animation: pop 140ms var(--ease-out);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.navButton {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 50%;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+}
+.navButton:hover:not(:disabled) {
+  border-color: var(--color-brand-500);
+  color: var(--color-brand-700);
+}
+.navButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* The month list takes the room the longest name needs ("September", about 112 px with its arrow); the year
+   list keeps a fixed width that fits four digits and its arrow. */
+.select {
+  font: inherit;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-input);
+  color: var(--color-text-heading);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.yearSelect {
+  flex: 0 0 80px;
+}
+.select:focus-visible {
+  outline: none;
+  border-color: var(--color-brand-500);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+.weekdays span {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+  padding-bottom: 6px;
+}
+.day {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-primary);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.day:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+}
+.day:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 1px;
+}
+/* A day that cannot be chosen (a birthdate after today, a due date before tomorrow) is greyed out. */
+.day:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.today {
+  font-weight: var(--fw-bold);
+  color: var(--color-brand-700);
+  box-shadow: inset 0 0 0 1px var(--color-brand-500);
+}
+.chosen,
+.chosen:hover:not(:disabled) {
+  background: var(--color-brand-500);
+  color: var(--color-text-on-brand);
+  font-weight: var(--fw-semibold);
+  box-shadow: none;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+.note {
+  margin-right: auto;
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+.ghost {
+  height: 30px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.ghost:hover {
+  border-color: var(--color-brand-500);
+  color: var(--color-brand-700);
+}
+@media (max-width: 620px) {
+  .calendarButton, .clear, .navButton {
+    width: var(--control-height);
+    height: var(--control-height);
+  }
+  .calendarButton { right: 1px; }
+  .clear { right: calc(var(--control-height) + 1px); background: transparent; }
+  .wrap:has(.clear) .input { padding-right: calc(var(--control-height) * 2 + var(--space-1)); }
+  .popover { width: 352px; padding: var(--space-2); }
+  .head { gap: var(--space-1); }
+  .select, .ghost, .day { height: var(--control-height); }
+  .day { width: 100%; max-width: var(--control-height); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+  .input,
+  .calendarButton,
+  .clear {
+    transition: none;
+  }
+}

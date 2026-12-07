@@ -5,15 +5,15 @@
   box-shadow: var(--shadow-sm);
   min-width: 0;
 }
+/* The card's heading sits on the card itself and runs straight into its content: no divider line and no
+   tinted band under the title (owner, 3 Dec 2026: "borders old type, make it modern"). One roomy inset for
+   every card (owner, 30 Nov 2026: cramped, uneven spacing). */
 .header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-5); /* one roomy inset for every card (owner, 30 Nov 2026: cramped, uneven spacing) */
-  border-bottom: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-  background: var(--color-bg-surface-raised);
+  padding: var(--space-5) var(--space-5) 0;
 }
 .title {
   font-size: var(--fs-lg);
@@ -28,72 +28,104 @@
 .actions {
   display: flex;
   gap: var(--space-2);
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .body {
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.body:first-child {
+  padding-top: var(--space-5);
 }
 .flush {
   padding: 0;
 }
+/* A table or list under a heading keeps one hairline, so its first row does not touch the title. */
+.header + .flush {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
 
-/* stat tiles */
+/* Figure tiles (StatCard) - one look on every screen (owner, 3 Dec 2026): a white card, the label, a soft
+   round of the tone's colour behind the icon, and the figure. No coloured top edge and no grey box. The
+   tones are the row-status colours (tokens --color-row-*), so a figure and the rows it counts share a
+   colour in both themes. */
 .stat {
+  --stat-tint: var(--color-row-neutral);
+  --stat-ink: var(--color-row-neutral-bar);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-4) var(--space-5);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
-  --stat-accent: var(--color-text-secondary);
-  border-top: 2px solid var(--stat-accent);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+}
+/* Inside a card a tile is flat: one shadow is enough. */
+.body .stat {
+  box-shadow: none;
 }
 .stat_brand {
-  --stat-accent: var(--color-brand-500);
+  --stat-tint: var(--color-brand-500);
+  --stat-ink: var(--color-brand-700);
 }
 .stat_success {
-  --stat-accent: var(--color-success-600);
-}
-.stat_warning {
-  --stat-accent: var(--color-warning-600);
-}
-.stat_danger {
-  --stat-accent: var(--color-danger-600);
+  --stat-tint: var(--color-row-success);
+  --stat-ink: var(--color-row-success-bar);
 }
 .stat_info {
-  --stat-accent: var(--color-info-600);
+  --stat-tint: var(--color-row-info);
+  --stat-ink: var(--color-row-info-bar);
+}
+.stat_warning {
+  --stat-tint: var(--color-row-warning);
+  --stat-ink: var(--color-row-warning-bar);
+}
+.stat_danger {
+  --stat-tint: var(--color-row-danger);
+  --stat-ink: var(--color-row-danger-bar);
+}
+.stat_violet {
+  --stat-tint: var(--color-row-violet);
+  --stat-ink: var(--color-row-violet-bar);
 }
 .statHead {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 .statLabel {
+  min-width: 0;
+  color: var(--color-text-secondary);
   font-size: var(--fs-sm);
-  color: var(--color-text-muted);
   font-weight: var(--fw-medium);
 }
 .statIcon {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
-  color: var(--stat-accent);
-  background: color-mix(in srgb, var(--stat-accent) 10%, var(--color-bg-surface));
+  color: var(--stat-ink);
+  background: color-mix(in srgb, var(--stat-tint) 14%, var(--color-bg-surface));
 }
 .statValue {
-  margin-top: var(--space-2);
-  font-size: var(--fs-4xl);
-  font-weight: var(--fw-semibold);
   color: var(--color-text-heading);
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .statNote {
-  margin-top: var(--space-1);
-  font-size: var(--fs-xs);
   color: var(--color-text-muted);
+  font-size: var(--fs-xs);
 }
 
 @media (max-width: 620px) {

@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ColumnDef, FilterDef } from '@/types';
 import { Badge, Card, PageHead } from '@/components/ui';
-import { DateTimeStack } from '@/components/common/DateTimeStack';
+import { IdentityAccessBar } from '@/modules/identity';
+
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { ServerTable } from '@/components/common/ServerTable';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
-import { formatWallClock } from '@/lib/format';
+
 import { spaceKeys, spacesApi } from './api';
 import type { SpaceLogRow } from './api';
 import styles from './Spaces.module.css';
@@ -23,8 +25,7 @@ const FILTERS: FilterDef[] = [
 
 /**
  * Space logs (the old admin's page of the same name): every space entry in the site log, newest
- * first. The site log holds millions of rows, so it is not counted - the pager shows "25+" and
- * finds the next page as you go.
+ * first. Node returns the exact matching count and the requested page from one statement.
  */
 export default function SpaceLogsPage() {
   useEffect(() => {
@@ -36,7 +37,7 @@ export default function SpaceLogsPage() {
 
   const columns: ColumnDef<SpaceLogRow>[] = [
     { key: 'id', label: 'ID', width: '110px' },
-    { key: 'when', label: 'When', width: '130px', render: (r) => (r.when ? <DateTimeStack text={formatWallClock(r.when)} /> : <span className="text-muted">—</span>) },
+    { key: 'when', label: 'When', width: '130px', render: (r) => (r.when ? <Timestamp value={r.when} wall stack /> : <span className="text-muted">—</span>) },
     {
       key: 'space',
       label: 'Space',
@@ -79,6 +80,7 @@ export default function SpaceLogsPage() {
   return (
     <>
       <PageHead title="Space logs" subtitle="Every space entry in the site log, newest first." crumbs={[{ label: 'Listings' }, { label: 'Space logs' }]} />
+      <IdentityAccessBar />
       <div className={styles.filters}>
         <FilterPanel filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
       </div>

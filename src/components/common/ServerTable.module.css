@@ -1,5 +1,7 @@
 .wrap {
   position: relative;
+  min-width: 0;
+  isolation: isolate;
 }
 .refetchBar {
   position: absolute;
@@ -21,12 +23,21 @@
   }
 }
 .scroll {
-  border-radius: var(--radius-md);
-  overflow-x: auto;
+  overflow: auto;
+  max-height: clamp(12rem, 63dvh, 48rem);
+  scroll-padding-block: 44px 42px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 .table {
   width: 100%;
   font-size: 0.8125rem; /* 13 px - ERP density (owner, 26 Nov 2026): more columns fit on a laptop */
+}
+.table thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 .table th {
   position: sticky;
@@ -34,17 +45,19 @@
   z-index: 1;
   height: 44px;
   padding: 0 var(--space-3);
-  background: var(--color-table-heading);
-  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-bg-hover) 78%, var(--color-bg-surface));
+  color: var(--color-text-muted);
   font-size: 0.8125rem;
   font-weight: var(--fw-semibold);
+  letter-spacing: .012em;
   white-space: nowrap;
-  border-bottom: 1px solid var(--color-border);
+  box-shadow: inset 0 -1px var(--color-border);
+  border: 0;
 }
 .table td {
   height: var(--table-row-height);
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 62%, transparent);
   vertical-align: middle;
 }
 .cell {
@@ -59,13 +72,22 @@
 }
 .table td {
   background: var(--color-bg-surface);
-  transition: background-color 120ms var(--ease-out);
+  transition: background-color 180ms var(--ease-out);
 }
 .row:hover td, .row:focus-within td {
   background: var(--color-bg-hover);
 }
 .rowSelected td, .rowSelected:hover td {
   background: var(--color-bg-selected);
+}
+/* A row with a status colour (rowTone, global.css) keeps its colour when ticked, one shade deeper,
+   the sticky actions cell included; its bar stays. */
+.table tr.rowSelected[data-row-tone] > td {
+  background: color-mix(in srgb, var(--row-color) var(--row-tint-selected), var(--color-bg-surface));
+}
+/* The placeholder grey drops under 4.5:1 on the light tints; the muted grey keeps an empty value's dash at AA. */
+.table tr[data-row-tone] .muted {
+  color: var(--color-text-muted);
 }
 .rowLink {
   color: var(--color-text-heading);
@@ -99,17 +121,30 @@
   letter-spacing: inherit;
   text-transform: inherit;
 }
-/* The arrow keeps its size in a tight column (it used to be squeezed to 0 px and vanish). */
+/* The arrow keeps its size in a tight column (it used to be squeezed to 0 px and vanish). Only the
+   sorted column shows its arrow; the others show theirs when the heading is pointed at or focused, so
+   the heading row is not a wall of arrows (owner, 3 Dec 2026: "tables old type"). */
 .sortButton {
+  min-height: 44px;
   white-space: nowrap;
 }
 .sortButton svg {
   flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+.table th:hover .sortButton svg,
+.sortButton:focus-visible svg {
   opacity: 0.55;
 }
 .sortActive svg,
-.sortButton:hover svg {
+.table th:hover .sortActive svg {
   opacity: 1;
+}
+@media (hover: none) {
+  .sortButton svg {
+    opacity: 0.4;
+  }
 }
 .sortButton:hover,
 .sortActive {
@@ -121,13 +156,18 @@
   position: sticky;
   right: 0;
   width: 56px;
-  text-align: right;
+  min-width: 52px;
+  text-align: center;
   box-shadow: inset 1px 0 0 var(--color-border-subtle), -10px 0 12px -12px rgba(16, 24, 40, 0.35);
 }
 .table th.actionsHead {
   z-index: 2;
+  padding-inline: var(--space-1);
 }
+.actionsLabel { font-size: var(--fs-xs); color: var(--color-text-muted); }
 .table td.actionsCell {
+  padding-block: 0;
+  padding-inline: var(--space-1);
   z-index: 1;
 }
 .menuWrap {
@@ -137,8 +177,8 @@
 .menuButton {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: none;
@@ -158,7 +198,9 @@
 /* Drawn in a portal at the button (RowActionsMenu), above everything. */
 .menu {
   z-index: 1200;
-  min-width: 200px;
+  min-width: min(200px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   margin: 0;
   padding: var(--space-1);
   list-style: none;
@@ -190,7 +232,8 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: 9px var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  min-height: 44px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -219,4 +262,40 @@
 .refetchBar ~ * tbody {
   opacity: 0.55;
   transition: opacity var(--dur-fast) var(--ease-out);
+}
+.recordArea { min-width: 0; position: relative; overflow: clip; }
+.recordScroll { min-width: 0; max-height: clamp(12rem, 60dvh, 42rem); overflow: auto; scroll-padding-top: 44px; }
+.recordScroll thead { position: sticky; top: 0; z-index: 1; background: var(--color-bg-surface); }
+.recordScroll thead th { background: var(--color-bg-surface); }
+/* Keeping both controls in the same sticky box also accounts for a wrapped mobile footer. */
+.recordDock { position: sticky; inset-block-end: 0; z-index: 4; isolation: isolate; }
+.recordDock > nav { position: static; }
+.recordDock:empty { display: none; }
+
+.scroll:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: -2px; }
+.table th[aria-sort] { color: var(--color-text-link); box-shadow: inset 0 -2px var(--color-text-link); }
+.sortActive svg { color: var(--color-text-link); }
+.table td[data-column='id'], .table td[data-kind='money'], .table td[data-kind='number'] {
+  font-variant-numeric: tabular-nums;
+}
+.table td[data-column='id'] {
+  color: var(--color-text-secondary);
+  font-weight: var(--fw-semibold);
+}
+.table .menuButton { border-radius: var(--radius-sm); }
+.table .menuButton::after {
+  content: '';
+  position: absolute;
+  width: 29px;
+  height: 27px;
+  pointer-events: none;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+.table .menuButton:hover::after, .table .menuButton[aria-expanded='true']::after { border-color: transparent; }
+.table .row:last-child td { border-bottom-color: transparent; }
+@media (max-width: 700px) {
+  .table th, .table td { padding-inline: var(--space-2); }
+  .table th:first-child, .table td:first-child { padding-inline-start: var(--space-3); }
+  .table th.actionsHead, .table td.actionsCell { padding-inline: 0; min-width: 44px; }
 }

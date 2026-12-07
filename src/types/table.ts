@@ -50,6 +50,8 @@ export type FilterValue = string | string[] | DateRange | NumberRange | boolean;
 export type FilterDef =
   | {key:string; label:string; type:'sliderrange'; floor:number; ceiling:number; limit:number; step:number}
   | {key:string; label:string; type:'ratingmin' | 'starrange'}
+  | { key: string; label: string; type: 'id'; placeholder?: string }
+  | { key: string; label: string; type: 'suggest'; options: OptionInput[]; maxLength: number; placeholder?: string }
   | { key: string; label: string; type: 'text' | 'number' | 'date' | 'daterange' | 'numberrange' | 'boolean'; placeholder?: string; hint?: string }
   | { key: string; label: string; type: 'select' | 'multiselect'; options: OptionInput[]; placeholder?: string; hint?: string }
   /* Options that come from the API (states, hosts, breeds): the panel loads them once. */
@@ -70,12 +72,27 @@ export interface ListParams {
   filters: Record<string, FilterValue>;
 }
 
+export interface ServerPagination<TPages extends number | null = number> {
+  page: number;
+  per_page: number;
+  total_pages: TPages;
+  from: number;
+  to: number;
+  summary: string;
+  pages: (number | null)[];
+  per_page_options: number[];
+  previous_page: number | null;
+  next_page: number | null;
+  page_label: string;
+  compact_label: string;
+}
+
 /** What every list route answers inside the envelope's `data`. */
 export interface ListResult<TRow> {
+  pagination?: ServerPagination;
+  range?: { from: number; to: number };
   rows: TRow[];
   total: number;
-  /** A very large table is not counted: `total` is then the rows reached so far, shown as "25+". */
-  total_is_capped?: boolean;
   page: number;
   per_page: number;
   total_pages: number;

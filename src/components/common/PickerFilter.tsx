@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { http } from '@/lib/http';
@@ -12,14 +14,25 @@ import styles from './PickerFilter.module.css';
  * type a name, number, suburb - or an email or surname fragment or a mobile number - and choose. The
  * filter's value stays the record's id, so the server filters exactly as before.
  */
-export function PickerFilter({ label, source, value, onChange, placeholder }: { label: string; source: PickerSource; value: string | undefined; onChange: (v: string | undefined) => void; placeholder?: string }) {
+export function PickerFilter({ label, source, value, onChange, placeholder, error, required }: {
+  label: string; source: PickerSource; value: string | undefined; onChange: (v: string | undefined) => void; placeholder?: string;
+  /** In a form: the message under the picker (a missing or refused choice), announced and tied to the box. */
+  error?: string;
+  /** In a form: marks the picker as required (the asterisk every required field shows). */
+  required?: boolean;
+}) {
   const id = useId();
   const listId = `${id}-list`;
+  const errorId = `${id}-error`;
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [position, setPosition] = useState<CSSProperties>({});
+  const showList = open && text.trim().length > 0;
   const chosenLabel = usePickerLabel(source, value);
 
   /* Search after a short pause, never on every key. */
@@ -31,7 +44,7 @@ export function PickerFilter({ label, source, value, onChange, placeholder }: { 
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      if (!wrapRef.current?.contains(e.target as Node) && !listRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -73,20 +86,56 @@ export function PickerFilter({ label, source, value, onChange, placeholder }: { 
     }
   };
 
-  const showList = open && text.trim().length > 0;
+  useLayoutEffect(() => {
+    if (!showList || !inputRef.current) return;
+    const rect = inputRef.current.getBoundingClientRect();
+    const margin = 8;
+    const gap = 4;
+    const below = window.innerHeight - rect.bottom - margin - gap;
+    const above = rect.top - margin - gap;
+    const flip = below < Math.min(listRef.current?.scrollHeight ?? 0, 280) && above > below;
+    setPosition({
+      left: Math.max(margin, Math.min(rect.left, window.innerWidth - rect.width - margin)),
+      width: rect.width,
+      maxHeight: Math.max(0, Math.min(280, flip ? above : below)),
+      ...(flip ? { bottom: window.innerHeight - rect.top + gap } : { top: rect.bottom + gap }),
+    });
+    const dismissOnMove = (event: Event) => {
+      if (event.target instanceof Node && listRef.current?.contains(event.target)) return;
+      const now = inputRef.current?.getBoundingClientRect();
+      if (event.type === 'resize' || now?.top !== rect.top || now?.left !== rect.left) setOpen(false);
+    };
+    window.addEventListener('scroll', dismissOnMove, true);
+    window.addEventListener('resize', dismissOnMove);
+    return () => {
+      window.removeEventListener('scroll', dismissOnMove, true);
+      window.removeEventListener('resize', dismissOnMove);
+    };
+  }, [showList, results.data, results.isFetching, results.isError, waiting, choices.length]);
+
   return (
-    <div className={styles.control} ref={wrapRef}>
-      <label htmlFor={id}>{label}</label>
+    <div className={styles.control} ref={wrapRef} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget) && !listRef.current?.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <label htmlFor={id}>
+        {label}
+        {required ? <span className={styles.required} aria-hidden="true"> *</span> : null}
+      </label>
       <div className={styles.box}>
         <Search size={15} aria-hidden="true" className={styles.icon} />
         <input
+          ref={inputRef}
           id={id}
           className={`${styles.input} ${value ? styles.inputChosen : ''}`}
           role="combobox"
           aria-expanded={showList}
-          aria-controls={listId}
+          // Named only while the list is in the page: a reference to a missing id is an HTML error.
+          aria-controls={showList ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={showList && choices[active] ? `${listId}-${choices[active].key}` : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          aria-required={required || undefined}
           autoComplete="off"
           maxLength={100}
           placeholder={value ? chosenLabel : placeholder ?? (source === 'spaces' ? 'Name, suburb or number' : 'Name, email, mobile or ID')}
@@ -100,13 +149,14 @@ export function PickerFilter({ label, source, value, onChange, placeholder }: { 
           onKeyDown={onKey}
         />
         {value ? (
-          <button type="button" className={styles.clear} onClick={() => onChange(undefined)} aria-label={`Clear ${label}`}>
+          <button type="button" className={styles.clear} onClick={() => { onChange(undefined); inputRef.current?.focus(); }} aria-label={`Clear ${label}`}>
             <X size={14} aria-hidden="true" />
           </button>
         ) : null}
       </div>
-      {showList ? (
-        <ul id={listId} role="listbox" aria-label={label} className={styles.list}>
+      {error ? <p id={errorId} className={styles.error} role="alert">{error}</p> : null}
+      {showList ? createPortal(
+        <ul ref={listRef} id={listId} role="listbox" aria-label={label} className={styles.list} style={position}>
           {(waiting || results.isFetching) && !rows.length ? <li className={styles.state}>Searching…</li> : null}
           {results.isError && !waiting ? <li className={styles.state} role="alert">Options could not be loaded. <button type="button" onClick={() => void results.refetch()}>Try again</button></li> : null}
           {!waiting && !results.isError && !results.isFetching && query && !choices.length ? <li className={styles.state}>No match. Try a name, number or suburb.</li> : null}
@@ -128,7 +178,7 @@ export function PickerFilter({ label, source, value, onChange, placeholder }: { 
               {c.detail ? <span className={styles.optionDetail}>{c.detail}</span> : null}
             </li>
           ))}
-        </ul>
+        </ul>, document.body,
       ) : null}
     </div>
   );

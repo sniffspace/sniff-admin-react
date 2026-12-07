@@ -1,8 +1,10 @@
+import { resetReadSharing } from '@/lib/http';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { identityApi, identityKeys } from './api';
 import type { AccessState } from './api';
 
+const lastRefresh = new WeakMap<QueryClient, AccessState>();
 const CLOSED: AccessState = { status: 'closed', revealed: false, expires_in_seconds: 0, reveal_minutes: 30 };
 
 /** How often the screen re-asks the server, so a window it slid forward is picked up. */
@@ -48,16 +50,21 @@ export function useIdentityAccess() {
 
   /** Every screen that shows a person has to re-read once the window opens or closes. */
   const refreshEverything = useCallback(() => {
-    void queryClient.invalidateQueries();
+    const access = queryClient.getQueryData<AccessState>(identityKeys.access);
+    if (access && lastRefresh.get(queryClient) === access) return;
+    if (access) lastRefresh.set(queryClient, access);
+    resetReadSharing();
+    void queryClient.invalidateQueries({ predicate: query => query.queryKey[0] !== identityKeys.access[0] });
   }, [queryClient]);
 
   /* However the window ends - the clock running out, the server saying so on a
      later ask, or another tab closing it - the page must mask itself. */
-  const wasRevealed = useRef(current.revealed);
+  const revealed = current.revealed && Date.now() < answeredAt + current.expires_in_seconds * 1000;
+  const wasRevealed = useRef(revealed);
   useEffect(() => {
-    if (wasRevealed.current && !current.revealed) refreshEverything();
-    wasRevealed.current = current.revealed;
-  }, [current.revealed, refreshEverything]);
+    if (wasRevealed.current && !revealed) refreshEverything();
+    wasRevealed.current = revealed;
+  }, [revealed, refreshEverything]);
 
   const endedRef = useRef(false);
   useEffect(() => {
@@ -74,7 +81,7 @@ export function useIdentityAccess() {
         /* Time is up: ask the server (it may have been slid elsewhere) and let the
            answer decide. If it really has ended, the page masks itself. */
         endedRef.current = true;
-        void state.refetch();
+        void state.refetch({ cancelRefetch: false });
       }
     };
     tick();
@@ -101,7 +108,7 @@ export function useIdentityAccess() {
   );
 
   return {
-    revealed: current.revealed,
+    revealed,
     revealMinutes: current.reveal_minutes,
     /** Counts down every second; the server's window, not the screen's. */
     secondsLeft,

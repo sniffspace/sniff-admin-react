@@ -19,15 +19,16 @@ export interface PageHeadProps {
 }
 
 export function PageHead({ title, subtitle, crumbs, actions, aside }: PageHeadProps) {
+  const showCrumbs = crumbs?.some((crumb) => crumb.to || crumb.label !== title);
   return (
     <header className={styles.head}>
       <div className={styles.text}>
-        {crumbs && crumbs.length ? (
+        {crumbs && showCrumbs ? (
           <nav aria-label="Breadcrumb" className={styles.crumbs}>
             <ol>
               {crumbs.map((crumb, index) => (
                 <li key={`${crumb.label}-${index}`}>
-                  {crumb.to ? <Link to={crumb.to}>{crumb.label}</Link> : <span aria-current="page">{crumb.label}</span>}
+                  {crumb.to ? <Link to={crumb.to}>{crumb.label}</Link> : <span aria-current={index === crumbs.length - 1 ? 'page' : undefined}>{crumb.label}</span>}
                   {index < crumbs.length - 1 ? <ChevronRight size={14} aria-hidden="true" /> : null}
                 </li>
               ))}
@@ -38,9 +39,9 @@ export function PageHead({ title, subtitle, crumbs, actions, aside }: PageHeadPr
           <h1 className={styles.title}>{title}</h1>
           {aside}
         </div>
-        {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
       </div>
       {actions ? <div className={styles.actions}>{actions}</div> : null}
+      {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
     </header>
   );
 }

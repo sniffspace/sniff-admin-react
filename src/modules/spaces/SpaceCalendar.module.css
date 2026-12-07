@@ -128,45 +128,9 @@
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
+/* Upcoming / Past / All: the admin's one tab look (FilterNav); its count pill comes from there too. */
 .segmented {
-  display: inline-flex;
-  gap: 2px;
-  max-width: 100%;
-  padding: 3px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-surface);
-  overflow-x: auto;
-}
-.segment {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 5px var(--space-4);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.segment[aria-checked='true'] {
-  background: var(--color-brand-50);
-  color: var(--color-brand-700);
-}
-.segment:focus-visible {
-  outline: 2px solid var(--color-brand-500);
-  outline-offset: 2px;
-}
-.count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--color-ink-100);
-  font-size: var(--fs-xs);
-  text-align: center;
+  composes: group from '../../components/common/FilterNav.module.css';
 }
 .inlineSelect {
   display: flex;
@@ -213,25 +177,6 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
-}
-.stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
-}
-.stats strong {
-  font-size: var(--fs-xl);
-  color: var(--color-text-heading);
-  letter-spacing: -0.01em;
-}
-.stats span {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
 }
 @media (max-width: 760px) {
   .stats {

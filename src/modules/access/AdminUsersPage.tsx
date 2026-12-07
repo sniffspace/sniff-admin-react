@@ -3,7 +3,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { LogOut, Pencil, Power, ShieldOff, UserPlus } from 'lucide-react';
 import type { ColumnDef, FilterDef, Flag, Id, RowActionDef } from '@/types';
 import { PageHead, Badge, Button, Card, Field, inputClassName, selectClassName } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
+import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Modal } from '@/components/common/Modal';
@@ -11,7 +13,7 @@ import { useServerTable } from '@/hooks/useServerTable';
 import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/useAuth';
 import { ApiError, messageOf } from '@/lib/http';
-import { accessApi, accessKeys } from './api';
+import { ADMIN_STATUS, accessApi, accessKeys, adminStatus } from './api';
 import type { AdminUser } from './api';
 import styles from './Access.module.css';
 
@@ -91,7 +93,7 @@ export default function AdminUsersPage() {
     {
       key: 'active',
       label: 'Status',
-      render: (u) => (u.active === '1' ? <Badge tone="success" dot>Active</Badge> : <Badge tone="danger" dot>Deactivated</Badge>),
+      render: (u) => <Badge tone={adminStatus(u).tone} dot>{adminStatus(u).label}</Badge>,
     },
     {
       key: 'is_2fa_enable',
@@ -174,16 +176,15 @@ export default function AdminUsersPage() {
           ) : undefined
         }
       />
-      <div className={styles.toolbar}>
-        <SearchInput value={table.search} onChange={table.setSearch} placeholder="Search by name, role or ID" label="Search admin users" />
-      </div>
+      <IdentityAccessBar />
       <div className={styles.filters}>
-        <FilterPanel
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Search by name, role or ID" label="Search admin users" />}
           filters={filters}
           values={table.params.filters}
           onChange={table.setFilter}
           onClear={table.clearFilters}
           activeCount={table.activeFilterCount}
+          aside={<RowLegend items={Object.values(ADMIN_STATUS)} />}
         />
       </div>
       <Card flush>
@@ -200,6 +201,7 @@ export default function AdminUsersPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={(u) => adminStatus(u).tone}
           emptyTitle="No admin users yet"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}
           onClearFilters={() => {

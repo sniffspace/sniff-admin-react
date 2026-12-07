@@ -1,9 +1,6 @@
 import { Badge } from '@/components/ui';
-import type { BadgeTone } from '@/types';
-import { statusLabel, type IncidentStatus } from './api';
-
-const tones: Record<IncidentStatus, BadgeTone> = { new: 'warning', reviewed: 'info', closed: 'success' };
+import { INCIDENT_TONE, statusLabel, type IncidentStatus } from './api';
 
 export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
-  return <Badge tone={tones[status] ?? 'neutral'} dot>{statusLabel(status)}</Badge>;
+  return <Badge tone={INCIDENT_TONE[status] ?? 'neutral'} dot>{statusLabel(status)}</Badge>;
 }

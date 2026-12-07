@@ -190,6 +190,15 @@
 }
 /* A small phone: the logo and the page's own title say where you are, so the section label steps aside. */
 @media (max-width: 600px) {
+  .header { gap: var(--space-1); padding-inline: var(--space-2); }
+  .menuButton, .iconButton, .mobileLogo, .userButton, .createButton {
+    flex-shrink: 0;
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+    align-items: center;
+    justify-content: center;
+  }
+  .menuButton { padding: 0; }
   .where {
     display: none;
   }

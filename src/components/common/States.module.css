@@ -54,6 +54,23 @@
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
+.contentSkeleton { min-width: 0; }
+.shape { display: grid; gap: 8px; }
+.contentSkeleton .skeletonCell { background-image: linear-gradient(100deg, var(--color-bg-subtle) 15%, var(--color-border-subtle) 48%, var(--color-bg-subtle) 84%); }
+[data-skeleton='map'] { height: 100%; min-height: inherit; }
+[data-skeleton='map'] .shape, [data-skeleton='map'] .skeletonCell { min-height: inherit; height: 100%; border-radius: inherit; }
+[data-skeleton='records'] .shape { gap: 0; }
+[data-skeleton='records'] .skeletonCell { height: 54px; width: 100%; border-radius: 0; border-bottom: 1px solid var(--color-border-subtle); mask-image: linear-gradient(#000,#000),linear-gradient(#000,#000); mask-size: 72% 10px, 47% 8px; mask-position: 4px 11px,4px 29px; mask-repeat: no-repeat; }
+[data-skeleton='calendar'] .shape { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+[data-skeleton='calendar'] .skeletonCell { height: clamp(44px, 6vw, 68px); }
+[data-skeleton='messages'] .skeletonCell { height: 32px; width: min(68%, 22rem); border-radius: 13px; }
+[data-skeleton='messages'] .skeletonCell:nth-child(2) { justify-self: end; width: min(48%, 16rem); }
+[data-skeleton='chart'] .shape { min-height: 120px; height: 100%; grid-template-columns: repeat(7,1fr); align-items: end; gap: 5%; border-bottom: 1px solid var(--color-border-subtle); }
+[data-skeleton='chart'] .skeletonCell { height: 56%; border-radius: 4px 4px 0 0; }
+[data-skeleton='chart'] .skeletonCell:nth-child(3n+1) { height: 38%; }
+[data-skeleton='chart'] .skeletonCell:nth-child(3n+2) { height: 75%; }
+[data-skeleton='metric'] .skeletonCell:first-child { height: 28px; width: 35%; }
+[data-skeleton='metric'] .skeletonCell:not(:first-child) { width: 76%; }
 /* PageSkeleton - a record page's shape while it loads. */
 .pageSkeleton {
   display: grid;

@@ -41,7 +41,7 @@ export function IdentityAccessDialog({ challenge: sent, onClose, onUnlocked }: I
   const verify = useMutation({
     mutationFn: (value: string) => identityApi.verify(challenge?.challenge_id ?? '', value),
     onSuccess: (state) => {
-      toast.success('Real details are shown', `For the next ${state.reveal_minutes} minutes, on each record's own page.`);
+      toast.success('Real details are shown', `For the next ${state.reveal_minutes} minutes - in lists and filters too.`);
       onUnlocked(state);
       onClose();
     },
@@ -111,7 +111,7 @@ export function IdentityAccessDialog({ challenge: sent, onClose, onUnlocked }: I
         </>
       }
     >
-      <p className={styles.reason}>One code opens every record for 30 minutes. Lists and exports stay masked.</p>
+      <p className={styles.reason}>One code shows real details everywhere for 30 minutes - records, lists and filters. Downloaded files stay masked.</p>
 
       {challenge && !challenge.sent ? (
         <p className={styles.blocked} role="status">

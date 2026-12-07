@@ -1,0 +1,105 @@
+/* One photo field (PhotoField): the picture (round for a profile photo) beside its words and buttons, in a
+   dashed drop area that lights up green while a file is dragged over it. */
+.field {
+  min-width: 0;
+}
+.drop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-xl, var(--radius-lg));
+  background: var(--color-bg-surface);
+  transition: border-color 120ms var(--ease-out), background 120ms var(--ease-out);
+}
+.over {
+  border-color: var(--color-brand-500);
+  background: var(--color-brand-50);
+}
+.invalid {
+  border-color: var(--color-danger-600);
+}
+.picture {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-ink-50);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.picture:hover:not(:disabled) {
+  box-shadow: var(--shadow-sm);
+  color: var(--color-brand-700);
+}
+.picture:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.picture:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.picture:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.round {
+  border-radius: 50%;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.label {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text-heading);
+}
+.hint {
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ready {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-brand-700);
+}
+/* The same message look as every Field. */
+.error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-danger-700);
+}
+@media (max-width: 520px) {
+  .drop {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drop,
+  .picture {
+    transition: none;
+  }
+}

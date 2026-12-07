@@ -1,8 +1,8 @@
 .head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-4);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
@@ -44,7 +44,8 @@
   overflow-wrap: anywhere;
 }
 .subtitle {
-  margin-top: var(--space-1);
+  flex-basis: 100%;
+  font-size: var(--fs-sm);
   color: var(--color-text-muted);
 }
 .actions {

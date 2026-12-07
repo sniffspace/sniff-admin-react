@@ -1,5 +1,6 @@
+import type { ServerPagination } from '@/types';
 import { http } from '@/lib/http';
-import type { Id, ListResult } from '@/types';
+import type { Id, ListResult, StatusDef } from '@/types';
 
 export interface GiftCard {
   id: number; coupen_code: string; price_cents: number; used_cents: number; remaining_cents: number;
@@ -9,14 +10,30 @@ export interface GiftCard {
   transaction_id: string; payment_type: number; can_delete: boolean; identity: 'masked' | 'revealed'; status?: string;
 }
 export interface GiftHistory { id: number; created: string; kind: 'use' | 'restore'; change_cents: number; booking_id: number | null; booking_code: string | null; link_status: 'linked' | 'missing' | 'unlinked' }
-export interface GiftCardRecord extends GiftCard { history: GiftHistory[]; history_total: number; history_page: number; history_per_page: number; history_mismatch_cents: number; booking_count: number }
+export interface GiftCardRecord extends GiftCard { history: GiftHistory[]; history_total: number; history_pagination?: ServerPagination; history_page: number; history_per_page: number; history_mismatch_cents: number; booking_count: number }
 export type GiftCardList = ListResult<GiftCard>;
 export type GiftCardDetails = Pick<GiftCard, 'from_first_name' | 'from_last_name' | 'from_email' | 'from_number' | 'to_first_name' | 'to_last_name' | 'to_email' | 'occasion' | 'message'>;
 export type GiftCardEdit = Partial<GiftCardDetails> & { scheduled_date?: string | null; expire_date?: string };
 export type GiftCardCreate = GiftCardDetails & { price: number; scheduled_date: string | null; payment_reference: string };
 
 type StatusCard = Pick<GiftCard, 'price_cents' | 'used_cents' | 'remaining_cents' | 'expire_date' | 'scheduled_date'>;
-export function giftCardStatus(card: StatusCard, today: string): string {
+/** The statuses a gift card can be in, as giftCardStatus names them. */
+export type GiftCardState = 'Available' | 'Partly used' | 'Scheduled' | 'Used' | 'Expired';
+
+/**
+ * Every status a gift card can have, with the colour of its badge, its list row and the colour key
+ * (owner, 3 Dec 2026). A card with nothing left is grey (nothing left to use), apart from the red of
+ * one past its expiry date.
+ */
+export const GIFT_CARD_STATUS: Record<GiftCardState, StatusDef> = {
+  Available: { label: 'Available', tone: 'success' },
+  'Partly used': { label: 'Partly used', tone: 'warning' },
+  Scheduled: { label: 'Scheduled', tone: 'info' },
+  Used: { label: 'Used', tone: 'neutral' },
+  Expired: { label: 'Expired', tone: 'danger' },
+};
+
+export function giftCardStatus(card: StatusCard, today: string): GiftCardState {
   if (card.expire_date < today) return 'Expired';
   if (card.scheduled_date && card.scheduled_date > today) return 'Scheduled';
   if (card.remaining_cents <= 0) return 'Used';

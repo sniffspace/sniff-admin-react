@@ -1,5 +1,5 @@
 import { http } from '@/lib/http';
-import type { Id, ListResult } from '@/types';
+import type { Id, ListResult, StatusDef } from '@/types';
 
 /** space = a guest about a space · guest = a host about a guest · dog = a host about a dog (the old site's kind). */
 export type ReviewKind = 'space' | 'guest' | 'dog';
@@ -88,6 +88,20 @@ export const reviewKeys = {
 };
 
 export const KIND_TONE: Record<ReviewKind, 'info' | 'neutral' | 'warning'> = { space: 'info', guest: 'neutral', dog: 'warning' };
+
+/** Every status a review can have: the word on its badge and the colour of the badge, the list row and the colour key (owner, 3 Dec 2026). */
+export const REVIEW_STATUS = {
+  shown: { label: 'Shown', tone: 'success' },
+  hidden: { label: 'Hidden', tone: 'warning' },
+} as const satisfies Record<string, StatusDef>;
+
+/**
+ * A review's status: shown on the site, or hidden by an admin.
+ *
+ * @param {Pick<Review, 'visible'>} r - The review.
+ * @returns {StatusDef} The status's word and colour.
+ */
+export const reviewStatus = (r: Pick<Review, 'visible'>): StatusDef => (r.visible ? REVIEW_STATUS.shown : REVIEW_STATUS.hidden);
 export const KIND_SHORT: Record<ReviewKind, string> = { space: 'About a space', guest: 'About a guest', dog: 'About a dog' };
 
 /** "The space's rating is now 4.5 from 12 reviews." - from what the server answered. */

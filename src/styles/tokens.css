@@ -24,6 +24,39 @@
   --color-danger-600: #bc363d;
   --color-danger-200: #f9b5b5;
   --color-danger-50: #fff3f3;
+  /* Status colours of a list row (owner, 3 Dec 2026). A row is tinted with its status colour mixed into
+     the card (rest, hover, ticked) and carries a bar of the darker colour at its start. Checked: every
+     text colour a row uses stays at AA on all three shades in both themes, the empty-value dash is
+     darkened on them, and every bar is at least 3.8:1 against its tint. */
+  --row-tint-rest: 5%;
+  --row-tint-hover: 9%;
+  --row-tint-selected: 14%;
+  /* The bar (and the colour key's dot) is the status badge's own text colour, so a badge, its row and
+     the key are one colour; the tint is a lighter shade of the same family. */
+  --color-row-success: #10b981;
+  --color-row-success-bar: var(--color-success-700);
+  --color-row-info: #3b82f6;
+  --color-row-info-bar: var(--color-info-700);
+  --color-row-warning: #f59e0b;
+  --color-row-warning-bar: var(--color-warning-700);
+  --color-row-danger: #ef4444;
+  --color-row-danger-bar: var(--color-danger-700);
+  --color-row-neutral: #64748b;
+  --color-row-neutral-bar: #64748b;
+  /* Purple: a status of its own that is none of the others - a value someone needs to look at (a dog's
+     unknown suspension value, owner 3 Dec 2026: every dog status gets its own colour). */
+  --color-row-violet: #8b5cf6;
+  --color-row-violet-bar: #6d28d9;
+  /* A badge's words on its soft fill (a 12-14% mix of the tone into the card): deeper shades, so every
+     badge, notice and field error reads at 4.5:1 or more (measured 3 Dec 2026: danger 5.6:1, warning
+     5.2:1, success 5.0:1 on the fill; info and brand already passed). */
+  --badge-text-success: #067647;
+  --badge-text-danger: #b42318;
+  --badge-text-warning: #935a00;
+  --badge-text-violet: #6d28d9;
+  /* How much of its colour a badge's fill holds: a clear step above a row's tint in both themes. */
+  --badge-fill: 12%;
+  --badge-fill-warning: 14%;
   --color-warning-700: #a85f00;
   --color-warning-600: #c98900;
   --color-warning-200: #ffd166;
@@ -57,7 +90,7 @@
   --color-ink-disabled: #c5c9d0;
 
   /* ---- semantic surfaces ---- */
-  --color-bg-app: #f4f6f8; /* a neutral canvas (modern ERP, owner 26 Nov 2026): white cards stand out, green is kept for actions and the active item */
+  --color-bg-app: #ffffff; /* white, as the customer app's page (colors.surface.page): the grey canvas read as the old design (owner, 3 Dec 2026); cards keep their hairline border and soft shadow */
   --color-bg-surface: #ffffff;
   --color-bg-surface-raised: #ffffff;
   /* Light, app-like chrome (the old dark navy sidebar read as the old admin). */
@@ -66,6 +99,14 @@
   --color-logo-chip: #ffffff; /* always light, in both themes */
   --color-text-on-brand: #ffffff; /* text on a green / red / coloured fill, both themes */
   /* The income chart, two series (dataviz validator: light PASS on white - lightness, chroma, CVD dE 22, normal dE 22). */
+  /* Chart series, in fixed order - never cycled (dataviz). Validated against the white chart
+     surface: lightness band, chroma floor, colour-blind separation and contrast all pass. */
+  --color-chart-1: #15803d;
+  --color-chart-2: #1d4ed8;
+  --color-chart-3: #a85f00;
+  --color-chart-4: #9333ea;
+  --color-chart-5: #0891b2;
+  --color-chart-6: #b4451f;
   --color-chart-commission: #76b041;
   --color-chart-sales: #3d6b22;
   --color-bg-sidebar-active: #ecfdf3;
@@ -122,6 +163,7 @@
   --space-7: 32px;
   --space-8: 40px;
   --space-9: 48px;
+  --control-height: 44px;
 
   /* ---- radius (from the app's radius.ts) ---- */
   --radius-xs: 4px;
@@ -162,7 +204,8 @@
   --color-chat-tick: #0b7fb8;
   --color-chat-meta-out: #4b5563;
   --shadow-chat: 0 1px 0.5px rgba(11, 20, 26, 0.13);
-  --color-table-heading: #f8f9fb;
+  /* Table headings sit on the card itself, as in the app's lists (owner, 3 Dec 2026: "tables old type"). */
+  --color-table-heading: var(--color-bg-surface);
   color-scheme: light;
 }
 
@@ -173,6 +216,13 @@
   --color-bg-sidebar: #12151a;
   --color-bg-logo: var(--color-logo-chip);
   /* Dark has its own step (validator: dark PASS on #171d1a - CVD dE 29.8, normal dE 31, contrast >= 3:1). */
+  /* The same six hues, stepped again for the dark surface - not an automatic flip (dataviz). */
+  --color-chart-1: #3fa75f;
+  --color-chart-2: #4b91f1;
+  --color-chart-3: #c9882a;
+  --color-chart-4: #a06bd8;
+  --color-chart-5: #2aa8bd;
+  --color-chart-6: #d96a4a;
   --color-chart-sales: #3d8bff;
   --color-bg-sidebar-active: #143222;
   --color-bg-glass: rgba(18, 21, 26, 0.9);
@@ -201,9 +251,25 @@
   --badge-text-success: #86efac;
   --badge-text-danger: #fda4a4;
   --badge-text-brand: #addc8c;
+  --badge-text-violet: #c4b5fd;
   --color-success-50: #10251a;
   --color-success-100: #153321;
   --color-danger-50: #2a1414;
+  /* A dark card needs a stronger mix for the same visible tint; the bars are the lighter shades. */
+  --row-tint-rest: 10%;
+  --row-tint-hover: 15%;
+  --row-tint-selected: 21%;
+  --badge-fill: 24%;
+  --badge-fill-warning: 24%;
+  --color-row-success: #22c55e;
+  --color-row-success-bar: var(--badge-text-success);
+  --color-row-info-bar: var(--badge-text-info);
+  --color-row-warning-bar: var(--badge-text-warning);
+  --color-row-danger-bar: var(--badge-text-danger);
+  --color-row-neutral: #94a3b8;
+  --color-row-neutral-bar: #94a3b8;
+  --color-row-violet: #a78bfa;
+  --color-row-violet-bar: var(--badge-text-violet);
   --color-warning-50: #2a2010;
   --color-info-50: #121d2e;
   --color-brand-50: #0f2318;
@@ -217,7 +283,7 @@
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
 
-  --color-table-heading: #1c2128;
+  --color-table-heading: var(--color-bg-surface);
   --color-chat-wallpaper: #0b141a;
   --color-chat-in: #202c33;
   --color-chat-out: #005c4b;

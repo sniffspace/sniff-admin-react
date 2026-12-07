@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { couponApi } from './api';
@@ -13,6 +13,8 @@ export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled,
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const idsKey = [...selected].sort((a, b) => a - b).join(',');
   useEffect(() => {
@@ -29,7 +31,7 @@ export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled,
     if (!open) return;
     searchRef.current?.focus();
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus(); } };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
@@ -39,14 +41,15 @@ export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled,
   const triggerText = selected.length
     ? single ? names.get(selected[0] ?? 0) || `${kind === 'customers' ? 'Customer' : kind === 'bookings' ? 'Booking' : 'Space'} #${selected[0]}` : `${selected.length} selected`
     : single ? label : `Select ${kind}`;
+  const pager = results.data?.pagination;
   return <div className={styles.picker} ref={root}>
     <span className={styles.pickerLabel}>{label}</span>
-    <button type="button" className={styles.pickerTrigger} aria-expanded={open} aria-haspopup="listbox" disabled={disabled} onClick={() => setOpen(!open)}>
+    <button type="button" ref={trigger} className={styles.pickerTrigger} aria-expanded={open} aria-controls={open ? panelId : undefined} disabled={disabled} onClick={() => setOpen(!open)}>
       <span>{triggerText}</span><ChevronDown size={18} aria-hidden="true" />
     </button>
-    {selected.length ? <div className={styles.chips} aria-label={`Selected ${kind}`}>{selected.map((id) => <span className={styles.chip} key={id}>{names.get(id) || `${kind === 'customers' ? 'Customer' : kind === 'bookings' ? 'Booking' : 'Space'} #${id}`}
+    {selected.length ? <div className={styles.chips} role="group" aria-label={`Selected ${kind}`}>{selected.map((id) => <span className={styles.chip} key={id}>{names.get(id) || `${kind === 'customers' ? 'Customer' : kind === 'bookings' ? 'Booking' : 'Space'} #${id}`}
       <button type="button" aria-label={`Remove ${kind === 'customers' ? 'customer' : kind === 'bookings' ? 'booking' : 'space'} ${id}`} disabled={disabled} onClick={() => toggle(id)}><X size={14} aria-hidden="true" /></button></span>)}</div> : null}
-    {open ? <div className={styles.pickerPanel} role="group" aria-label={`${label} search and results`}>
+    {open ? <div id={panelId} className={styles.pickerPanel} role="group" aria-label={`${label} search and results`}>
       <label className={styles.pickerSearch}><Search size={17} aria-hidden="true" /><span className="visually-hidden">Search {kind}</span>
         <input ref={searchRef} type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${kind} on the server`} /></label>
       {waitingForSearch || results.isPending ? <p role="status" className={styles.hint}>Searching…</p> : null}
@@ -60,10 +63,10 @@ export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled,
           <span><strong>{option.label}</strong><small className={styles.hint}> #{option.id}{option.detail ? ` · ${option.detail}` : ''}</small></span>
         </label>)}
       </div> : null}
-      {!waitingForSearch && results.data && results.data.total_pages > 1 ? <div className={styles.pickerPager}>
-        <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-        <span>Page {page} of {results.data.total_pages}</span>
-        <button type="button" disabled={page >= results.data.total_pages} onClick={() => setPage(page + 1)}>Next</button>
+      {!waitingForSearch && pager && pager.total_pages > 1 ? <div className={styles.pickerPager}>
+        <button type="button" disabled={pager.previous_page === null} onClick={() => pager.previous_page !== null && setPage(pager.previous_page)}>Previous</button>
+        <span>{pager.page_label}</span>
+        <button type="button" disabled={pager.next_page === null} onClick={() => pager.next_page !== null && setPage(pager.next_page)}>Next</button>
       </div> : null}
     </div> : null}
   </div>;

@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
-/* Owner, 26 Nov 2026: the list stays masked even after the code, as in myAdmin, so the bar that offers the code is
-   on a gift card's own pages only. */
-it('shows the shared real-details access bar on a gift card’s own pages, and not on the list', () => {
+/* Owner, 4 Dec 2026 (replacing the 26 Nov rule): once the code is entered the list shows the codes, names and emails
+   in full too, until the window ends - so the bar that offers the code (and hides them again) is on the list as well
+   as on a gift card's own pages. */
+it('shows the shared real-details access bar on a gift card’s own pages and on the list', () => {
   const root = join(process.cwd(), 'src/modules/gift-cards');
-  for (const page of ['GiftCardDetailPage.tsx', 'GiftCardFormPage.tsx']) {
+  for (const page of ['GiftCardDetailPage.tsx', 'GiftCardFormPage.tsx', 'GiftCardsPage.tsx']) {
     const source = readFileSync(join(root, page), 'utf8');
     expect(source, page).toContain('<IdentityAccessBar />');
   }
-  expect(readFileSync(join(root, 'GiftCardsPage.tsx'), 'utf8')).not.toContain('<IdentityAccessBar');
 });
 
 it('does not fill the edit form with masked person fields', () => {

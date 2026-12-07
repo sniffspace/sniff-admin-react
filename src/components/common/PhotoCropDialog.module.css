@@ -1,0 +1,68 @@
+/* The photo cropper (PhotoCropDialog): a square stage the picture is dragged inside, a guide (a circle for a
+   profile photo) that darkens what will be cut off, and the zoom slider row - the app's cropper, in tokens. */
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-ink-900, #101828);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.stage:active {
+  cursor: grabbing;
+}
+.stage:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* Everything outside the guide is dimmed; the guide itself keeps a thin white edge. */
+.guide {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 9999px rgba(16, 24, 40, 0.5);
+  pointer-events: none;
+}
+.round {
+  border-radius: 50%;
+}
+.zoomRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.zoomLabel {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+}
+.zoom {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--color-brand-500);
+}
+.zoomValue {
+  min-width: 3.2em;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-heading);
+}
+.error {
+  margin-top: var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--color-danger-600);
+}

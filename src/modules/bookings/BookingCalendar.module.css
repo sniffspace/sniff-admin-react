@@ -7,20 +7,20 @@
 .jumpMonth svg { color: var(--color-text-link); }
 .jumpMonth input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .jumpMonth input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
-.jumpMonth:focus-within { outline: 2px solid var(--color-text-link); border-radius: var(--radius-sm); }
+.jumpMonth:has(input:focus-visible) { outline: 2px solid var(--color-text-link); border-radius: var(--radius-sm); }
 .monthNav { display: flex; align-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-surface); }
 .monthNav button { min-width: 44px; height: 44px; }
-.statusTabs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.statusTabs button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 var(--space-2); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-medium); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--color-text-secondary); background: transparent; cursor: pointer; }
-.statusTabs button:hover { background: var(--color-bg-hover); }
-.statusTabs button[aria-checked="true"] { color: var(--color-text-link); border-color: var(--color-border); background: var(--color-bg-sidebar-active); font-weight: var(--fw-semibold); }
-.statusTabs i { width: 6px; height: 6px; border-radius: 50%; background: var(--status-accent); }
+/* The status filter is a tab row like every other (FilterNav); each keeps its small colour dot. */
+.statusTabs { composes: group from '../../components/common/FilterNav.module.css'; }
+.statusTabs i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--status-accent); }
+.statusTabs [aria-checked="true"] i { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9); }
 .statusTabs button span { font-variant-numeric: tabular-nums; }
 .filters select { max-width: 100%; min-width: 0; width: auto; height: 44px; font-size: var(--fs-sm); }
 [data-status="upcoming"], .upcoming { --status-accent: var(--color-info-700); --status-bg: var(--color-info-50); }
 [data-status="completed"], .completed { --status-accent: var(--color-success-700); --status-bg: var(--color-success-50); }
 [data-status="cancelled"], .cancelled { --status-accent: var(--color-danger-700); --status-bg: var(--color-danger-50); }
-.grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-subtle); border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); overflow: hidden; }
+.gridRow { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.grid { display: grid; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-subtle); border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); overflow: hidden; }
 .weekday { padding: var(--space-2); font-weight: var(--fw-medium); font-size: var(--fs-xs); text-align: center; color: var(--color-text-secondary); }
 .cell, .grid > span:empty { border: 0; border-top: 1px solid var(--color-border-subtle); }
 .cell { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: var(--space-1); min-height: 79px; padding: 6px; border-inline-end: 1px solid var(--color-border-subtle); background: var(--color-bg-surface); color: var(--color-text-heading); font: inherit; cursor: pointer; }
@@ -36,7 +36,7 @@
 .chip::before { content: ''; width: 4px; height: 8px; background: var(--status-accent); border-radius: 2px; }
 .dayCard { position: sticky; top: calc(var(--header-height) + var(--space-3)); max-height: calc(100dvh - var(--header-height) - var(--space-5)); display: flex; flex-direction: column; scroll-margin-top: calc(var(--header-height) + var(--space-2)); }
 .dayCard > header { background: var(--color-bg-sidebar-active); border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; }
-.dayCard > :last-child { overflow-y: auto; min-height: 0; }
+.dayCard > :last-child { min-height: 0; }
 .daySummary { border-bottom: 1px solid var(--color-border-subtle); margin-bottom: var(--space-3); padding-bottom: var(--space-3); }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); list-style: none; margin: 0; padding: 0; }
 .legend li { display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--color-text-secondary); }
@@ -84,3 +84,82 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }
+
+.monthHead { padding: clamp(12px, 1.5vw, 20px); gap: var(--space-3); }
+.monthLine { gap: var(--space-2); flex-wrap: nowrap; min-height: 48px; }
+.jumpMonth { min-width: 0; gap: 7px; padding-inline: 6px; border-radius: var(--radius-sm); letter-spacing: -.025em; }
+.jumpMonth:hover { background: var(--color-bg-hover); }
+.jumpMonth input:focus-visible { outline: none; }
+.monthNav { flex: none; padding: 1px 3px; border-radius: var(--radius-md); background: var(--color-bg-subtle); }
+.monthNav button { border-radius: var(--radius-sm); }
+.dateFilters { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 10rem); align-items: end; gap: var(--space-2); }
+.stateField { display: grid; gap: var(--space-1); min-width: 0; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--color-text-secondary); }
+.stateField select { min-width: 0; width: 100%; height: 44px; }
+.grid { margin: 0 var(--space-2) var(--space-2); padding: 4px; gap: 3px; border: 0; border-radius: var(--radius-lg); background: var(--color-bg-subtle); }
+.gridRow { gap: 3px; min-width: 0; }
+.weekday { padding: 6px 0; }
+.cell { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); min-height: clamp(52px, 8.5vh, 84px); padding: clamp(3px, .6vw, 8px); }
+.cell:hover:not(:disabled) { border-color: var(--color-border); }
+.cell[aria-selected='true'] { background: var(--color-bg-sidebar-active); border-color: var(--color-text-link); box-shadow: none; }
+.cell[aria-selected='true'] .num { background: var(--color-brand-500); color: var(--color-text-on-brand); box-shadow: none; }
+.cell:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: -4px; }
+.cell:disabled { opacity: .6; background: var(--color-bg-subtle); cursor: default; }
+.dayCard { max-height: none; }
+.dayCard > header { background: var(--color-bg-surface); border-bottom: 1px solid var(--color-border-subtle); }
+.dayCard > div { min-width: 0; }
+.dayCard [data-scroll-surface] > [role='region'] { max-height: clamp(10rem, 47dvh, 32rem); padding-inline-end: 3px; }
+.dayList { gap: 0; }
+.dayRow { align-items: start; padding-block: var(--space-3); }
+.dayRow:first-child { padding-block-start: 4px; }
+.dayRow:last-child { padding-block-end: var(--space-3); }
+.dayCard:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: 2px; }
+@media (max-width: 620px) {
+  .grid { gap: 2px; margin: 0 3px 3px; padding: 2px; }
+  .gridRow { gap: 2px; }
+  .cell { min-height: 48px; border-radius: 6px; }
+  .monthLine { gap: 2px; }
+  .jumpMonth { font-size: var(--fs-base); padding-inline: 0; gap: 3px; }
+  .monthNav { padding: 0; }
+  .dateFilters { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .statusTabs > button { justify-content: flex-start; flex-wrap: nowrap; padding-inline: 8px; }
+  .statusTabs > button > span { margin-inline-start: auto; }
+  .dayCard [data-scroll-surface] > [role='region'] { max-height: 54dvh; }
+}
+@media (max-width: 360px) {
+  .jumpMonth > svg:first-child { display: none; }
+  .monthHead { padding: var(--space-2); }
+}
+
+.monthCard { container: booking-month / inline-size; }
+.filters { display: grid; justify-content: stretch; gap: var(--space-1); }
+.filterTitle { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--color-text-secondary); }
+.statusTabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; border-radius: var(--radius-lg); }
+.statusTabs > button { min-width: 0; min-height: 44px; flex-wrap: nowrap; justify-content: flex-start; gap: 5px; padding: 4px 8px; border-radius: var(--radius-md); }
+.statusTabs > button > b { min-width: 0; text-align: start; white-space: normal; font-weight: inherit; }
+.statusTabs > button > span { margin-inline-start: auto; padding-inline: 5px; }
+@container booking-month (max-width: 38rem) {
+  .statusTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.filterHeading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.resetFilters { display: inline-flex; gap: 5px; align-items: center; justify-content: center; flex: none; min-height: 44px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); color: var(--color-text-link); background: transparent; font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: pointer; }
+.resetFilters:disabled { color: var(--color-text-muted); cursor: default; }
+.resetFilters:not(:disabled):hover { background: var(--color-bg-hover); }
+.statusTabs > button[aria-checked='true'],
+.statusTabs > button[aria-checked='true']:hover {
+  background: color-mix(in srgb, var(--row-color) var(--row-tint-selected), var(--color-bg-surface));
+  color: var(--color-text-heading);
+  box-shadow: inset 0 0 0 1.5px var(--row-bar);
+}
+.statusTabs > button[aria-checked='true'] > span { color: var(--color-text-heading); background: color-mix(in srgb, var(--row-color) 19%, var(--color-bg-surface)); }
+.statusTabs > button i { background: var(--row-bar); box-shadow: none; }
+.dayList { gap: 4px; }
+.dayList > .dayRow {
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  border-inline-start: 3px solid var(--row-bar);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--row-color) var(--row-tint-hover), var(--color-bg-surface));
+}
+.dayList > .dayRow:is(:hover, :focus-within) { background: color-mix(in srgb, var(--row-color) var(--row-tint-selected), var(--color-bg-surface)); }
+.dayRow .rowBody { border: 0; padding-inline-start: 0; }

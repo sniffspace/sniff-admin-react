@@ -1,3 +1,5 @@
+import { ScrollArea } from '@/components/common/ScrollArea';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,8 +11,8 @@ import { useAuth } from '@/context/useAuth';
 import { IdentityAccessBar } from '@/modules/identity';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { formatDateTime, formatDay, formatMoney } from '@/lib/format';
-import { giftCardsApi, giftCardKeys, giftCardStatus } from './api';
+import { formatDay, formatMoney } from '@/lib/format';
+import { GIFT_CARD_STATUS, giftCardsApi, giftCardKeys, giftCardStatus } from './api';
 import styles from './GiftCards.module.css';
 
 const day = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -47,7 +49,7 @@ export default function GiftCardDetailPage() {
   };
   return <>
     <PageHead title={`Gift card #${card.id}`} subtitle={card.coupen_code} crumbs={[{ label: 'Marketing' }, { label: 'Gift cards', to: '/marketing/gift-cards' }, { label: `#${card.id}` }]}
-      aside={<Badge tone={status === 'Available' ? 'success' : status === 'Expired' ? 'danger' : 'warning'}>{status}</Badge>}
+      aside={<Badge tone={GIFT_CARD_STATUS[status].tone} dot>{status}</Badge>}
       actions={can('discounts.edit') ? <LinkButton to={`/marketing/gift-cards/${id}/edit`} variant="primary">Edit details</LinkButton> : undefined} />
     <IdentityAccessBar />
     <div className={styles.layout}>
@@ -60,17 +62,18 @@ export default function GiftCardDetailPage() {
         </Card>
         <Card title="Use and restore history" description={`${card.history_total} history entr${card.history_total === 1 ? 'y' : 'ies'} · ${card.booking_count} linked booking${card.booking_count === 1 ? '' : 's'}.`}>
           {card.history_mismatch_cents !== 0 ? <p className={styles.error} role="alert">The stored used amount and signed history differ by {formatMoney(Math.abs(card.history_mismatch_cents))}. Review the source records before making a financial decision.</p> : null}
-          {card.history.length ? <div className={styles.historyScroll}><table className={styles.history}><thead><tr><th>Date</th><th>Event</th><th>Booking</th><th>Balance change</th></tr></thead><tbody>{card.history.map((h) => <tr key={h.id}>
-            <td>{formatDateTime(h.created)}</td>
+          <ScrollArea key={historyPage} label="Gift card history" footer={card.history_pagination && card.history_pagination.total_pages > 1 ? <nav aria-label="Gift card history pages" className={styles.historyPager}>
+            <span>{card.history_pagination.page_label}</span>
+            <div className={styles.actions}><Button type="button" variant="secondary" disabled={card.history_pagination.previous_page === null} onClick={() => { const target = card.history_pagination?.previous_page; if (target != null) setHistoryPage(target); }}>Previous</Button>
+              <Button type="button" variant="secondary" disabled={card.history_pagination.next_page === null} onClick={() => { const target = card.history_pagination?.next_page; if (target != null) setHistoryPage(target); }}>Next</Button></div>
+          </nav> : null}>
+            {card.history.length ? <table className={styles.history}><thead><tr><th>Date</th><th>Event</th><th>Booking</th><th>Balance change</th></tr></thead><tbody>{card.history.map((h) => <tr key={h.id}>
+            <td>{<Timestamp value={h.created} />}</td>
             <td>{h.kind === 'restore' ? 'Restored to card' : 'Used for booking'}</td>
             <td>{h.booking_id && h.booking_code ? <Link to={`/bookings/${h.booking_id}`}>#{h.booking_code}</Link> : h.link_status === 'missing' ? 'Booking record unavailable' : 'No booking link'}</td>
             <td className={h.change_cents >= 0 ? styles.credit : styles.debit}>{h.change_cents >= 0 ? '+' : '−'}{formatMoney(Math.abs(h.change_cents))}</td>
-          </tr>)}</tbody></table></div> : <p role="status">This gift card has no use or restore history yet.</p>}
-          {card.history_total > card.history_per_page ? <div className={styles.historyPager}>
-            <span>Page {card.history_page} of {Math.ceil(card.history_total / card.history_per_page)}</span>
-            <div className={styles.actions}><Button type="button" variant="secondary" disabled={historyPage <= 1} onClick={() => setHistoryPage((page) => page - 1)}>Previous</Button>
-              <Button type="button" variant="secondary" disabled={historyPage * card.history_per_page >= card.history_total} onClick={() => setHistoryPage((page) => page + 1)}>Next</Button></div>
-          </div> : null}
+          </tr>)}</tbody></table> : <p role="status">This gift card has no use or restore history yet.</p>}
+          </ScrollArea>
         </Card>
       </div>
       <div className={styles.stack}>

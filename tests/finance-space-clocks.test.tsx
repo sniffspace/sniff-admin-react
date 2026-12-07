@@ -31,6 +31,6 @@ it('renders the supplied space label next to the original Sydney date for a ledg
     </QueryClientProvider>,
   );
   expect(await screen.findByText(label)).toBeInTheDocument();
-  expect(screen.getByText(/02\/01\/2026, 3:30 am \(Sydney time\)/i)).toBeInTheDocument();
+  expect(screen.getByText(/02\/01\/2026, 3:30 am/i).closest('small')).toHaveTextContent(/02\/01\/2026, 3:30 am \(Sydney time\)/i);
   expect(screen.getAllByText('Space time')).toHaveLength(1);
 });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useAuth } from '@/context/useAuth';
 import { useIdentityAccess } from '@/modules/identity';
 import { BankAccountForm } from './BankAccountForm';
@@ -7,7 +8,7 @@ import type { Id } from '@/types';
 import { Badge, Button } from '@/components/ui';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
-import { formatMoney, formatWallClock } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import { customerKeys, customersApi, unreadableText } from './api';
 import styles from './Customers.module.css';
 
@@ -69,7 +70,7 @@ export function CustomerBank({ customerId }: { customerId: Id }) {
                   </div>
                   <div className={styles.fact}>
                     <dt>Added</dt>
-                    <dd>{b.added ? formatWallClock(b.added) : '—'}</dd>
+                    <dd>{b.added ? <Timestamp value={b.added} wall /> : '—'}</dd>
                   </div>
                 </dl>
               ) : (
@@ -80,7 +81,7 @@ export function CustomerBank({ customerId }: { customerId: Id }) {
                   </div>
                   <div className={styles.fact}>
                     <dt>Added</dt>
-                    <dd>{b.added ? formatWallClock(b.added) : '—'}</dd>
+                    <dd>{b.added ? <Timestamp value={b.added} wall /> : '—'}</dd>
                   </div>
                   <div className={styles.factWide}>
                     <dd className="text-muted">

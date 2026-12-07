@@ -1,5 +1,6 @@
 import { SpaceTime } from '@/components/common/SpaceTime';
-import { formatDateTime, formatLedgerDescription } from '@/lib/format';
+import { Timestamp } from '@/components/common/Timestamp';
+import { formatLedgerDescription } from '@/lib/format';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -14,7 +15,7 @@ import styles from './BankingExplorerPage.module.css';
 function SourceRows({ title, rows }: { title: string; rows: BankingMovement[] }) {
   return <Card title={title}>
     {rows.length ? <ul className={styles.rows}>{rows.map((row) => <li key={`${row.source}-${row.id}`}>
-      <span><strong>{formatLedgerDescription(row.description || '') || (row.type === 'credit' ? 'Credit' : 'Debit')}</strong><small>{row.source}{row.paid === null ? '' : row.paid ? ' · marked paid' : ' · not marked paid'}</small>{row.occurred_at && <small>{formatDateTime(row.occurred_at)} (Sydney time)</small>}<SpaceTime text={row.occurred_space_time} /></span>
+      <span><strong>{formatLedgerDescription(row.description || '') || (row.type === 'credit' ? 'Credit' : 'Debit')}</strong><small>{row.source}{row.paid === null ? '' : row.paid ? ' · marked paid' : ' · not marked paid'}</small>{row.occurred_at && <small><Timestamp value={row.occurred_at} /> (Sydney time)</small>}<SpaceTime text={row.occurred_space_time} /></span>
       <span className={styles.money}>{row.type === 'debit' ? '−' : '+'}{formatMoney(row.amount_cents)}<small>Balance after {formatMoney(row.balance_after_cents)}</small></span>
     </li>)}</ul> : <p className={styles.muted}>No source rows are linked to this booking.</p>}
   </Card>;

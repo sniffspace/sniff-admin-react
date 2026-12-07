@@ -83,6 +83,25 @@ export function SectionSkeleton() {
   </div>;
 }
 
+type SkeletonShape = 'map' | 'records' | 'calendar' | 'chart' | 'messages' | 'metric';
+const skeletonParts: Record<SkeletonShape, number> = { map: 1, records: 4, calendar: 35, chart: 7, messages: 3, metric: 4 };
+
+/**
+ * Reserves the shape of an asynchronous section without displaying fictitious values.
+ *
+ * @param props - The content shape and its screen-reader announcement, when needed.
+ * @returns The decorative placeholder with one optional loading status.
+ */
+export function ContentSkeleton({ shape, label }: { shape: SkeletonShape; label?: string }) {
+  return <div className={styles.contentSkeleton} data-skeleton={shape}
+    role={label ? 'status' : undefined} aria-busy={label ? true : undefined} aria-hidden={label ? undefined : true}>
+    {label && <span className="visually-hidden">{label}</span>}
+    <div className={styles.shape} aria-hidden="true">
+      {Array.from({ length: skeletonParts[shape] }, (_, i) => <span key={i} className={styles.skeletonCell} />)}
+    </div>
+  </div>;
+}
+
 /** Draws placeholders inside the real table so headers and cells share column widths. */
 export function TableSkeletonRows({ rows = 8, columns }: { rows?: number; columns: number }) {
   return Array.from({ length: rows }, (_, row) => (
@@ -99,7 +118,7 @@ export function TableSkeleton({ rows = 8, columns = 6 }: { rows?: number; column
   return <div role="status" aria-busy="true">
     <span className="visually-hidden">Loading rows…</span>
     <table className={styles.skeletonTable} aria-hidden="true">
-      <thead><tr>{Array.from({ length: columns }, (_, i) => <th key={i}><span className={styles.skeletonCell} /></th>)}</tr></thead>
+      <thead><tr>{Array.from({ length: columns }, (_, i) => <th scope="col" key={i}><span className={styles.skeletonCell} /></th>)}</tr></thead>
       <tbody><TableSkeletonRows rows={rows} columns={columns} /></tbody>
     </table>
   </div>;

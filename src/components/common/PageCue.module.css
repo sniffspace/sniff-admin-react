@@ -1,0 +1,20 @@
+/* A list owns its scroll controls even during its first loading frame. */
+:global(.app-shell:has(main [data-scroll-scope], main [data-scroll-surface]:not([data-secondary-scroll]))) .dock { display: none; }
+
+.dock {
+  position: fixed;
+  inset-inline: var(--sidebar-width) 0;
+  bottom: max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: inset-inline-start var(--dur-normal) var(--ease-out);
+}
+:global(.app-body--sidebar-sm) ~ .dock { inset-inline-start: var(--sidebar-width-collapsed); }
+@media (max-width: 900px) {
+  .dock, :global(.app-body--sidebar-sm) ~ .dock { inset-inline-start: 0; }
+}
+
+.dock > button[data-scroll-control='page'] { translate: 0 var(--credit-clearance, 0px); }
+.dock[data-surface-overlap] { visibility: hidden; }

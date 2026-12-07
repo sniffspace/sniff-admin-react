@@ -1,16 +1,16 @@
 import { ReadMore } from '@/components/common/ReadMore';
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { ErrorState } from '@/components/common/States';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { IdentityAccessBar } from '@/modules/identity';
-import { formatDay, formatNumber, formatWallClock } from '@/lib/format';
-import { KIND_SHORT, KIND_TONE, reviewKeys, reviewsApi } from './api';
+import { formatDay, formatNumber } from '@/lib/format';
+import { KIND_SHORT, KIND_TONE, reviewKeys, reviewStatus, reviewsApi } from './api';
 import { DeleteReviewDialog, VisibilityDialog } from './ReviewDialogs';
 import { Stars } from './Stars';
 import styles from './Reviews.module.css';
@@ -49,11 +49,11 @@ export default function ReviewDetailPage() {
       <PageHead
         title={`Review ${r.id}`}
         crumbs={[{ label: 'Listings' }, { label: 'Reviews', to: '/reviews' }, { label: `Review ${r.id}` }]}
-        subtitle={<>{r.kind_label} · written {r.created ? formatWallClock(r.created) : 'on an unknown date'}<SpaceTime text={r.created_space_time} /></>}
+        subtitle={<>{r.kind_label} · written {r.created ? <Timestamp value={r.created} wall /> : 'on an unknown date'}</>}
         aside={
           <span className={styles.badges}>
             <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge>
-            {r.visible ? <Badge tone="success" dot>Shown</Badge> : <Badge tone="warning" dot>Hidden</Badge>}
+            <Badge tone={reviewStatus(r).tone} dot>{reviewStatus(r).label}</Badge>
           </span>
         }
         actions={

@@ -239,7 +239,7 @@ export default function ProfilePage() {
   );
   const readOnly = (label: string, value: string | null, hint?: string) => (
     <Field label={label} hint={hint}>
-      {() => <p className={styles.readOnly}>{value ?? unreadableText(p.identity)}</p>}
+      {({ id, describedBy }) => <output id={id} aria-describedby={describedBy} className={styles.readOnly}>{value ?? unreadableText(p.identity)}</output>}
     </Field>
   );
 

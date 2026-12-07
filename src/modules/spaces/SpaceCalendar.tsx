@@ -1,8 +1,9 @@
+import { ScrollArea } from '@/components/common/ScrollArea';
 import { DateInput } from '@/components/common/DateInput';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Pencil, Plus, Repeat, Save, Trash2, X } from 'lucide-react';
-import { Badge, Button, Card, Field, inputClassName, selectClassName } from '@/components/ui';
+import { CalendarCheck, CalendarDays, CalendarOff, CalendarPlus, Clock3, Pencil, Plus, Repeat, Save, Trash2, X } from 'lucide-react';
+import { Badge, Button, Card, Field, inputClassName, selectClassName, StatCard } from '@/components/ui';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
 import { Pagination } from '@/components/common/Pagination';
 import { ErrorState } from '@/components/common/States';
@@ -11,7 +12,7 @@ import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
 import { formatDay } from '@/lib/format';
 import { spaceKeys, spacesApi } from './api';
-import type { CalendarEntry, SpaceCalendar as Calendar, WorkingHours } from './api';
+import type { CalendarEntry, CalendarEditor, WorkingHours } from './api';
 import { SpaceBookingsCard } from './SpaceBookingsCard';
 import { MonthView, WeekTimeline } from './CalendarViews';
 import styles from './SpaceEdit.module.css';
@@ -70,12 +71,6 @@ const hoursFrom = (week: Week, stored: WorkingHours): WorkingHours => {
   return { start_time, end_time };
 };
 
-/* Which days a block covers: its first and last day ('YYYY-MM-DD'); a repeating block runs on for ever. */
-const spanOf = (e: CalendarEntry) => {
-  const first = String(e.start_date || e.specialdate || '').slice(0, 10);
-  const last = Number(e.issingleday) === 0 && e.end_date ? String(e.end_date).slice(0, 10) : String(e.specialdate || first).slice(0, 10);
-  return { first, last: String(e.allday) === '2' ? '9999-12-31' : last };
-};
 type BlockWhen = 'upcoming' | 'past' | 'all';
 type BlockKind = 'all' | 'closed' | 'hours' | 'repeat' | 'old_site';
 const BLOCK_KINDS: { value: BlockKind; label: string }[] = [
@@ -86,28 +81,6 @@ const BLOCK_KINDS: { value: BlockKind; label: string }[] = [
   { value: 'old_site', label: 'From the old site' },
 ];
 
-/* Total open hours in a week (an opening past midnight counts to the next day). */
-const weeklyHours = (week: Week) => {
-  let mins = 0;
-  for (const d of DAYS)
-    for (const w of week[d]) {
-      const a = minutes(w.from);
-      const b = minutes(w.to);
-      if (a !== null && b !== null) mins += b > a ? b - a : 1440 - a + b;
-    }
-  return mins % 60 ? (mins / 60).toFixed(1) : String(mins / 60);
-};
-
-/** What a block means, in words. */
-const describe = (e: CalendarEntry) => {
-  const range = Number(e.issingleday) === 0 && e.start_date && e.end_date && e.end_date !== e.start_date;
-  const when = range ? `${formatDay(e.start_date!)} to ${formatDay(e.end_date!)}` : formatDay(String(e.specialdate).slice(0, 10));
-  const closed = Number(e.mark_as_close) === 1 || (!e.start_time && !e.end_time);
-  const hours = closed ? 'Closed all day' : `${tidy(e.start_time ?? '')} – ${tidy(e.end_time ?? '')} blocked`;
-  const weekday = new Date(`${String(e.specialdate).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
-  return { when, hours, repeat: String(e.allday) === '2' ? `Every ${weekday} from then on` : null };
-};
-
 /** A space's opening hours and blocked dates, edited through the app's own rules. */
 export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: boolean }) {
   const queryClient = useQueryClient();
@@ -115,7 +88,9 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
   const [editing, setEditing] = useState(false);
   const [week, setWeek] = useState<Week | null>(null);
   const [firstDate, setFirstDate] = useState('');
-  const [blocks, setBlocks] = useState<Calendar['blocks']>([]);
+  const [blocks, setBlocks] = useState<CalendarEditor['blocks']>([]);
+  const [removedIndexes, setRemovedIndexes] = useState<number[]>([]);
+  const editor = useMutation({ mutationFn: () => spacesApi.calendarEditor(spaceId) });
   const [added, setAdded] = useState<CalendarEntry[]>([]);
   const [removedOld, setRemovedOld] = useState<string[]>([]);
   const [draft, setDraft] = useState<{ range: { from?: string; to?: string } | undefined; closed: boolean; from: string; to: string; repeat: boolean }>({ range: undefined, closed: true, from: '9:00 AM', to: '5:00 PM', repeat: false });
@@ -129,21 +104,30 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
   const save = useMutation({ mutationFn: (body: Parameters<typeof spacesApi.saveCalendar>[1]) => spacesApi.saveCalendar(spaceId, body) });
 
   const c = data.data;
-  const stored = useMemo(() => (c ? weekFrom(c.working_hours) : null), [c]);
-
+  const isDefaultPage = blockPage === 1 && blockPerPage === 10 && blockWhen === 'upcoming' && blockKind === 'all' && !blockRange?.from && !blockRange?.to;
+  const preview = editing && (added.length || removedIndexes.length) ? { added, removed_indexes: removedIndexes } : null;
+  const params = { page: blockPage, per_page: blockPerPage, when: blockWhen, kind: blockKind, ...blockRange };
+  const useInitialPage = isDefaultPage && !preview;
+  const blockList = useQuery({
+    queryKey: [...spaceKeys.calendar(spaceId), 'blocks', params, preview],
+    queryFn: ({ signal }) => spacesApi.calendarBlocks(spaceId, params, preview, signal),
+    enabled: !useInitialPage,
+  });
+  const blockResult = useInitialPage ? c?.block_page : blockList.data;
   if (data.error) return <ErrorState error={data.error} onRetry={() => void data.refetch()} />;
-  if (!c || !stored) return <PawLoader layout="section" label="Loading the calendar…" />;
+  if (!c) return <PawLoader layout="section" label="Loading the calendar…" />;
 
-  const start = () => {
-    setWeek(structuredClone(stored));
-    setFirstDate(c.first_available_date ?? '');
-    setBlocks(c.blocks);
-    setAdded([]);
-    setRemovedOld([]);
-    setError('');
-    setEditing(true);
+  const start = async () => {
+    if (editor.isPending) return;
+    try {
+      const form = await editor.mutateAsync();
+      setWeek(weekFrom(form.working_hours));
+      setFirstDate(form.first_available_date ?? '');
+      setBlocks(form.blocks);
+      setAdded([]); setRemovedOld([]); setRemovedIndexes([]); setError('');
+      setEditing(true);
+    } catch (e) { toast.error('The calendar editor could not be loaded', messageOf(e)); }
   };
-  const w = editing && week ? week : stored;
   const setDay = (d: Day, windows: Window[]) => setWeek((x) => (x ? { ...x, [d]: windows } : x));
 
   const addBlock = () => {
@@ -198,29 +182,6 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
     }
   };
 
-  type Item = { key: string; entry: CalendarEntry; added: boolean; index: number; fromOldSite: boolean };
-  const allItems: Item[] = [
-    ...(editing ? blocks : c.blocks).map((b) => ({ key: `s${b.index}`, entry: b.entry, added: false, index: b.index, fromOldSite: b.from_old_site })),
-    ...(editing ? added.map((e, i) => ({ key: `a${i}`, entry: e, added: true, index: i, fromOldSite: false })) : []),
-  ];
-  const items = allItems
-    .filter((it) => {
-      const { first, last } = spanOf(it.entry);
-      if (blockWhen === 'upcoming' && last < c.today) return false;
-      if (blockWhen === 'past' && last >= c.today) return false;
-      if (blockRange?.from && last < blockRange.from) return false;
-      if (blockRange?.to && first > (blockRange.to ?? '')) return false;
-      const closed = Number(it.entry.mark_as_close) === 1 || (!it.entry.start_time && !it.entry.end_time);
-      if (blockKind === 'closed' && !closed) return false;
-      if (blockKind === 'hours' && closed) return false;
-      if (blockKind === 'repeat' && String(it.entry.allday) !== '2') return false;
-      if (blockKind === 'old_site' && !it.fromOldSite) return false;
-      return true;
-    })
-    .sort((a, b) => (a.added === b.added ? spanOf(a.entry).first.localeCompare(spanOf(b.entry).first) : a.added ? -1 : 1));
-  const blockPages = Math.max(1, Math.ceil(items.length / blockPerPage));
-  const page = Math.min(blockPage, blockPages);
-  const pageItems = items.slice((page - 1) * blockPerPage, page * blockPerPage);
   const filterBlocks = (fn: () => void) => {
     fn();
     setBlockPage(1);
@@ -235,27 +196,15 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
       ) : null}
       {!editing ? (
         <div className={cal.stats}>
-          <div>
-            <strong>{DAYS.filter((d) => stored[d].length).length}</strong>
-            <span>days open a week</span>
-          </div>
-          <div>
-            <strong>{weeklyHours(stored)}</strong>
-            <span>hours open a week</span>
-          </div>
-          <div>
-            <strong>{c.blocks.filter((b) => spanOf(b.entry).last >= c.today).length}</strong>
-            <span>blocks ahead</span>
-          </div>
-          <div>
-            <strong>{c.first_available_date && c.first_available_date > c.today ? formatDay(c.first_available_date) : 'Now'}</strong>
-            <span>bookable from</span>
-          </div>
+          <StatCard label="Days open a week" value={c.weekly.open_days} icon={<CalendarDays size={18} />} tone="success" />
+          <StatCard label="Hours open a week" value={c.weekly.hours} icon={<Clock3 size={18} />} tone="info" />
+          <StatCard label="Blocks ahead" value={c.block_page.ahead} icon={<CalendarOff size={18} />} tone="warning" />
+          <StatCard label="Bookable from" value={c.bookable_from} icon={<CalendarCheck size={18} />} tone="brand" />
         </div>
       ) : null}
       {!editing ? (
         <Card title="Month at a glance" description="What guests can book on each day, and the bookings already made.">
-          <MonthView spaceId={spaceId} week={stored} blocks={c.blocks.map((b) => b.entry)} today={c.today} firstAvailable={c.first_available_date} />
+          <MonthView spaceId={spaceId} currentMonth={c.current_month} />
         </Card>
       ) : null}
       <Card
@@ -263,7 +212,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
         description={`Each week. Times are the space’s own (${c.zone ?? 'its state'}).`}
         actions={
           canEdit && !editing ? (
-            <Button variant="primary" icon={<Pencil size={16} aria-hidden="true" />} onClick={start}>
+            <Button variant="primary" icon={<Pencil size={16} aria-hidden="true" />} disabled={editor.isPending} onClick={() => void start()}>
               Edit calendar
             </Button>
           ) : undefined
@@ -305,7 +254,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
             ))}
           </ul>
         ) : (
-          <WeekTimeline week={w} />
+          <WeekTimeline week={c.weekly} />
         )}
         {editing ? (
           <div className={cal.firstDate}>
@@ -318,7 +267,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
         ) : null}
       </Card>
 
-      <Card title={`Blocked dates and hours (${allItems.length})`} description="Days or hours guests cannot book, in the space’s local time. New blocks are listed first.">
+      <Card title={blockResult ? `Blocked dates and hours (${blockResult.all_count})` : 'Blocked dates and hours'} description="Days or hours guests cannot book, in the space’s local time. New blocks are listed first.">
         <div className={cal.toolbar}>
           <div className={cal.segmented} role="radiogroup" aria-label="Which blocks">
             {(
@@ -328,7 +277,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                 ['all', 'All'],
               ] as const
             ).map(([value, label]) => (
-              <button key={value} type="button" role="radio" aria-checked={blockWhen === value} className={cal.segment} onClick={() => filterBlocks(() => setBlockWhen(value))}>
+              <button key={value} type="button" role="radio" aria-checked={blockWhen === value} onClick={() => filterBlocks(() => setBlockWhen(value))}>
                 {label}
               </button>
             ))}
@@ -345,10 +294,16 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
           </label>
           <DateRangePicker label="Block dates" emptyText="Any date" ahead={blockWhen !== 'past'} value={blockRange} onChange={(v) => filterBlocks(() => setBlockRange(v))} />
         </div>
-        {allItems.length === 0 ? <p className={cal.muted}>Nothing blocked.</p> : items.length === 0 ? <p className={cal.muted}>No blocks match these filters.</p> : null}
-        <ul className={cal.blocks}>
-          {pageItems.map((it) => {
-            const x = describe(it.entry);
+        {!useInitialPage && blockList.error ? <ErrorState error={blockList.error} onRetry={() => void blockList.refetch()} /> : null}
+        {!blockResult && !blockList.error ? <PawLoader layout="section" label="Loading blocked dates…" /> : null}
+        {blockResult && !blockResult.total ? <p className={cal.muted}>{blockResult.all_count ? 'No blocks match these filters.' : 'Nothing blocked.'}</p> : null}
+        <ScrollArea key={blockResult?.pagination.page} label="Calendar blocks"
+          footer={blockResult && (
+            <Pagination pagination={blockResult.pagination} onPage={setBlockPage} onPerPage={(n) => filterBlocks(() => setBlockPerPage(n))} />
+          )}
+        ><ul className={cal.blocks}>
+          {blockResult?.rows.map((it) => {
+            const x = it;
             return (
               <li key={it.key} className={it.added ? cal.added : undefined}>
                 <span>
@@ -370,8 +325,9 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                     onClick={() => {
                       if (it.added) setAdded((list) => list.filter((_, j) => j !== it.index));
                       else {
+                        setRemovedIndexes((indices) => [...indices, it.index]);
                         setBlocks((list) => list.filter((y) => y.index !== it.index));
-                        if (it.fromOldSite) setRemovedOld((r) => [...r, String(it.entry.specialdate).slice(0, 10)]);
+                        if (it.fromOldSite) setRemovedOld((r) => [...r, it.date]);
                       }
                     }}
                   >
@@ -381,12 +337,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
               </li>
             );
           })}
-        </ul>
-        {items.length > 0 ? (
-          <div className={cal.pager}>
-            <Pagination page={page} perPage={blockPerPage} total={items.length} totalPages={blockPages} onPage={setBlockPage} onPerPage={(n) => filterBlocks(() => setBlockPerPage(n))} />
-          </div>
-        ) : null}
+        </ul></ScrollArea>
         {editing ? (
           <div className={cal.addBlock}>
             <h3>Block a date</h3>

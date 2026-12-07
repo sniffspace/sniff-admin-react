@@ -23,7 +23,7 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 0 36px 0 var(--space-4);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-input);
@@ -42,7 +42,9 @@
 }
 .triggerSet {
   color: var(--color-text-primary);
+  padding-inline-end: var(--control-height);
 }
+.trigger svg { flex: none; }
 .summary {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -50,21 +52,21 @@
 }
 .clear {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 0;
   top: 50%;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-height);
+  height: var(--control-height);
   border: 0;
-  border-radius: 50%;
-  background: var(--color-ink-50);
+  border-radius: var(--radius-md);
+  background: transparent;
   color: var(--color-text-muted);
 }
 .clear:hover {
-  background: var(--color-brand-100);
-  color: var(--color-brand-700);
+  background: var(--color-bg-hover);
+  color: var(--color-text-link);
 }
 
 /* ---- popover ---- */
@@ -77,7 +79,10 @@
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  max-height: calc(100vh - var(--space-4));
+  max-height: calc(100dvh - var(--space-4));
+  overflow: auto;
+  overscroll-behavior: contain;
   animation: pop 140ms var(--ease-out);
 }
 @keyframes pop {
@@ -97,7 +102,7 @@
   padding: var(--space-3);
   min-width: 150px;
   border-right: 1px solid var(--color-border-subtle);
-  background: var(--color-ink-50);
+  background: var(--color-bg-subtle);
 }
 .presets button {
   width: 100%;
@@ -114,8 +119,8 @@
   color: var(--color-text-heading);
 }
 .presetOn {
-  background: var(--color-brand-100) !important;
-  color: var(--color-brand-700) !important;
+  background: var(--color-bg-sidebar-active) !important;
+  color: var(--color-text-link) !important;
   font-weight: var(--fw-semibold);
 }
 .body {
@@ -183,10 +188,10 @@
 }
 .today {
   font-weight: var(--fw-bold);
-  color: var(--color-brand-700);
+  color: var(--color-text-link);
 }
 .inRange {
-  background: var(--color-brand-50);
+  background: var(--color-bg-selected);
   border-radius: 0;
 }
 .start,
@@ -241,18 +246,36 @@
 }
 @media (max-width: 760px) {
   .popover {
+    /* Keep the actions within reach even when the trigger sits below the fold. */
+    inset: auto var(--space-2) max(var(--space-2), env(safe-area-inset-bottom)) !important;
+    width: min(calc(100% - var(--space-4)), 26rem);
+    margin-inline: auto;
     flex-direction: column;
   }
   .presets {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    flex: none;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    overflow-x: auto;
     border-right: 0;
     border-bottom: 1px solid var(--color-border-subtle);
   }
   .presets button {
     width: auto;
+    white-space: nowrap;
+    min-height: var(--control-height);
   }
+  .body { min-height: 0; padding: var(--space-3); overflow-y: auto; }
+  .months, .month { width: 100%; }
+  .days, .weekdays { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .day { width: 100%; min-height: var(--control-height); }
+  .monthTitle { display: grid; align-items: center; min-height: var(--control-height); margin: 0 0 var(--space-2); }
+  .nav { inset: var(--space-3) var(--space-3) auto; }
+  .nav button, .apply, .ghost { min-width: var(--control-height); min-height: var(--control-height); }
+  .footer { flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+  .chosen { flex-basis: 100%; }
+  .ghost, .apply { padding-inline: var(--space-3); }
   .months > .month:last-child {
     display: none;
   }

@@ -1,3 +1,4 @@
+import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -5,13 +6,12 @@ import { Download, Pencil, Trash2 } from 'lucide-react';
 import { Button, Card, PageHead, textareaClassName } from '@/components/ui';
 import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { ErrorState } from '@/components/common/States';
+import { ErrorState, ContentSkeleton } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf, saveFile } from '@/lib/http';
-import { formatWallClock } from '@/lib/format';
-import { SpaceTime } from '@/components/common/SpaceTime';
+
 import { chatApi, chatKeys } from './api';
 import type { ChatMessage } from './api';
 import styles from './Chat.module.css';
@@ -22,14 +22,15 @@ export default function ChatDetailPage() {
   const cache = useQueryClient();
   const { can } = useAuth();
   const access = useIdentityAccess();
-  const [page, setPage] = useState(1);
+  const [cursors, setCursors] = useState<(number | null)[]>([null]);
+  const beforeId = cursors.at(-1) ?? null;
   const [editId, setEditId] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const conversation = useQuery({ queryKey: chatKeys.one(id), queryFn: ({ signal }) => chatApi.one(id, signal), enabled: Number.isInteger(id) && id > 0 });
-  const messages = useQuery({ queryKey: chatKeys.messages(id, page), queryFn: ({ signal }) => chatApi.messages(id, page, '', signal), enabled: Number.isInteger(id) && id > 0, refetchInterval: 15_000 });
+  const messages = useQuery({ queryKey: chatKeys.messages(id, beforeId ?? 0), queryFn: ({ signal }) => chatApi.messages(id, beforeId, '', signal), enabled: Number.isInteger(id) && id > 0, refetchInterval: 15_000 });
   useEffect(() => { document.title = `Chat #${rawId} · SniffSpace Admin`; }, [rawId]);
   if (!Number.isInteger(id) || id < 1) return <ErrorState error={new Error('That conversation does not exist.')} />;
   if (conversation.error) return <ErrorState error={conversation.error} onRetry={() => void conversation.refetch()} />;
@@ -92,7 +93,7 @@ export default function ChatDetailPage() {
       </Card>
       <Card title="Messages" description="Messages from every linked chat record appear in time order. This page checks for new messages automatically.">
         {messages.error ? <ErrorState error={messages.error} onRetry={() => void messages.refetch()} /> : null}
-        {!messages.data && !messages.error ? <PawLoader layout="section" label="Loading messages…" /> : null}
+        {!messages.data && !messages.error ? <ContentSkeleton shape="messages" label="Loading messages…" /> : null}
         {messages.data?.rows.length === 0 ? <p>No messages in this conversation yet.</p> : null}
         {messages.data ? <>
           <div className={styles.messages}>
@@ -100,7 +101,7 @@ export default function ChatDetailPage() {
               <header className={styles.messageHeader}>
                 <strong>{message.sender}</strong>
                 <span>#{message.sender_id}</span>
-                <span><time>{formatWallClock(message.sent_at)}</time><SpaceTime text={message.sent_space_time} /></span>
+                <span><Timestamp value={message.sent_at} wall /></span>
                 {message.edited_at && !message.deleted_at ? <span>Edited</span> : null}
                 {message.read ? <span>Read</span> : null}
               </header>
@@ -120,10 +121,9 @@ export default function ChatDetailPage() {
               </>}
             </article>)}
           </div>
-          {messages.data.total_pages > 1 ? <nav className={styles.pager} aria-label="Message pages">
-            <Button type="button" variant="secondary" disabled={page >= messages.data.total_pages} onClick={() => setPage(page + 1)}>Older messages</Button>
-            <span>Page {page} of {messages.data.total_pages}</span>
-            <Button type="button" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Newer messages</Button>
+          {(messages.data.has_more || beforeId !== null) ? <nav className={styles.pager} aria-label="Message pages">
+            <Button type="button" variant="secondary" disabled={!messages.data.has_more} onClick={() => { const target = messages.data?.next_before_id; if (target != null) setCursors(history => [...history, target]); }}>Older messages</Button>
+            <Button type="button" variant="secondary" disabled={beforeId === null} onClick={() => setCursors(history => history.slice(0, -1))}>Newer messages</Button>
           </nav> : null}
         </> : null}
       </Card>

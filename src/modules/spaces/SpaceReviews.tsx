@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/common/ScrollArea';
 import { ReadMore } from '@/components/common/ReadMore';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -5,7 +6,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, LinkButton } from '@/components/ui';
 import { Pagination } from '@/components/common/Pagination';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { formatNumber, formatWallClock } from '@/lib/format';
@@ -60,13 +60,12 @@ export function SpaceReviews({ spaceId, canEdit }: { spaceId: number; canEdit: b
             type="button"
             role="radio"
             aria-checked={about === value}
-            className={styles.segment}
             onClick={() => {
               setAbout(value);
               setPage(1);
             }}
           >
-            {label} <span className={styles.tabCount}>{formatNumber(summary.sides[value])}</span>
+            {label} <span>{formatNumber(summary.sides[value])}</span>
           </button>
         ))}
       </div>
@@ -119,7 +118,6 @@ export function SpaceReviews({ spaceId, canEdit }: { spaceId: number; canEdit: b
             type="button"
             role="radio"
             aria-checked={visibility === f.value}
-            className={styles.segment}
             onClick={() => {
               setVisibility(f.value);
               setPage(1);
@@ -130,86 +128,83 @@ export function SpaceReviews({ spaceId, canEdit }: { spaceId: number; canEdit: b
         ))}
       </div>
 
-      {rows.length === 0 ? (
-        <Card>
-          <p className="text-muted">
-            {visibility === 'hidden'
-              ? 'No hidden reviews.'
-              : visibility === 'shown'
-                ? 'No shown reviews.'
-                : about === 'space'
-                  ? 'No guest has reviewed this space yet.'
-                  : 'This host has not reviewed any guest or dog here yet.'}
-          </p>
-        </Card>
-      ) : (
-        <ul className={styles.reviewList}>
-          {rows.map((r) => (
-            <li key={r.id} className={`${styles.review} ${r.visible ? '' : styles.reviewHidden}`}>
-              <div className={styles.reviewHead}>
-                <Stars value={r.rating} />
-                <span className={styles.reviewBadges}>
-                  {about === 'guests' ? <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge> : null}
-                  {r.visible ? null : <Badge tone="warning">Hidden</Badge>}
-                  {r.anonymous ? <Badge tone="neutral">Anonymous to others</Badge> : null}
-                </span>
-              </div>
-              {r.text ? <ReadMore className={styles.text} text={r.text} lines={3} /> : <p className="text-muted">No written review.</p>}
-              <div className={styles.reviewFoot}>
-                <span>
-                  {r.reviewer ? <Link to={`/customers/${r.reviewer.id}`}>{r.reviewer.name}</Link> : 'Unknown'}
-                  {about === 'guests' ? (
-                    <>
-                      {' about '}
-                      {r.about.kind === 'guest' && r.about.id ? <Link to={`/customers/${r.about.id}`}>{r.about.name}</Link> : r.about.name}
-                    </>
-                  ) : null}
-                  {r.created ? ` · ${formatWallClock(r.created)}` : ''}
-                  {r.booking ? ` · booking #${r.booking.code ?? r.booking.id}` : ''}
-                  <SpaceTime text={r.created_space_time} />
-                </span>
-                <span className={styles.reviewBadges}>
-                  <LinkButton to={`/reviews/${r.id}`} size="sm" variant="ghost">
-                    Open
-                  </LinkButton>
-                  {canEdit ? (
-                    <>
-                      <LinkButton to={`/reviews/${r.id}/edit?back=${back}`} size="sm" variant="secondary" icon={<Pencil size={14} aria-hidden="true" />}>
-                        Edit
-                      </LinkButton>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={r.visible ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-                        onClick={() => setVisibilityFor(r)}
-                      >
-                        {r.visible ? 'Hide' : 'Show again'}
-                      </Button>
-                      <Button size="sm" variant="ghost" icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setDeleteFor(r)}>
-                        Delete
-                      </Button>
-                    </>
-                  ) : null}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {list.data.total > 0 ? (
+      <ScrollArea key={page} label="Space reviews" footer={list.data.pagination && (
         <Pagination
-          page={page}
-          perPage={perPage}
-          total={list.data.total}
-          totalPages={list.data.total_pages}
+          pagination={list.data.pagination}
           onPage={setPage}
           onPerPage={(n) => {
             setPerPage(n);
             setPage(1);
           }}
         />
-      ) : null}
+      )}>
+        {rows.length === 0 ? (
+          <Card>
+            <p className="text-muted">
+              {visibility === 'hidden'
+                ? 'No hidden reviews.'
+                : visibility === 'shown'
+                  ? 'No shown reviews.'
+                  : about === 'space'
+                    ? 'No guest has reviewed this space yet.'
+                    : 'This host has not reviewed any guest or dog here yet.'}
+            </p>
+          </Card>
+        ) : (
+          <ul className={styles.reviewList}>
+            {rows.map((r) => (
+              <li key={r.id} className={`${styles.review} ${r.visible ? '' : styles.reviewHidden}`}>
+                <div className={styles.reviewHead}>
+                  <Stars value={r.rating} />
+                  <span className={styles.reviewBadges}>
+                    {about === 'guests' ? <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge> : null}
+                    {r.visible ? null : <Badge tone="warning">Hidden</Badge>}
+                    {r.anonymous ? <Badge tone="neutral">Anonymous to others</Badge> : null}
+                  </span>
+                </div>
+                {r.text ? <ReadMore className={styles.text} text={r.text} lines={3} /> : <p className="text-muted">No written review.</p>}
+                <div className={styles.reviewFoot}>
+                  <span>
+                    {r.reviewer ? <Link to={`/customers/${r.reviewer.id}`}>{r.reviewer.name}</Link> : 'Unknown'}
+                    {about === 'guests' ? (
+                      <>
+                        {' about '}
+                        {r.about.kind === 'guest' && r.about.id ? <Link to={`/customers/${r.about.id}`}>{r.about.name}</Link> : r.about.name}
+                      </>
+                    ) : null}
+                    {r.created ? ` · ${formatWallClock(r.created)}` : ''}
+                    {r.booking ? ` · booking #${r.booking.code ?? r.booking.id}` : ''}
+                  </span>
+                  <span className={styles.reviewBadges}>
+                    <LinkButton to={`/reviews/${r.id}`} size="sm" variant="ghost">
+                      Open
+                    </LinkButton>
+                    {canEdit ? (
+                      <>
+                        <LinkButton to={`/reviews/${r.id}/edit?back=${back}`} size="sm" variant="secondary" icon={<Pencil size={14} aria-hidden="true" />}>
+                          Edit
+                        </LinkButton>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={r.visible ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                          onClick={() => setVisibilityFor(r)}
+                        >
+                          {r.visible ? 'Hide' : 'Show again'}
+                        </Button>
+                        <Button size="sm" variant="ghost" icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setDeleteFor(r)}>
+                          Delete
+                        </Button>
+                      </>
+                    ) : null}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ScrollArea>
+
 
       {canEdit ? (
         <>

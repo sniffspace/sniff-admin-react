@@ -1,20 +1,20 @@
 import { EmailLink, PhoneLink } from '@/components/common/Contact';
+import { Timestamp } from '@/components/common/Timestamp';
 import { ReadMore } from '@/components/common/ReadMore';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
+import { History, LayoutGrid, CalendarCheck, CalendarClock, CalendarX, ExternalLink, Pencil, Power, PowerOff, Star, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, LinkButton, PageHead, StatCard } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { Lightbox } from '@/components/common/Lightbox';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { formatMoney, formatNumber, formatWallClock } from '@/lib/format';
+import { formatMoney, formatNumber } from '@/lib/format';
 import { STATUS_TONE, spaceKeys, spacesApi } from './api';
 import { DeleteSpaceDialog } from './DeleteSpaceDialog';
 import { SpaceCalendar } from './SpaceCalendar';
@@ -23,10 +23,10 @@ import { SpaceReviews } from './SpaceReviews';
 import styles from './Spaces.module.css';
 
 const TABS = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'calendar', label: 'Calendar' },
-  { key: 'reviews', label: 'Reviews' },
-  { key: 'history', label: 'History' },
+  { key: 'overview', label: 'Overview', icon: LayoutGrid },
+  { key: 'calendar', label: 'Calendar', icon: CalendarCheck },
+  { key: 'reviews', label: 'Reviews', icon: Star },
+  { key: 'logs', label: 'Activity logs', icon: History },
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
 const TAB_KEYS: readonly string[] = TABS.map((t) => t.key);
@@ -83,7 +83,7 @@ export default function SpaceDetailPage() {
   const [switchTo, setSwitchTo] = useState<boolean | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const askedTab = searchParams.get('tab') ?? 'overview';
-  const tab: Tab = TAB_KEYS.includes(askedTab) ? (askedTab as Tab) : 'overview';
+  const tab: Tab = askedTab === 'history' ? 'logs' : TAB_KEYS.includes(askedTab) ? (askedTab as Tab) : 'overview';
   const setTab = (next: Tab) => {
     const params = new URLSearchParams(searchParams);
     if (next === 'overview') params.delete('tab');
@@ -170,15 +170,24 @@ export default function SpaceDetailPage() {
 
       <div className={styles.tabs} role="tablist" aria-label="Space sections">
         {TABS.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={styles.tab} onClick={() => setTab(t.key)}>
-            {t.label}
-            {t.key === 'reviews' ? <span className={styles.tabCount}>{formatNumber(s.reviews)}</span> : null}
+          <button key={t.key} type="button" role="tab" id={'space-tab-' + t.key} aria-controls="space-panel" tabIndex={tab === t.key ? 0 : -1}
+            aria-selected={tab === t.key} onClick={() => setTab(t.key)} onKeyDown={event => {
+              if (!['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+              event.preventDefault();
+              const n = TABS.indexOf(t);
+              const index = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (n + (event.key === 'ArrowLeft' ? -1 : 1) + TABS.length) % TABS.length;
+              const target = TABS[index];
+              if (target) { setTab(target.key); document.getElementById('space-tab-' + target.key)?.focus(); }
+            }}>
+            <t.icon size={16} aria-hidden="true" />{t.label}
+            {t.key === 'reviews' ? <span>{formatNumber(s.reviews)}</span> : null}
           </button>
         ))}
       </div>
 
+      <section id="space-panel" role="tabpanel" aria-labelledby={'space-tab-' + tab}>
       {tab === 'reviews' ? <SpaceReviews spaceId={s.id} canEdit={can('reviews.edit')} /> : null}
-      {tab === 'history' ? <SpaceHistory key={s.id} spaceId={s.id} /> : null}
+      {tab === 'logs' ? <SpaceHistory key={s.id} spaceId={s.id} /> : null}
       {tab === 'calendar' ? <SpaceCalendar spaceId={s.id} canEdit={can('spaces.calendar')} /> : null}
 
       {tab === 'overview' ? (
@@ -275,30 +284,18 @@ export default function SpaceDetailPage() {
 
           <Card title="Bookings and reviews">
             <div className={styles.counts}>
-              <div className={styles.count}>
-                <div className={styles.countValue}>{formatNumber(bookings.upcoming)}</div>
-                <div className={styles.countLabel}>upcoming</div>
-              </div>
-              <div className={styles.count}>
-                <div className={styles.countValue}>{formatNumber(bookings.completed)}</div>
-                <div className={styles.countLabel}>completed</div>
-              </div>
-              <div className={styles.count}>
-                <div className={styles.countValue}>{formatNumber(bookings.cancelled)}</div>
-                <div className={styles.countLabel}>cancelled</div>
-              </div>
-              <div className={styles.count}>
-                <div className={styles.countValue}>{s.rating === null ? '—' : `${s.rating.toFixed(1)} ★`}</div>
-                <div className={styles.countLabel}>{formatNumber(s.reviews)} reviews</div>
-              </div>
+              <StatCard label="Upcoming" value={formatNumber(bookings.upcoming)} icon={<CalendarClock size={18} />} tone="info" />
+              <StatCard label="Completed" value={formatNumber(bookings.completed)} icon={<CalendarCheck size={18} />} tone="success" />
+              <StatCard label="Cancelled" value={formatNumber(bookings.cancelled)} icon={<CalendarX size={18} />} tone="danger" />
+              <StatCard label="Rating" value={s.rating === null ? '—' : s.rating.toFixed(1)} note={`${formatNumber(s.reviews)} reviews`} icon={<Star size={18} />} tone="warning" />
             </div>
           </Card>
 
           <Card title="Dates" description="Sydney time is shown first.">
             <dl className={`${styles.facts} ${styles.factsRows}`}>
-              <Fact label="Created" value={s.created ? <>{formatWallClock(s.created)}<SpaceTime text={s.created_space_time} /></> : ''} />
-              <Fact label="Went live" value={s.live_since ? <>{formatWallClock(s.live_since)}<SpaceTime text={s.live_since_space_time} /></> : 'Not yet'} />
-              <Fact label="Last updated" value={s.updated ? <>{formatWallClock(s.updated)}<SpaceTime text={s.updated_space_time} /></> : ''} />
+              <Fact label="Created" value={s.created ? <Timestamp value={s.created} wall /> : ''} />
+              <Fact label="Went live" value={s.live_since ? <Timestamp value={s.live_since} wall /> : 'Not yet'} />
+              <Fact label="Last updated" value={s.updated ? <Timestamp value={s.updated} wall /> : ''} />
             </dl>
             {s.youtube_link ? (
               <p>
@@ -312,6 +309,7 @@ export default function SpaceDetailPage() {
       </div>
       ) : null}
 
+      </section>
       <ConfirmDialog
         open={switchTo !== null}
         tone={switchTo === false ? 'danger' : 'default'}

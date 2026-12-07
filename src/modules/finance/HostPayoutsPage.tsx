@@ -1,27 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link } from 'react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Download, Eye, FileText, RefreshCw, X } from 'lucide-react';
 import type { ColumnDef, Id, RowActionDef } from '@/types';
 import { Badge, Button, Card, PageHead, selectClassName } from '@/components/ui';
 import { ServerTable } from '@/components/common/ServerTable';
+import { RowLegend } from '@/components/common/RowLegend';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf, saveFile } from '@/lib/http';
 import { openInvoice } from './openInvoice';
-import { formatMoney, formatNumber, formatWallClock } from '@/lib/format';
+import { formatMoney, formatNumber } from '@/lib/format';
 import styles from '../bookings/Bookings.module.css';
 import fin from './Finance.module.css';
-import { MONTH_NAMES, financeApi, financeKeys } from './api';
+import { MONTH_NAMES, PAID_LEGEND, PAYOUT_BANK_LEGEND, SHOW_REMAKE_INVOICE, financeApi, financeKeys, paidStatus, payoutBankStatus } from './api';
 import type { PayoutRow } from './api';
 import { MarkManyPaidDialog, MarkPaidDialog } from './PayoutDialogs';
 import type { PayoutTarget } from './PayoutDialogs';
 import { readMonth, yearOptions } from './month';
 
+/* Every column sorts on the server, on the whole month (owner, 3 Dec 2026). */
 const TABLE = {
-  sortable: ['amount_cents', 'name', 'host_id', 'paid_at'] as const,
+  sortable: ['amount_cents', 'name', 'host_id', 'paid_at', 'credits_cents', 'debits_cents', 'spaces', 'invoice', 'bank', 'status'] as const,
   defaultSort: 'amount_cents',
   defaultOrder: 'desc' as const,
   filterKeys: ['state', 'month', 'year'] as const,
@@ -42,25 +45,31 @@ const targetOf = (r: PayoutRow, month: number, year: number, label: string): Pay
 });
 
 /**
- * Host payouts: what each host is owed for a month, "Mark as paid" (one or
- * several), the invoice and the CSV for the bank. Replaces the old admin's
- * "Host payment" and "Host completed payment" pages.
+ * Host payouts: what each host is owed for a month, "Mark as paid" (one or several), the invoice and the CSV
+ * for the bank. Replaces the old admin's "Host payment" and "Host completed payment" pages. With `completed`
+ * it is the Finance menu's "Host completed payments" (owner, 3 Dec 2026): the paid months only, without the
+ * To pay tab, the ticks or Mark as paid.
+ *
+ * @param {{ completed?: boolean }} props - Whether to show the paid months only.
+ * @returns {JSX.Element} The page.
  */
-export default function HostPayoutsPage() {
+export function HostPayoutsView({ completed = false }: { completed?: boolean }) {
   const { can } = useAuth();
   const queryClient = useQueryClient();
-  const canPay = can('finance.payout');
+  const canPay = can('finance.payout') && !completed;
   const table = useServerTable(TABLE);
   const { month, year } = readMonth(table.params.filters.month, table.params.filters.year);
-  const state = table.params.filters.state === 'paid' ? 'paid' : 'to_pay';
+  const state = completed || table.params.filters.state === 'paid' ? 'paid' : 'to_pay';
+  const base = completed ? '/finance/payouts/completed' : '/finance/payouts';
+  const title = completed ? 'Host completed payments' : 'Host payouts';
   const [paying, setPaying] = useState<PayoutTarget | null>(null);
   const [many, setMany] = useState<PayoutTarget[] | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    document.title = 'Host payouts · SniffSpace Admin';
-  }, []);
+    document.title = `${title} · SniffSpace Admin`;
+  }, [title]);
   useEffect(() => setSelected(new Set()), [month, year, state]);
 
   const params = useMemo(() => ({ ...table.queryParams, month, year, state }), [table.queryParams, month, year, state]);
@@ -98,7 +107,7 @@ export default function HostPayoutsPage() {
     try {
       const { blob, filename } = await financeApi.exportPayouts(params);
       saveFile(blob, filename);
-      toast.success('Export ready', `${filename} has been downloaded${canPay ? ', with the bank details' : ''}.`);
+      toast.success('Export ready', `${filename} has been downloaded${can('finance.payout') ? ', with the bank details' : ''}.`);
     } catch (error) {
       toast.error('The export did not start', messageOf(error));
     }
@@ -107,10 +116,10 @@ export default function HostPayoutsPage() {
   const remakeInvoice = async (r: PayoutRow) => {
     try {
       const made = await remake.mutateAsync(r);
-      toast.success('Invoice made', `${made.name} is ready.`);
+      toast.success('Invoice generated', `${made.name} is ready.`);
       void queryClient.invalidateQueries({ queryKey: financeKeys.all });
     } catch (error) {
-      toast.error('The invoice was not made', messageOf(error));
+      toast.error('The invoice was not generated', messageOf(error));
     }
   };
 
@@ -118,17 +127,20 @@ export default function HostPayoutsPage() {
     {
       key: 'host',
       label: 'Host',
+      sortable: true,
+      sortKey: 'name',
       render: (r) => (
-        <Link to={`/finance/payouts/${r.id}?month=${month}&year=${year}`} className={styles.who}>
+        <Link to={`${base}/${r.id}?month=${month}&year=${year}`} className={styles.who}>
           <span className={styles.whoName}>{r.host.name}</span>
           <span className={styles.whoSub}>{[r.host.account_no ? `Account ${r.host.account_no}` : '', r.host.email].filter(Boolean).join(' · ') || `Host ${r.id}`}</span>
         </Link>
       ),
     },
-    { key: 'credit_rows', label: 'Spaces', render: (r) => <span className={styles.whoSub}>{r.host.spaces || '—'}</span> },
+    { key: 'credit_rows', label: 'Spaces', sortable: true, sortKey: 'spaces', render: (r) => <span className={styles.whoSub}>{r.host.spaces || '—'}</span> },
     {
       key: 'credits_cents',
       label: 'Credits',
+      sortable: true,
       align: 'right',
       render: (r) => (
         <span className={styles.moneyCell}>
@@ -140,6 +152,7 @@ export default function HostPayoutsPage() {
     {
       key: 'debits_cents',
       label: 'Debits',
+      sortable: true,
       align: 'right',
       render: (r) => (r.debits_cents ? <span className={styles.debit}>−{formatMoney(r.debits_cents)}</span> : <span className="text-muted">—</span>),
     },
@@ -150,43 +163,51 @@ export default function HostPayoutsPage() {
       align: 'right',
       render: (r) => <strong>{formatMoney(r.amount_cents)}</strong>,
     },
-    state === 'paid'
-      ? { key: 'paid_at', label: 'Paid on', sortable: true, render: (r) => (r.paid_at ? formatWallClock(r.paid_at) : '—') }
-      : {
-          key: 'can_pay',
-          label: 'Bank account',
-          render: (r) =>
-            r.host.bank.on_file ? (
-              <span className={styles.statusCell}>
-                <Badge tone={r.host.bank.changed_recently ? 'warning' : 'success'} dot>
-                  {r.host.bank.changed_recently ? 'Changed recently' : 'On file'}
-                </Badge>
-              </span>
-            ) : (
-              <Badge tone="danger" dot>
-                Missing
+    ...(state === 'paid'
+      ? [
+          { key: 'paid_at', label: 'Paid on', sortable: true, render: (r) => (r.paid_at ? <Timestamp value={r.paid_at} wall /> : '—') },
+          {
+            key: 'status',
+            label: 'Status',
+            sortable: true,
+            render: (r) => (
+              <Badge tone={paidStatus(r).tone} dot>
+                {paidStatus(r).label}
               </Badge>
             ),
-        },
+          },
+        ] satisfies ColumnDef<PayoutRow>[]
+      : [{
+          key: 'can_pay',
+          label: 'Bank account',
+          sortable: true,
+          sortKey: 'bank',
+          render: (r) => (
+            <Badge tone={payoutBankStatus(r).tone} dot>
+              {payoutBankStatus(r).label}
+            </Badge>
+          ),
+        }] satisfies ColumnDef<PayoutRow>[]),
     {
       key: 'invoice',
       label: 'Invoice',
+      sortable: true,
       render: (r) =>
         r.invoice.exists ? (
           <Badge tone="success" dot>
-            Made
+            Generated
           </Badge>
         ) : (
-          <span className="text-muted">{state === 'paid' ? 'Not made' : '—'}</span>
+          <span className="text-muted">—</span>
         ),
     },
   ];
 
   const rowActions: RowActionDef<PayoutRow>[] = [
     { key: 'pay', label: 'Mark as paid', icon: <CircleCheck size={16} aria-hidden="true" />, permission: 'finance.payout', show: (r) => state === 'to_pay' && r.can_pay, onSelect: (r) => setPaying(targetOf(r, month, year, label)) },
-    { key: 'open', label: 'Open the month', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/finance/payouts/${r.id}?month=${month}&year=${year}` },
+    { key: 'open', label: 'Open the month', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `${base}/${r.id}?month=${month}&year=${year}` },
     { key: 'invoice', label: 'View the invoice', icon: <FileText size={16} aria-hidden="true" />, show: (r) => r.invoice.exists, onSelect: (r) => openInvoice(r.id, month, year) },
-    { key: 'remake', label: 'Make the invoice again', icon: <RefreshCw size={16} aria-hidden="true" />, permission: 'finance.invoice', show: () => state === 'paid', onSelect: (r) => remakeInvoice(r) },
+    { key: 'remake', label: 'Make the invoice again', icon: <RefreshCw size={16} aria-hidden="true" />, permission: 'finance.invoice', show: () => SHOW_REMAKE_INVOICE && state === 'paid', onSelect: (r) => remakeInvoice(r) },
   ];
 
   const s = list.data?.summary;
@@ -194,9 +215,13 @@ export default function HostPayoutsPage() {
   return (
     <>
       <PageHead
-        title="Host payouts"
-        subtitle="What each host is owed for a month. Transfer it by bank, then mark it as paid: the invoice is made and the host is told."
-        crumbs={[{ label: 'Finance' }, { label: 'Host payouts' }]}
+        title={title}
+        subtitle={
+          completed
+            ? 'The hosts whose month has been marked as paid: what was settled, when, and the invoice.'
+            : 'What each host is owed for a month. Transfer it by bank, then mark it as paid: the invoice is generated and the host is told.'
+        }
+        crumbs={[{ label: 'Finance' }, { label: title }]}
         actions={
           can('finance.export') ? (
             <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
@@ -230,21 +255,31 @@ export default function HostPayoutsPage() {
           Credits count by the booking’s month, debits by the month they were made (Sydney time).{list.data?.month.future ? ' This month has not started yet.' : ''}
         </p>
       </div>
-      <div className={styles.tabs} role="radiogroup" aria-label="Payout state">
-        {(['to_pay', 'paid'] as const).map((value) => (
-          <button key={value} type="button" role="radio" aria-checked={state === value} onClick={() => table.setFilter('state', value === 'to_pay' ? undefined : value)}>
-            {value === 'to_pay' ? 'To pay' : 'Paid'}
-            {s ? <span>{formatNumber(value === 'to_pay' ? s.to_pay_hosts : s.paid_hosts)}</span> : null}
-          </button>
-        ))}
-      </div>
+      {completed ? null : (
+        <div className={styles.tabs} role="radiogroup" aria-label="Payout state">
+          {(['to_pay', 'paid'] as const).map((value) => (
+            <button key={value} type="button" role="radio" aria-checked={state === value} onClick={() => table.setFilter('state', value === 'to_pay' ? undefined : value)}>
+              {value === 'to_pay' ? 'To pay' : 'Paid'}
+              {s ? <span>{formatNumber(value === 'to_pay' ? s.to_pay_hosts : s.paid_hosts)}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
       {s && state === 'to_pay' && s.hosts ? (
         <p className={styles.owed} role="status">
           {formatMoney(s.amount_cents)} to pay to {formatNumber(s.hosts)} host{s.hosts === 1 ? '' : 's'} for {label}.{s.without_bank ? ` ${formatNumber(s.without_bank)} ha${s.without_bank === 1 ? 's' : 've'} no bank account yet.` : ''}
         </p>
       ) : null}
+      {s && state === 'paid' && s.hosts ? (
+        <p className={fin.settledTotal} role="status">
+          {formatNumber(s.hosts)} host{s.hosts === 1 ? '' : 's'} settled for {label}: {formatMoney(s.amount_cents)} in total.
+        </p>
+      ) : null}
       <div className={styles.toolbar}>
         <SearchInput value={table.search} onChange={table.setSearch} placeholder="Host name, email, mobile, host ID or account number" label="Search host payouts" />
+        <div className={fin.toolbarAside}>
+          <RowLegend items={state === 'to_pay' ? PAYOUT_BANK_LEGEND : PAID_LEGEND} />
+        </div>
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -278,6 +313,7 @@ export default function HostPayoutsPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={state === 'to_pay' ? (r) => payoutBankStatus(r).tone : (r) => paidStatus(r).tone}
           selectable={canPay && state === 'to_pay'}
           selectedIds={selected}
           onToggleSelect={toggle}
@@ -287,7 +323,11 @@ export default function HostPayoutsPage() {
           onClearFilters={() => table.setSearch('')}
         />
       </Card>
-      <p className={styles.footnote}>Paid = credits less debits, never below $0.00. A host without a bank account cannot be marked as paid until they add one in the app.</p>
+      <p className={styles.footnote}>
+        {state === 'paid'
+          ? 'Settled = credits less debits, never below $0.00. A month settled at $0.00 had debits as large as its credits, so nothing was transferred; its invoice is still generated.'
+          : 'Paid = credits less debits, never below $0.00. A host without a bank account cannot be marked as paid until they add one in the app.'}
+      </p>
       {canPay ? (
         <>
           <MarkPaidDialog target={paying} onClose={() => setPaying(null)} />
@@ -296,4 +336,9 @@ export default function HostPayoutsPage() {
       ) : null}
     </>
   );
+}
+
+/** The Host payouts page with its To pay and Paid tabs (not in the menu; reached by its address and links). */
+export default function HostPayoutsPage() {
+  return <HostPayoutsView />;
 }

@@ -9,8 +9,8 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/', group: 'Overview', permission: 'dashboard.view', icon: 'LayoutDashboard' },
 
   { key: 'customers', label: 'Customers', path: '/customers', group: 'People', permission: 'customers.view', icon: 'Users' },
-  { key: 'admins', label: 'Admin users', path: '/admins', group: 'System', permission: 'admins.view', icon: 'ShieldCheck' },
-  { key: 'roles', label: 'Roles', path: '/roles', group: 'System', permission: 'admins.view', icon: 'KeyRound' },
+  { key: 'admins', label: 'Admin users', path: '/admins', group: 'System', permission: 'admins.view', icon: 'ShieldCheck', hideInNav: true },
+  { key: 'roles', label: 'Roles', path: '/roles', group: 'System', permission: 'admins.view', icon: 'KeyRound', hideInNav: true },
 
   {
     key: 'spaces',
@@ -31,8 +31,6 @@ export const MODULES: readonly ModuleDef[] = [
     quickCreate: { label: 'Dog draft', path: '/dogs/new', permission: 'dogs.edit' },
   },
   { key: 'reviews', label: 'Reviews', path: '/reviews', group: 'Listings', permission: 'reviews.view', icon: 'Star' },
-  /* The old admin's "Space logs" page (owner, 30 Nov 2026). */
-  { key: 'spaceLogs', label: 'Space logs', path: '/spaces/logs', group: 'Listings', permission: 'spaces.view', icon: 'History' },
 
   {
     key: 'bookings',
@@ -50,6 +48,8 @@ export const MODULES: readonly ModuleDef[] = [
   /* Transactions is back in the menu (owner, 27 Nov 2026); Host payouts stays out of it for now,
      with its page still registered so links and breadcrumbs keep working. */
   { key: 'payouts', label: 'Host payouts', path: '/finance/payouts', group: 'Finance', permission: 'finance.view', icon: 'Banknote', hideInNav: true },
+  /* The old admin's "Host Completed Payment" menu item is back (owner, 3 Dec 2026): the months already paid. */
+  { key: 'payoutsCompleted', label: 'Host completed payments', path: '/finance/payouts/completed', group: 'Finance', permission: 'finance.view', icon: 'BadgeCheck' },
 
   { key: 'incidents', label: 'Guest Injury Incident Reports', path: '/incident-reports', group: 'Reports', permission: 'incidents.list', icon: 'ClipboardPlus' },
 
@@ -65,8 +65,8 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'comms', label: 'Emails, SMS & push', path: '/communication/messages', group: 'Communication', permission: 'comms.view', icon: 'Send', hideInNav: true },
 
   { key: 'logs', label: 'Activity logs', path: '/system/logs', group: 'System', permission: 'logs.view', icon: 'ScrollText' },
-  { key: 'settings', label: 'General configuration', path: '/system/settings', group: 'System', permission: 'settings.view', icon: 'Settings2' },
-  { key: 'lookups', label: 'Lookup tables', path: '/system/lookups', group: 'System', permission: 'lookups.view', icon: 'Table2' },
+  { key: 'settings', label: 'General configuration', path: '/system/settings', group: 'System', permission: 'settings.view', icon: 'Settings2', hideInNav: true },
+  { key: 'lookups', label: 'Lookup tables', path: '/system/lookups', group: 'System', permission: 'lookups.view', icon: 'Table2', hideInNav: true },
 ] as const;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
@@ -83,7 +83,10 @@ export function moduleByKey(key: ModuleKey): ModuleDef {
  * keep working; take a group off this list to bring its menu back.
  */
 /* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu ("giftcard or coupon bhi", "space alerts bhi bana do"). */
-export const HIDDEN_GROUPS: ReadonlySet<string> = new Set(['System']);
+/* Owner, 5 Dec 2026: the Activity logs menu is back ("logs menu missing hai"). The rest of System
+   stays out of the menu as asked on 26 Nov, so the group is shown and its other modules carry
+   hideInNav; their pages stay registered, so links and breadcrumbs keep working. */
+export const HIDDEN_GROUPS: ReadonlySet<string> = new Set();
 
 /** Modules the session may open, in registry order. */
 export function visibleModules(can: (...p: Permission[]) => boolean): ModuleDef[] {

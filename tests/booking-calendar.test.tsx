@@ -20,21 +20,36 @@ const ROW = (o: Record<string, unknown> = {}) => ({
   status: 'upcoming', status_label: 'Upcoming', cancelled_by: null, total_cents: 2100, discount_cents: 0, paid_cents: 2100, wallet_cents: 0, payment: 'card', payment_label: 'Card', dogs: 2,
   booked: null, invited_friends: false, joined: null, guest_reviewed: false, host_reviewed: false, ...o,
 });
-const MONTH = (month = '2026-11') => ({
+const MONTH = (month = '2026-11') => {
+  const payload = {
   month,
   days: [
     { date: `${month}-02`, upcoming: 2, completed: 0, cancelled: 1 },
     { date: `${month}-15`, upcoming: 0, completed: 3, cancelled: 0 },
   ],
-  status_tabs: [{ key: '', label: 'All', count: 6 }, { key: 'upcoming', label: 'Upcoming', count: 2 }, { key: 'completed', label: 'Completed', count: 3 }, { key: 'cancelled', label: 'Cancelled', count: 1 }],
+  status_tabs: [{ key: '', label: 'All bookings', count: 6 }, { key: 'upcoming', label: 'Upcoming bookings', count: 2 }, { key: 'completed', label: 'Completed bookings', count: 3 }, { key: 'cancelled', label: 'Cancelled bookings', count: 1 }],
   cells: [...Array((new Date(month + '-01T00:00:00Z').getUTCDay() + 6) % 7).fill(null), ...Array.from({ length: new Date(Number(month.slice(0,4)), Number(month.slice(5)), 0).getDate() }, (_, i) => ({ date: month + '-' + String(i + 1).padStart(2, '0'), number: i + 1, counts: i === 1 ? [{ key: 'upcoming', label: 'Upcoming', count: 2 }, { key: 'cancelled', label: 'Cancelled', count: 1 }] : i === 14 ? [{ key: 'completed', label: 'Completed', count: 3 }] : [] }))],
   totals: { upcoming: 2, completed: 3, cancelled: 1 },
   today: '2026-11-10',
-});
+};
+  const weeks = [];
+  for (let i = 0; i < payload.cells.length; i += 7) weeks.push(payload.cells.slice(i, i + 7));
+  const shift = (n: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + n, 1)).toISOString().slice(0, 7);
+  const navigation = { title: new Date(month + '-01T00:00:00Z').toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' }), previous_month: shift(-1), next_month: shift(1), today_month: '2026-11', default_day: month === '2026-11' ? '2026-11-10' : month + '-01' };
+  for (const cell of payload.cells) {
+    if (!cell) continue;
+    cell.label = cell.date.split('-').reverse().join('/') + ': ' + (cell.counts.map((x: { key: string; label: string; count: number }) => x.key === 'upcoming' ? x.count + (x.count === 1 ? ' upcoming booking' : ' upcoming bookings') : x.count + ' ' + x.label.toLowerCase()).join(', ') || 'no bookings');
+    cell.outside_range = false;
+  }
+  return { ...payload, weeks, navigation };
+};
 const DAY = (date: string, rows: unknown[] = [ROW(), ROW({ id: 47063, code: '50047063', from: '01:00 pm', to: '03:00 pm', status: 'cancelled', status_label: 'Cancelled', cancelled_by: 'guest' })], extra: Record<string, unknown> = {}) => ({
   date,
   rows,
   total: rows.length, shown: rows.length,
+  status_tabs: [{key:'', label:'All bookings', count:rows.length}, ...['upcoming','completed','cancelled'].map(key => ({
+    key, label:key.charAt(0).toUpperCase() + key.slice(1) + ' bookings', count:rows.filter(row => (row as {status:string}).status === key).length,
+  }))],
   status_counts: ['upcoming', 'completed', 'cancelled'].map(key => ({ key, label: key[0]!.toUpperCase() + key.slice(1), count: rows.filter(row => (row as { status: string }).status === key).length })),
   truncated: false,
   identity_revealed: true,
@@ -91,7 +106,7 @@ function mount(path: string, permissions: Permission[] = ['bookings.view', 'cust
 }
 
 describe('Booking calendar', () => {
-  it('the month grid: a cell per day with its counts, today marked, the chosen day pressed; the tabs carry the totals', async () => {
+  it('the month grid: a cell per day with its counts, today marked, the chosen day pressed; the tabs carry the selected day totals', async () => {
     mount('/bookings/calendar?month=2026-11');
     const grid = await screen.findByRole('grid', { name: 'November 2026' });
     expect(within(grid).getAllByRole('gridcell')).toHaveLength(30);
@@ -103,8 +118,8 @@ describe('Booking calendar', () => {
     /* today (from the server) is the chosen day when nothing is in the address */
     expect(within(grid).getByRole('gridcell', { name: /^10\/11\/2026/ })).toHaveAttribute('aria-selected', 'true');
     expect(second).toHaveAttribute('aria-selected', 'false');
-    expect(within(screen.getByRole('radio', { name: /^All/ })).getByText('6')).toBeInTheDocument();
-    expect(within(screen.getByRole('radio', { name: /Completed/ })).getByText('3')).toBeInTheDocument();
+    expect(await within(screen.getByRole('radio', { name: /^All/ })).findByText('2')).toBeInTheDocument();
+    expect(within(screen.getByRole('radio', { name: /Completed/ })).getByText('0')).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/bookings/calendar/month?month=2026-11')).toBe(true);
     expect(calls.some((c) => c.path === '/bookings/calendar/day?date=2026-11-10')).toBe(true);
   });
@@ -124,7 +139,7 @@ describe('Booking calendar', () => {
     expect(within(rows[1]!).getByText('Cancelled')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('by the guest')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '02/11/2026' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'In the list' })).toHaveAttribute('href', '/bookings?date_from=2026-11-02&date_to=2026-11-02');
+    expect(screen.getByRole('link', { name: 'View day in list' })).toHaveAttribute('href', '/bookings?date_from=2026-11-02&date_to=2026-11-02');
     expect(screen.getByRole('gridcell', { name: /^02\/11\/2026/ })).toHaveAttribute('aria-selected', 'true');
     expect(document.body.textContent).not.toContain('***');
   });
@@ -143,7 +158,7 @@ describe('Booking calendar', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'State' }), 'WA');
     await waitFor(() => expect(calls.some((c) => c.path === '/bookings/calendar/month?month=2026-11&status=cancelled&state=WA')).toBe(true));
     expect(router.state.location.search).toContain('state=WA');
-    expect(screen.getByRole('link', { name: 'In the list' })).toHaveAttribute('href', '/bookings?date_from=2026-11-15&date_to=2026-11-15&status=cancelled&state=WA');
+    expect(screen.getByRole('link', { name: 'View day in list' })).toHaveAttribute('href', '/bookings?date_from=2026-11-15&date_to=2026-11-15&status=cancelled&state=WA');
   });
 
   it('month navigation: next and previous months (across the year end), and Today jumps back', async () => {
@@ -157,15 +172,14 @@ describe('Booking calendar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(await screen.findByRole('grid', { name: 'November 2026' })).toBeInTheDocument();
-    /* Today is offered only away from today's month */
-    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Today' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Today' }));
     expect(await screen.findByRole('grid', { name: 'November 2026' })).toBeInTheDocument();
     expect(screen.getByRole('gridcell', { name: /^10\/11\/2026/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('hidden details: a masked guest shows the first name with a note, nothing masked is printed, and no code bar (a list stays masked, 26 Nov 2026)', async () => {
+  it('hidden details: a masked guest shows the first name with a note, nothing masked is printed, and the code bar offers real details here too (owner, 4 Dec 2026)', async () => {
     handler = (_m, path) => {
       if (path === '/identity-access') return ok({ status: 'closed', revealed: false, expires_in_seconds: 0, reveal_minutes: 30 });
       if (path.startsWith('/bookings/calendar/day?')) return ok(DAY('2026-11-02', [ROW({ guest: { id: 700, name: 'Donna', email: 'do***@e****.com', identity: 'masked' }, host: { id: 501, name: 'Sarah', email: null, identity: 'masked' } })], { identity_revealed: false }));
@@ -176,7 +190,8 @@ describe('Booking calendar', () => {
     expect(await within(list).findByRole('link', { name: 'Donna' })).toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'Sarah' })).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('***');
-    expect(screen.queryByRole('button', { name: 'Show real details' })).toBeNull();
+    /* Owner, 4 Dec 2026: after the code the day's list shows real details too, so the bar that offers it is here. */
+    expect(await screen.findByRole('button', { name: 'Show real details' })).toBeInTheDocument();
   });
 
   it('an empty day says so; a cut-off day points to the list; a failed month offers Try again', async () => {

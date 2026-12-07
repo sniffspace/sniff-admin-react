@@ -6,4 +6,4 @@
 }
 
 
-.tabs { composes: group from '../../components/common/FilterNav.module.css'; }
+.tabs { composes: group from '../../components/common/FilterNav.module.css'; margin-bottom: var(--space-4); }

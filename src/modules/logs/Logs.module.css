@@ -1,0 +1,474 @@
+/* The log is read column by column: each cell keeps its own line height and never
+   stretches the row, so a long description cannot push the day out of view. */
+.link {
+  color: var(--color-text-heading);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.kind,
+.summary,
+.who {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  line-height: var(--lh-tight);
+}
+
+/* A name with no page to open still reads as a name: the same weight as a linked one. */
+.who > :first-child:not(small),
+.aboutPlain {
+  color: var(--color-text-heading);
+  font-weight: var(--fw-medium);
+}
+
+/* The stored role is shown in sentence case, like every other label. */
+.who small::first-letter {
+  text-transform: uppercase;
+}
+
+.kind > :first-child {
+  justify-self: start;
+}
+
+.kind small,
+.summary small,
+.who small {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  max-width: 72ch;
+}
+
+.summary .link {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.filters {
+  margin-bottom: var(--space-4);
+}
+
+.window,
+.notice {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.notice {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface-raised);
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Labelled facts: as many columns as fit, each a quiet tile so the eye lands on the value. */
+/* No box around each fact: a card full of small boxes reads as a form to fill in. A label over
+   its value, in columns of one width, kept apart by space alone. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin: 0;
+}
+
+.facts > div {
+  min-width: 0;
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.facts dd {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-heading);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+/* What an entry is about: the kind as a small label over the record's name. */
+.about {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  min-width: 0;
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.aboutLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.about small {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+
+.aboutKind {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-hover);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+}
+
+.aboutNone {
+  color: var(--color-text-secondary);
+}
+
+/* The request and its result on one line: method, address, outcome, time taken. */
+.callLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-app);
+}
+
+.method {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-text-heading);
+  color: var(--color-bg-surface);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.path,
+.inlineCode {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--color-text-heading);
+  overflow-wrap: anywhere;
+}
+
+.took {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.sectionBody {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-hover);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+/* Named values: the stored name on the left, its value on the right, a hairline between rows. */
+.values {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.values > div {
+  display: grid;
+  grid-template-columns: minmax(140px, 260px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: 10px var(--space-4);
+}
+
+.values > div + div {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.values > div:hover {
+  background: var(--color-bg-hover);
+}
+
+.values dt,
+.compare th code {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem; /* 13: the table's own text size; 12 px mono was too small to scan */
+  overflow-wrap: anywhere;
+}
+
+.values dt code {
+  font: inherit;
+}
+
+.values dd {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.value {
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.valueQuiet {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.cut {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+
+.compareWrap {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.compare th,
+.compare td {
+  padding: 10px var(--space-4);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.compare thead th {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  background: var(--color-bg-app);
+}
+
+.compare tbody tr {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.compare tbody th {
+  width: 28%;
+  font-weight: var(--fw-regular);
+}
+
+.compare tr[data-changed='true'] {
+  background: var(--color-warning-50);
+}
+
+.changedMark {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-700);
+  color: var(--color-text-on-brand);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.copies {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.copy {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.copy summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  cursor: pointer;
+  list-style: none;
+  color: var(--color-text-heading);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+.copy summary::-webkit-details-marker {
+  display: none;
+}
+
+.copy summary:hover {
+  background: var(--color-bg-hover);
+}
+
+.copy summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
+}
+
+.copy summary small {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform 160ms var(--ease-out);
+}
+
+.copy[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.copyBody {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.copyBody > pre,
+.copyBody > p {
+  justify-self: stretch;
+  max-height: 480px;
+  overflow: auto;
+}
+
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  color: var(--color-text-heading);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  transition: background 120ms var(--ease-out);
+}
+
+.related a:hover {
+  background: var(--color-bg-hover);
+}
+
+@media (max-width: 640px) {
+  .values > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .compare tbody th {
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .related a {
+    transition: none;
+  }
+}
+
+.stored {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  overflow-x: auto;
+}
+
+/* How far a search that no index can settle has looked, and the way to carry on. */
+.searched {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}

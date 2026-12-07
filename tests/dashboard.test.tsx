@@ -17,6 +17,7 @@ beforeAll(() => {
 });
 
 const SUMMARY = {
+  filter_options: {"periods": [{"value": "this_month", "label": "This month"}, {"value": "last_month", "label": "Last month"}, {"value": "last_30_days", "label": "Last 30 days"}, {"value": "this_year", "label": "This year"}, {"value": "custom", "label": "Custom dates"}], "states": [{"value": "NSW", "label": "New South Wales"}, {"value": "VIC", "label": "Victoria"}]},
   filters: { period: 'this_month', from: '2026-10-01', to: '2026-10-09', state: null },
   compared_with: { from: '2026-09-01', to: '2026-09-09' },
   today: '2026-10-09',
@@ -42,6 +43,9 @@ const SUMMARY = {
   errors: {},
 };
 const INCOME = {
+  scope_label: '2026',
+  chart_months: [{ label: 'Mar', month: 3, bookings: 4, commission_cents: 2000, sales_cents: 10000, average_cents: 2500, commission_share: 20 }],
+  year_options: [2026, 2025, 2024, 2023, 2022, 2021],
   year: 2026,
   state: null,
   years: { first: 2021, last: 2026 },
@@ -66,7 +70,7 @@ beforeEach(() => {
       const state = url.searchParams.get('state');
       const summary = summaryAnswer() as typeof SUMMARY;
       const data =
-        path === '/dashboard/income' ? INCOME : path === '/dashboard' ? { ...summary, filters: { ...summary.filters, state } } : {};
+        path === '/dashboard/options' ? SUMMARY.filter_options : path === '/dashboard/income' ? INCOME : path === '/dashboard' ? { ...summary, filters: { ...summary.filters, state } } : {};
       return new Response(JSON.stringify({ success: '1', message: 'ok', type: 'ok', data }), { status: 200, headers: { 'content-type': 'application/json' } });
     }),
   );
@@ -173,8 +177,22 @@ describe('Dashboard', () => {
   it('the chart card shows the year totals and offers only years that have data (plus this year)', async () => {
     mount();
     expect(await screen.findByText('Income 2026')).toBeInTheDocument();
-    expect(screen.getByText('$20.00')).toBeInTheDocument();
-    const years = within(screen.getByLabelText('Year')).getAllByRole('option').map((o) => o.textContent);
-    expect(years).toEqual(['2026', '2025', '2024', '2023', '2022', '2021']);
+    expect(within(screen.getByRole('heading', { name: 'Income 2026' }).closest('section')!).getByText('$20.00')).toBeInTheDocument();
+    const picker = screen.getByLabelText('Show these four charts for');
+    const years = within(picker).getAllByRole('option').map((o) => o.textContent);
+    expect(years).toEqual(['Selected period', '2026', '2025', '2024', '2023', '2022', '2021']);
+    /* The one control stands over the four charts it changes, under a heading that says so - it is
+       no longer tucked inside the Income card, where the other three changed with no visible reason. */
+    expect(screen.getByRole('heading', { level: 2, name: 'Month by month' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Income 2026' }).closest('section')!.contains(picker)).toBe(false);
+    expect(screen.getByText(/All four charts below show/)).toHaveTextContent('All four charts below show 2026.');
+  });
+
+  it('an address carrying a period or a year the server does not know is read as the default, not sent', async () => {
+    mount('/?period=everything&year=1800');
+    await screen.findByRole('region', { name: 'Money' });
+    const sent = calls.filter((c) => c.startsWith('/dashboard'));
+    expect(sent.some((c) => c.includes('everything') || c.includes('1800'))).toBe(false);
+    expect(sent.some((c) => c.includes('period=this_month'))).toBe(true);
   });
 });

@@ -7,11 +7,12 @@ import { Badge, Card, LinkButton, PageHead } from '@/components/ui';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
+import { RowLegend } from '@/components/common/RowLegend';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
-import { useIdentityAccess } from '@/modules/identity';
+import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
 import { formatDay } from '@/lib/format';
-import { couponApi, couponKeys, maskedCoupon } from './api';
+import { COUPON_STATUS, couponApi, couponKeys, maskedCoupon } from './api';
 import type { Coupon } from './api';
 import styles from './Coupons.module.css';
 
@@ -22,7 +23,6 @@ const FILTERS: FilterDef[] = [
   { key: 'kind', label: 'Value type', type: 'select', options: [{ value: '1', label: 'Fixed amount' }, { value: '2', label: 'Percentage' }] },
   { key: 'start', label: 'Start date', type: 'daterange' },
 ];
-const tone = (status: Coupon['status']) => status === 'active' ? 'success' : status === 'expired' || status === 'exhausted' ? 'danger' : 'warning';
 export default function CouponsPage() {
   useEffect(() => { document.title = 'Coupons · SniffSpace Admin'; }, []);
   const { can } = useAuth();
@@ -38,16 +38,16 @@ export default function CouponsPage() {
     { key: 'end_date', label: 'Ends', sortable: true, render: (r) => formatDay(r.end_date) },
     { key: 'no_of_coupen_use', label: 'Use limit', sortable: true, render: (r) => r.no_of_coupen_use || 'Unlimited' },
     { key: 'totalused', label: 'Used', sortable: true },
-    { key: 'status', label: 'Status', sortable: true, render: (r) => <Badge tone={tone(r.status)}>{r.status.charAt(0).toUpperCase() + r.status.slice(1)}</Badge> },
+    { key: 'status', label: 'Status', sortable: true, render: (r) => <Badge tone={COUPON_STATUS[r.status].tone} dot>{COUPON_STATUS[r.status].label}</Badge> },
   ];
   const actions: RowActionDef<Coupon>[] = [{ key: 'open', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/coupons/${r.id}` }];
   return <>
     <PageHead title="Coupons" subtitle="Guest entered coupon codes and their effective booking rules." crumbs={[{ label: 'Marketing' }, { label: 'Coupons' }]}
       actions={can('discounts.edit') ? <LinkButton to="/marketing/coupons/new" variant="primary" icon={<Plus size={17} aria-hidden="true" />}>Add coupon</LinkButton> : undefined} />
-    <div className={styles.toolbar}><SearchInput value={table.search} onChange={table.setSearch} label="Search coupons" placeholder="Coupon code" /></div>
-    <FilterPanel filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+    <IdentityAccessBar />
+    <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Search coupons" placeholder="Coupon code" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(COUPON_STATUS)} />} />
     <Card flush><ServerTable<Coupon> columns={columns} result={list.data} isLoading={list.isPending} isFetching={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
-      sortBy={table.params.sort} sortOrder={table.params.order} onSort={table.sort} onPage={table.setPage} onPerPage={table.setPerPage} rowActions={actions}
+      sortBy={table.params.sort} sortOrder={table.params.order} onSort={table.sort} onPage={table.setPage} onPerPage={table.setPerPage} rowActions={actions} rowTone={(r) => COUPON_STATUS[r.status].tone}
       emptyTitle="No coupons found" emptyMessage="Try another code or filter." hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)} onClearFilters={() => { table.clearFilters(); table.setSearch(''); }} /></Card>
   </>;
 }

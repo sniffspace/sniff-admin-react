@@ -1,48 +1,28 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { PER_PAGE_OPTIONS } from '@/types';
-import { formatNumber } from '@/lib/format';
+import { ChevronLeft, ChevronRight, Rows3 } from 'lucide-react';
+import type { ServerPagination } from '@/types';
 import { selectClassName } from '@/components/ui';
 import styles from './Pagination.module.css';
 
 export interface PaginationProps {
-  page: number;
-  perPage: number;
-  total: number;
-  totalPages: number;
+  pagination?: ServerPagination<number | null>;
   onPage: (page: number) => void;
   onPerPage: (perPage: number) => void;
-  /** Big tables answer a capped count ("10,000+"); the pager then shows that instead of an exact total. */
-  totalIsCapped?: boolean;
 }
 
-/** 1 … 4 5 [6] 7 8 … 42 - at most seven slots, ellipses where pages are skipped. */
-export function pageItems(page: number, totalPages: number): Array<number | 'gap'> {
-  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-  const items: Array<number | 'gap'> = [1];
-  const start = Math.max(2, page - 1);
-  const end = Math.min(totalPages - 1, page + 1);
-  if (start > 2) items.push('gap');
-  for (let p = start; p <= end; p++) items.push(p);
-  if (end < totalPages - 1) items.push('gap');
-  items.push(totalPages);
-  return items;
-}
-
-export function Pagination({ page, perPage, total, totalPages, onPage, onPerPage, totalIsCapped = false }: PaginationProps) {
-  const first = total === 0 ? 0 : (page - 1) * perPage + 1;
-  const last = Math.min(page * perPage, total);
-  const totalLabel = totalIsCapped ? `${formatNumber(total)}+` : formatNumber(total);
-
+/** Renders the page the API returned and requests only destinations it provides. */
+export function Pagination({ pagination, onPage, onPerPage }: PaginationProps) {
+  if (!pagination) return null;
+  const { page, previous_page: previous, next_page: next } = pagination;
   return (
     <nav className={styles.bar} aria-label="Pagination">
-      <p className={styles.summary} aria-live="polite">
-        {total === 0 ? 'No rows' : `Showing ${formatNumber(first)}–${formatNumber(last)} of ${totalLabel}`}
-      </p>
+      <div className={styles.summaryGroup}><Rows3 size={16} aria-hidden="true" /><p className={styles.summary} aria-live="polite">
+        {pagination.summary}
+      </p></div>
       <div className={styles.right}>
         <label className={styles.perPage}>
           <span>Rows per page</span>
-          <select className={selectClassName} value={perPage} onChange={(e) => onPerPage(Number(e.target.value))}>
-            {PER_PAGE_OPTIONS.map((n) => (
+          <select aria-label="Rows per page" className={selectClassName} value={pagination.per_page} onChange={(e) => onPerPage(Number(e.target.value))}>
+            {pagination.per_page_options.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
@@ -51,17 +31,17 @@ export function Pagination({ page, perPage, total, totalPages, onPage, onPerPage
         </label>
         <ul className={styles.pages}>
           <li>
-            <button type="button" className={styles.pageButton} onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page">
+            <button type="button" className={styles.pageButton} onClick={() => previous !== null && onPage(previous)} disabled={previous === null} aria-label="Previous page">
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
           </li>
-          {pageItems(page, Math.max(1, totalPages)).map((item, index) =>
-            item === 'gap' ? (
+          {pagination.pages.map((item, index) =>
+            item === null ? (
               <li key={`gap-${index}`} className={styles.gap} aria-hidden="true">
                 …
               </li>
             ) : (
-              <li key={item}>
+              <li key={item} className={item === page ? styles.currentSlot : styles.numberSlot}>
                 <button
                   type="button"
                   className={`${styles.pageButton} ${item === page ? styles.current : ''}`}
@@ -69,13 +49,13 @@ export function Pagination({ page, perPage, total, totalPages, onPage, onPerPage
                   aria-current={item === page ? 'page' : undefined}
                   aria-label={`Page ${item}`}
                 >
-                  {item}
+                  {item === page ? <><span className={styles.desktopNumber}>{item}</span><span className={styles.mobileTotal}>{pagination.compact_label}</span></> : item}
                 </button>
               </li>
             ),
           )}
           <li>
-            <button type="button" className={styles.pageButton} onClick={() => onPage(page + 1)} disabled={page >= totalPages} aria-label="Next page">
+            <button type="button" className={styles.pageButton} onClick={() => next !== null && onPage(next)} disabled={next === null} aria-label="Next page">
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </li>

@@ -1,3 +1,4 @@
+import { paging } from './paging-fixtures';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,7 +27,7 @@ beforeEach(() => {
     const body = path.startsWith('/auth/me')
       ? { success: '1', message: '', data: { user: { id: 1, firstname: 'A', lastname: 'B', email: 'a@b.c', role: 'Administrator' }, permissions: ['*'] } }
       : path.startsWith('/spaces/logs')
-        ? { success: '1', message: '', data: { rows, total: rows.length, total_is_capped: true, page: 1, per_page: 25, total_pages: 2, notice: null } }
+        ? { success: '1', message: '', data: { rows, total: rows.length, pagination: paging(1, 25, rows.length, rows.length), page: 1, per_page: 25, total_pages: 2, notice: null } }
         : { success: '1', message: '', data: {} };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   });
@@ -46,7 +47,7 @@ const mount = () => {
 };
 
 describe('Space logs', () => {
-  it('shows each entry with its space linked, what changed, who did it, and a total that is not a count', async () => {
+  it('shows each entry with its space linked, what changed, who did it, and the exact matching total', async () => {
     mount();
     const row = (await screen.findByText('Sarah updated Big Yard space')).closest('tr') as HTMLElement;
     expect(within(row).getByRole('link', { name: 'Big Yard' })).toHaveAttribute('href', '/spaces/565');
@@ -54,7 +55,7 @@ describe('Space logs', () => {
     expect(within(row).getByText('Changed: hourrate, name')).toBeInTheDocument();
     expect(within(row).getByText('02/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Space Deleted')).toBeInTheDocument();
-    expect(screen.getByText(/Showing 1–2 of 2\+/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1–2 of 2/)).toBeInTheDocument();
   });
 
   it('a filter reaches the server', async () => {

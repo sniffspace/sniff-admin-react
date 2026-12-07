@@ -149,7 +149,7 @@ describe('Editing a space', () => {
     expect(puts()).toHaveLength(0);
     const file = new File(['x'], 'yard.jpg', { type: 'image/jpeg' });
     await userEvent.upload(screen.getByLabelText('Add photos'), file);
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Number 6' })).toHaveAttribute('src', 'https://cdn.example/501/space/new_thumb.jpg'));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Space photo 6' })).toHaveAttribute('src', 'https://cdn.example/501/space/new_thumb.jpg'));
     expect(calls.find((c) => c.method === 'POST')?.body).toBe('FORM');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(puts()).toHaveLength(1));

@@ -57,6 +57,7 @@ type Call = { method: string; path: string; body?: Record<string, unknown> };
 type Reply = { status?: number; data?: unknown; message?: string; type?: string; raw?: Response };
 let calls: Call[];
 let listNotice: string | null;
+let listRevealed: boolean;
 let customer: ReturnType<typeof record>;
 let preview: typeof PREVIEW | Record<string, unknown>;
 let override: ((call: Call) => Reply | undefined) | null;
@@ -64,6 +65,7 @@ let override: ((call: Call) => Reply | undefined) | null;
 beforeEach(() => {
   calls = [];
   listNotice = null;
+  listRevealed = true;
   customer = record();
   preview = PREVIEW;
   override = null;
@@ -80,7 +82,7 @@ beforeEach(() => {
       let data: unknown = custom?.data ?? {};
       if (!custom) {
         if (path === '/auth/me') data = session.user;
-        else if (call.method === 'GET' && /^\/customers(\?|$)/.test(path)) data = { rows: [ROW, ROW2], total: 2, page: 1, per_page: 25, total_pages: 1, notice: listNotice };
+        else if (call.method === 'GET' && /^\/customers(\?|$)/.test(path)) data = { rows: [ROW, ROW2], total: 2, page: 1, per_page: 25, total_pages: 1, notice: listNotice, identity_revealed: listRevealed, identity_pending: 0 };
         else if (call.method === 'GET' && path === '/customers/501') data = customer;
         else if (call.method === 'GET' && path === '/customers/501/deletion') data = preview;
         else if (call.method === 'GET' && path.startsWith('/customers/501/messages')) data = { channel: 'email', rows: [], next_before: null };
@@ -159,6 +161,16 @@ describe('Customers list', () => {
     expect(params.get('sort')).toBe('last_login_time');
     expect(params.get('order')).toBe('asc');
     expect(params.get('search')).toBe('sarah');
+  });
+
+  it('the footnote follows the access code: real details until the time runs out, masked otherwise - the export always masked (owner, 4 Dec 2026)', async () => {
+    const shown = mount('/customers');
+    expect(await screen.findByText(/shown in full until your access code’s time runs out\. The export stays masked\./)).toBeInTheDocument();
+    shown.unmount();
+    listRevealed = false;
+    mount('/customers');
+    expect(await screen.findByText(/Choose Show real details above to see them in full in this list too, for 30 minutes\. The export always stays masked\./)).toBeInTheDocument();
+    expect(screen.queryByText(/as in myAdmin/)).toBeNull();
   });
 
   it('shows the server notice (search or the sign-in service unavailable)', async () => {
@@ -277,7 +289,7 @@ describe('Customer record', () => {
     expect(screen.getByText('sarah.obrien@gmail.com')).toBeInTheDocument();
     expect(screen.getByText('Female')).toBeInTheDocument();
     expect(screen.getByText('Perth')).toBeInTheDocument();
-    expect(screen.getByText('hosted, completed')).toBeInTheDocument();
+    expect(screen.getByText('Hosted, completed')).toBeInTheDocument();
     expect(screen.getAllByRole('switch')).toHaveLength(1);
     expect(screen.getByRole('switch', { name: 'Account' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.queryByRole('switch', { name: /verified/i })).toBeNull();

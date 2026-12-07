@@ -125,8 +125,8 @@ describe('Cancel booking with optional wallet credit', () => {
   it('the chosen side explains itself on an information icon, and says the money comes afterwards', async () => {
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole('radio', { name: 'For the guest' }));
-    expect(within(dialog).getByRole('button', { name: 'What cancelling for the guest records' })).toBeInTheDocument();
-    expect(within(dialog).getByText(/as though the guest asked for it/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'What cancelling for the guest records' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/as though the guest asked for it/);
   });
 
   it.each([

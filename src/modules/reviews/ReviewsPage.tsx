@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Card, PageHead } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
+import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
-import { upperFirst, formatNumber, formatWallClock } from '@/lib/format';
-import { DateTimeStack } from '@/components/common/DateTimeStack';
-import { SpaceTime } from '@/components/common/SpaceTime';
-import { KIND_SHORT, KIND_TONE, reviewKeys, reviewsApi } from './api';
+import { upperFirst, formatNumber } from '@/lib/format';
+
+import { KIND_SHORT, KIND_TONE, REVIEW_STATUS, reviewKeys, reviewStatus, reviewsApi } from './api';
 import type { Review, ReviewKind } from './api';
 import { DeleteReviewDialog, VisibilityDialog } from './ReviewDialogs';
 import { Stars } from './Stars';
@@ -71,7 +73,7 @@ export default function ReviewsPage() {
 
   const columns: ColumnDef<Review>[] = [
     { key: 'id', label: 'ID', sortable: true, width: '80px' },
-    { key: 'created', label: 'Written', sortable: true, render: (r) => (r.created ? <><DateTimeStack text={formatWallClock(r.created)} /><SpaceTime text={r.created_space_time} /></> : <span className="text-muted">—</span>) },
+    { key: 'created', label: 'Written', sortable: true, render: (r) => (r.created ? <Timestamp value={r.created} wall stack /> : <span className="text-muted">—</span>) },
     { key: 'kind', label: 'Kind', render: (r) => <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge> },
     { key: 'rating', label: 'Stars', sortable: true, render: (r) => <Stars value={r.rating} /> },
     {
@@ -130,7 +132,7 @@ export default function ReviewsPage() {
           <span className="text-muted">—</span>
         ),
     },
-    { key: 'visible', label: 'Status', render: (r) => (r.visible ? <Badge tone="success" dot>Shown</Badge> : <Badge tone="warning" dot>Hidden</Badge>) },
+    { key: 'visible', label: 'Status', render: (r) => <Badge tone={reviewStatus(r).tone} dot>{reviewStatus(r).label}</Badge> },
   ];
 
   const rowActions: RowActionDef<Review>[] = [
@@ -148,6 +150,7 @@ export default function ReviewsPage() {
         subtitle="Every review, both ways round: guests about spaces, and hosts about their guests and dogs."
         crumbs={[{ label: 'Listings' }, { label: 'Reviews' }]}
       />
+      <IdentityAccessBar />
 
       <div className={styles.kinds} role="radiogroup" aria-label="Kind of review">
         {KIND_TABS.map((k) => (
@@ -166,7 +169,7 @@ export default function ReviewsPage() {
       </div>
 
       <div className={styles.filters}>
-        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Words in the review, space, booking, person or ID" label="Search reviews" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Words in the review, space, booking, person or ID" label="Search reviews" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(REVIEW_STATUS)} />} />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -187,6 +190,7 @@ export default function ReviewsPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={(r) => reviewStatus(r).tone}
           zone="UTC"
           emptyTitle="No reviews"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}

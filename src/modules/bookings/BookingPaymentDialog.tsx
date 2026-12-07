@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Modal } from '@/components/common/Modal';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { Button } from '@/components/ui';
 import { useIdentityAccess } from '@/modules/identity';
 import { upperFirst, formatDateTime, formatMoney } from '@/lib/format';
@@ -44,7 +43,7 @@ export function BookingPaymentDialog({id, onClose}: {id:number; onClose:()=>void
           <div><span>{p.provider} payment</span><strong>{providerAmount(p.amount) || p.reference}</strong></div>
           {p.status && <span className={styles.providerStatus} data-tone={statusTone(p.status)}>{statusLabel(p.status)}</span>}
         </div>
-        <dl className={styles.paymentFacts}>{values.filter(([,v])=>v != null).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}{label === 'Payment date' && <SpaceTime text={p.created_space_time} />}</dd></div>)}</dl>
+        <dl className={styles.paymentFacts}>{values.filter(([,v])=>v != null).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </>}
       {p.transactions?.length ? <ul className={styles.paymentRows}>{p.transactions.map(row=><li key={row.reference}><span>{row.reference}</span><span className={styles.providerStatus} data-tone={statusTone(row.status)}>{statusLabel(row.status)}</span><strong>{providerAmount(row.amount)}</strong></li>)}</ul> : null}
       <h3 className={styles.subhead}>Booking record</h3>

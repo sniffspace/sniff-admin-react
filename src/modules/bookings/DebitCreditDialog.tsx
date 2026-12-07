@@ -1,3 +1,4 @@
+import { PawLoader } from '@/components/common/PawLoader';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft } from 'lucide-react';
@@ -51,6 +52,6 @@ export function DebitCreditDialog({ id, target, close }: { id: number; target: C
   const [busy, setBusy] = useState(false);
   const quote = useQuery({ queryKey: ['bookings', 'debit', id, target.side, target.row], queryFn: ({ signal }) => bookingsApi.creditQuote(id, target, signal), staleTime: 0 });
   return <Modal open busy={busy} onClose={close} title={'Debit ' + (target.side === 'guest' ? 'guest wallet' : 'host earnings')}>
-    {quote.error ? <ErrorState compact error={quote.error} onRetry={() => void quote.refetch()} /> : quote.data ? <DebitForm id={id} target={target} quote={quote.data} close={close} setBusy={setBusy} /> : <p role="status">Loading the credit and balance…</p>}
+    {quote.error ? <ErrorState compact error={quote.error} onRetry={() => void quote.refetch()} /> : quote.data ? <DebitForm id={id} target={target} quote={quote.data} close={close} setBusy={setBusy} /> : <PawLoader layout="section" label="Loading the credit and balance…" />}
   </Modal>;
 }

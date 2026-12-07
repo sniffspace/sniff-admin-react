@@ -10,7 +10,7 @@ import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
 import { formatDay } from '@/lib/format';
-import { couponApi, couponKeys, maskedCoupon } from './api';
+import { COUPON_STATUS, couponApi, couponKeys, maskedCoupon } from './api';
 import styles from './Coupons.module.css';
 
 export default function CouponDetailPage() {
@@ -44,7 +44,7 @@ export default function CouponDetailPage() {
   };
   return <>
     <PageHead title={access.revealed ? coupon.coupon : maskedCoupon(coupon.coupon, coupon.identity)} subtitle={`Coupon #${id}`} crumbs={[{ label: 'Marketing' }, { label: 'Coupons', to: '/marketing/coupons' }, { label: `#${id}` }]}
-      aside={<Badge tone={coupon.status === 'active' ? 'success' : coupon.status === 'expired' ? 'danger' : 'warning'}>{coupon.status.charAt(0).toUpperCase() + coupon.status.slice(1)}</Badge>}
+      aside={<Badge tone={COUPON_STATUS[coupon.status].tone} dot>{COUPON_STATUS[coupon.status].label}</Badge>}
       actions={can('discounts.edit') ? <LinkButton to={`/marketing/coupons/${id}/edit`} variant="primary">Edit coupon</LinkButton> : undefined} />
     <IdentityAccessBar />
     <div className={styles.layout}>

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { calendarView, paging } from './paging-fixtures';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -55,9 +56,24 @@ beforeEach(() => {
       const method = (init?.method || 'GET').toUpperCase();
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ method, path, body });
-      const answer: { status?: number; body: unknown } =
-        handler(method, path, body) ??
-        (path === '/auth/me' ? ok(session.user) : path === '/spaces/511/calendar' ? ok(CAL) : path.startsWith('/spaces/511/calendar/bookings') ? ok(BOOKINGS) : ok({}));
+      const route = url.pathname.replace(/^\/api/, '');
+      const store = (handler('GET', '/spaces/511/calendar', undefined)?.body as { data?: typeof CAL } | undefined)?.data ?? CAL;
+      const raw = handler(method, path, body);
+      const q = Object.fromEntries(url.searchParams);
+      const blockParams = { ...q, page: Number(q.page) || 1, per_page: Number(q.per_page) || 10 };
+      let answer: { status?: number; body: unknown };
+      if (route === '/spaces/511/calendar' && method === 'GET') {
+        const block_page = calendarView.blockPage(store.blocks, store.today);
+        answer = ok(q.view === 'edit' ? store : { ...store, block_page, current_month: store.today.slice(0, 7), weekly: calendarView.weekSummary(store.working_hours), bookable_from: 'Now' });
+      } else if (route.startsWith('/spaces/511/calendar/blocks')) {
+        answer = ok(calendarView.blockPage(store.blocks, store.today, blockParams, body));
+      } else if (route.endsWith('/calendar/month')) {
+        const counts = (raw?.body as { data?: { days?: unknown[] } } | undefined)?.data?.days ?? [];
+        answer = ok({ grid: calendarView.monthGrid(q.month, store, counts) });
+      } else if (route.endsWith('/calendar/bookings')) {
+        const data = (raw?.body as { data?: typeof BOOKINGS } | undefined)?.data ?? BOOKINGS;
+        answer = ok({ ...data, pagination: paging(data.page, data.per_page, data.total, data.rows.length), sides: { ...data.sides, all: data.sides.upcoming + data.sides.past } });
+      } else answer = raw ?? (path === '/auth/me' ? ok(session.user) : ok({}));
       return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200, headers: { 'content-type': 'application/json' } });
     }),
   );
@@ -94,6 +110,14 @@ describe('Space calendar', () => {
   });
 
   it('save: unchanged days and stored blocks go back exactly as stored; a changed day, a new block and an old-site removal as the app sends them', async () => {
+    /* The date picker opens on the current month. Pin "today" to November 2026 so the test picks
+       1 November whatever day it runs on (it started failing on 1 December 2026). Only Date is
+       faked; timers stay real, so the screen's own waits still run. */
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T01:00:00Z'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     handler = (m) => (m === 'PUT' ? ok({ created: false }) : undefined);
     mount();
     await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
@@ -159,7 +183,7 @@ describe('Space calendar', () => {
     expect(screen.queryByText(/11\/02\/2027/)).toBeNull();
     expect(screen.getAllByText(/Showing 1–10 of 26/).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('radio', { name: 'Past' }));
-    expect(screen.getByText(/01\/01\/2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/01\/01\/2026/)).toBeInTheDocument();
     expect(screen.queryByText(/01\/02\/2027/)).toBeNull();
     await userEvent.click(screen.getByRole('radio', { name: 'All' }));
     await userEvent.selectOptions(screen.getByLabelText('Kind'), 'repeat');

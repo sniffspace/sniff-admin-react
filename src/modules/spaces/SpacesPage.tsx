@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
+import { Timestamp } from '@/components/common/Timestamp';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CalendarDays, Download, Eye, Pencil, Plus, UserRound } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
+import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { RowLegend } from '@/components/common/RowLegend';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/useAuth';
 import { messageOf, saveFile } from '@/lib/http';
-import { upperFirst, formatMoney, formatNumber, formatWallClock } from '@/lib/format';
-import { DateTimeStack } from '@/components/common/DateTimeStack';
-import { SpaceTime } from '@/components/common/SpaceTime';
+import { upperFirst, formatMoney, formatNumber } from '@/lib/format';
+
 import { STATE_OPTIONS } from '@/modules/dashboard/api';
-import { STATUS_TONE, spaceKeys, spacesApi } from './api';
+import { SPACE_STATUS, STATUS_TONE, spaceKeys, spacesApi } from './api';
 import type { SpaceRow } from './api';
 import styles from './Spaces.module.css';
 
@@ -47,6 +49,9 @@ const FILTERS: FilterDef[] = [
   { key: 'live', label: 'Went live', type: 'daterange' },
   { key: 'host_id', label: 'Host', type: 'picker', source: 'hosts' },
 ];
+
+/** Each row carries its status colour (owner, 3 Dec 2026) - the same colour as its Status badge. */
+const rowTone = (s: SpaceRow) => STATUS_TONE[s.status];
 
 export default function SpacesPage() {
   const { can } = useAuth();
@@ -112,8 +117,8 @@ export default function SpacesPage() {
       sortable: true,
       render: (s) => (s.rating === null ? <span className="text-muted">No reviews</span> : `${s.rating.toFixed(1)} ★ (${formatNumber(s.reviews)})`),
     },
-    { key: 'created', label: 'Created', sortable: true, render: (s) => (s.created ? <><DateTimeStack text={formatWallClock(s.created)} /><SpaceTime text={s.created_space_time} /></> : <span className="text-muted">—</span>) },
-    { key: 'live_since', label: 'Went live', sortable: true, render: (s) => (s.live_since ? <><DateTimeStack text={formatWallClock(s.live_since)} /><SpaceTime text={s.live_since_space_time} /></> : <span className="text-muted">Not yet</span>) },
+    { key: 'created', label: 'Created', sortable: true, render: (s) => (s.created ? <Timestamp value={s.created} wall stack /> : <span className="text-muted">—</span>) },
+    { key: 'live_since', label: 'Went live', sortable: true, render: (s) => (s.live_since ? <Timestamp value={s.live_since} wall stack /> : <span className="text-muted">Not yet</span>) },
   ];
 
   const rowActions: RowActionDef<SpaceRow>[] = [
@@ -140,8 +145,9 @@ export default function SpacesPage() {
           </>
         }
       />
+      <IdentityAccessBar />
       <div className={styles.filters}>
-        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Space, suburb, postcode or host" label="Search spaces" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Space, suburb, postcode or host" label="Search spaces" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(SPACE_STATUS)} />} />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -162,6 +168,7 @@ export default function SpacesPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={rowTone}
           zone="UTC"
           emptyTitle="No spaces yet"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}

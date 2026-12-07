@@ -10,14 +10,32 @@
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
 }
-.box {
+.box, .searchBox {
   position: relative;
   display: flex;
   align-items: center;
 }
+.searchBox { width: 100%; min-width: 0; flex: 1 1 15rem; container-type: inline-size; }
+.searchBox input { padding-inline-start: calc(var(--space-6) + var(--space-3)); }
+.searchBox:has(.clear) input { padding-inline-end: var(--control-height); }
+.searchBox input::-webkit-search-cancel-button { appearance: none; }
+.shortHint { display: none; }
+@container (max-width: 18rem) {
+  .searchBox input::placeholder { color: transparent; }
+  .searchBox input:placeholder-shown + .shortHint {
+    display: block;
+    position: absolute;
+    inset-inline: calc(var(--space-6) + var(--space-3)) var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-placeholder);
+    pointer-events: none;
+  }
+}
 .icon {
   position: absolute;
-  left: 12px;
+  inset-inline-start: var(--space-3);
   flex-shrink: 0;
   color: var(--color-text-muted);
   pointer-events: none;
@@ -25,14 +43,15 @@
 .input {
   width: 100%;
   min-width: 0;
-  height: 40px;
-  padding: 0 36px 0 34px;
+  height: var(--control-height);
+  padding: 0 var(--space-3) 0 calc(var(--space-6) + var(--space-3));
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
+  background: var(--color-bg-input);
   color: var(--color-text-primary);
   font: inherit;
 }
+.inputChosen { padding-inline-end: var(--control-height); }
 .input::placeholder {
   color: var(--color-text-muted);
 }
@@ -46,13 +65,13 @@
 }
 .clear {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 0;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-height);
+  height: var(--control-height);
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-muted);
 }
@@ -67,27 +86,29 @@
   opacity: 1;
 }
 .list {
-  position: absolute;
-  z-index: 50;
-  top: 100%;
-  left: 0;
-  right: 0;
-  max-height: 280px;
-  margin: 4px 0 0;
+  position: fixed;
+  z-index: 1250;
+  max-width: calc(100vw - var(--space-4));
+  margin: 0;
   padding: 4px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-surface-raised);
   box-shadow: var(--shadow-md);
+  font-size: var(--fs-sm);
 }
 .option {
   display: grid;
+  align-content: center;
+  min-height: var(--control-height);
   gap: 1px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .optionActive {
   background: var(--color-bg-sidebar-active);
@@ -104,4 +125,18 @@
   padding: 8px 10px;
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
+}
+
+/* In a form (the new dog's owner): the required mark and the message under the picker, as Field shows them. */
+.required {
+  color: var(--badge-text-danger, var(--color-danger-600));
+}
+.error {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-danger-700);
+}
+.input[aria-invalid='true'] {
+  border-color: var(--color-danger-600);
 }

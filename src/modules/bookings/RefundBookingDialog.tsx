@@ -1,3 +1,4 @@
+import { PawLoader } from '@/components/common/PawLoader';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, inputClassName, selectClassName, textareaClassName } from '@/components/ui';
@@ -129,6 +130,6 @@ export function RefundBookingDialog({ open, bookingId, code, onClose, onDebit }:
   const quote = useQuery({ queryKey: ['bookings', 'refund-quote', bookingId], queryFn: ({ signal }) => bookingsApi.refundQuote(bookingId, signal), enabled: open, staleTime: 0 });
   if (!open) return null;
   return <Modal open size="lg" busy={busy} description="Each adjustment creates a separate ledger entry." title={'Refund booking #' + code} onClose={onClose}>
-    {quote.error ? <ErrorState compact error={quote.error} onRetry={() => void quote.refetch()} /> : quote.data ? <RefundForm key={bookingId} id={bookingId} quote={quote.data} close={onClose} setBusy={setBusy} onDebit={onDebit} /> : <p role="status">Loading wallet and earnings balances…</p>}
+    {quote.error ? <ErrorState compact error={quote.error} onRetry={() => void quote.refetch()} /> : quote.data ? <RefundForm key={bookingId} id={bookingId} quote={quote.data} close={onClose} setBusy={setBusy} onDebit={onDebit} /> : <PawLoader layout="section" label="Loading wallet and earnings balances…" />}
   </Modal>;
 }

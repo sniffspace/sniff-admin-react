@@ -1,8 +1,10 @@
 import { EmailLink, PhoneLink } from '@/components/common/Contact';
+import { Timestamp } from '@/components/common/Timestamp';
 import { ReadMore } from '@/components/common/ReadMore';
+import { DogHistory } from './DogHistory';
 import { DogPhoto } from './DogPhoto';
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
@@ -13,14 +15,16 @@ import { Lightbox } from '@/components/common/Lightbox';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { formatDay, formatDateTime, formatWallClock } from '@/lib/format';
+import { formatDay } from '@/lib/format';
 import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
-import { dogKeys, dogsApi } from './api';
+import { dogKeys, dogStatus, dogsApi } from './api';
 import styles from './Dogs.module.css';
 
 export default function DogDetailPage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const logsOpen = params.get('tab') === 'logs';
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
@@ -43,11 +47,9 @@ export default function DogDetailPage() {
   if (!dog) return <PawLoader label="Loading the dog…" />;
   const show = access.revealed && record.data?.identity_revealed;
   const owner = dog.owner;
-  const state = dog.draft ? { label: 'Draft', tone: 'neutral' as const } : !dog.active ? { label: 'Inactive', tone: 'warning' as const }
-    : dog.suspension_unknown ? { label: 'Needs review', tone: 'warning' as const } : dog.suspended ? { label: 'Suspended', tone: 'danger' as const }
-      : dog.vaccination_expired ? { label: 'Vaccination expired', tone: 'danger' as const } : { label: 'Active', tone: 'success' as const };
+  const state = dogStatus(dog);
   const chips = (values: string[]) => values.length ? <span className={styles.chips}>{values.map((value) => <Badge key={value} tone="neutral">{value}</Badge>)}</span> : '—';
-  const field = (label: string, value: unknown) => <div className={styles.fact} key={label}><dt>{label}</dt><dd>{value == null || value === '' ? '—' : String(value)}</dd></div>;
+  const field = (label: string, value: ReactNode) => <div className={styles.fact} key={label}><dt>{label}</dt><dd>{value == null || value === '' ? '—' : value}</dd></div>;
   return <>
     <PageHead title={dog.name} subtitle={`Dog #${dog.id}${dog.dogid ? ` · number ${dog.dogid}` : ''} · Owner #${owner.id}`}
       crumbs={[{ label: 'Listings' }, { label: 'Dogs', to: '/dogs' }, { label: dog.name }]}
@@ -60,7 +62,11 @@ export default function DogDetailPage() {
       </>} />
     <IdentityAccessBar />
     {record.data?.notice ? <p className={styles.notice} role="status">{record.data.notice}</p> : null}
-    <div className={styles.layout}><div className={styles.stack}>
+    <nav aria-label="Dog sections" className={styles.recordNav}>
+      <button type="button" aria-current={!logsOpen ? 'page' : undefined} onClick={() => setParams(prev => { const next = new URLSearchParams(prev); next.delete('tab'); return next; }, { replace: true })}>Overview</button>
+      <button type="button" aria-current={logsOpen ? 'page' : undefined} onClick={() => setParams(prev => { const next = new URLSearchParams(prev); next.set('tab', 'logs'); return next; }, { replace: true })}>Activity logs</button>
+    </nav>
+    {logsOpen ? <DogHistory key={id} id={id} /> : <div className={styles.layout}><div className={styles.stack}>
     {/* Each card carries its title in the card's own header, as every other record does: a bare
         heading sat flush against the content with no gap (owner, 30 Nov 2026). The photo sits beside
         the facts instead of pushing them down. */}
@@ -87,10 +93,10 @@ export default function DogDetailPage() {
       {field('Vaccination due', formatDay(dog.vaccinationdate))}
       {field('Vaccination suspension', dog.suspension_unknown ? 'Needs review' : dog.suspended ? 'Suspended' : dog.vaccination_expired ? 'Expired date; flag not yet updated' : 'Not suspended')}
       {field('Profile', dog.draft ? 'Draft' : 'Published')}{field('Waiver accepted', dog.dogwaiver ? 'Yes' : 'No')}
-      {field('Waiver accepted at', formatWallClock(dog.dogwaivertime))}{field('Created', formatWallClock(dog.created))}{field('Updated', formatDateTime(dog.updated))}
+      {field('Waiver accepted at', <Timestamp value={dog.dogwaivertime} wall />)}{field('Created', <Timestamp value={dog.created} wall />)}{field('Updated', <Timestamp value={dog.updated} />)}
       {field('Average rating', dog.total_review ? dog.avg_rating.toFixed(1) : null)}{field('Reviews', dog.total_review)}
     </dl></Card>
-    </div></div>
+    </div></div>}
     <ConfirmDialog open={confirm} title={dog.active ? 'Deactivate dog?' : 'Activate dog?'}
       message={dog.active ? 'This dog will no longer be available for new bookings. The change is blocked if an upcoming booking exists. No message will be sent.' : 'This dog will be available again if its vaccination is current. No message will be sent.'}
       confirmLabel={dog.active ? 'Deactivate' : 'Activate'} tone={dog.active ? 'danger' : 'default'} busy={change.isPending}

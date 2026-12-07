@@ -12,6 +12,7 @@ export interface ServerTableOptions {
   defaultSort?: string;
   defaultOrder?: SortOrder;
   defaultPerPage?: number;
+  cursorParam?: string;
   /** Filter keys this screen owns (so unrelated URL params are left alone). */
   filterKeys: readonly string[];
 }
@@ -23,7 +24,8 @@ export interface ServerTableApi {
   search: string;
   setSearch: (value: string) => void;
   sort: (column: string) => void;
-  setPage: (page: number) => void;
+  setPage: (page: number, cursor?: string | null) => void;
+  pageCursor?: string;
   setPerPage: (perPage: number) => void;
   setFilter: (key: string, value: FilterValue | undefined) => void;
   setFilters: (values: Record<string, FilterValue | undefined>) => void;
@@ -114,7 +116,7 @@ export function toQueryParams(params: ListParams): Record<string, string | numbe
  * but the page resets to page 1.
  */
 export function useServerTable(options: ServerTableOptions): ServerTableApi {
-  const { sortable, defaultSort, defaultOrder = 'desc', defaultPerPage = DEFAULT_PER_PAGE, filterKeys } = options;
+  const { sortable, defaultSort, defaultOrder = 'desc', defaultPerPage = DEFAULT_PER_PAGE, filterKeys, cursorParam } = options;
   const [searchParams, setSearchParams] = useSearchParams();
 
   /* Search is typed locally and debounced into the URL. */
@@ -136,13 +138,17 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
         (prev) => {
           const next = new URLSearchParams(prev);
           mutate(next);
-          if (resetPage) next.delete('page');
+          if (resetPage) { next.delete('page'); if (cursorParam) next.delete(cursorParam); }
           return next;
         },
-        { replace: true },
+        /* react-router hands this function the address as last DRAWN, and draws a change as a transition (about
+           250 ms on the dev server): a second change made sooner - two boxes ticked quickly - was built on the old
+           address and threw the first away (Bookings, 4 Dec 2026). flushSync draws each change at once (the app's
+           AdminRouter gives the router ReactDOM's flushSync), so the next change always builds on it. */
+        { replace: resetPage || !cursorParam, flushSync: true },
       );
     },
-    [setSearchParams],
+    [setSearchParams, cursorParam],
   );
 
   const latestUpdate = useRef(update);
@@ -193,13 +199,14 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
   );
 
   const setPage = useCallback(
-    (page: number) => {
+    (page: number, cursor?: string | null) => {
       update((next) => {
+        if (cursorParam) { if (cursor) next.set(cursorParam, cursor); else next.delete(cursorParam); }
         if (page > 1) next.set('page', String(page));
         else next.delete('page');
       }, false);
     },
-    [update],
+    [update, cursorParam],
   );
 
   const setPerPage = useCallback(
@@ -238,6 +245,7 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
 
   return {
     params,
+    pageCursor: cursorParam ? searchParams.get(cursorParam) ?? undefined : undefined,
     key,
     search,
     setSearch,

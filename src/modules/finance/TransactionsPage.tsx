@@ -1,5 +1,5 @@
-import { SpaceTime } from '@/components/common/SpaceTime';
 import { formatLedgerDescription } from '@/lib/format';
+import { Timestamp } from '@/components/common/Timestamp';
 import { TransactionCorrection } from './TransactionCorrection';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -8,16 +8,17 @@ import { ArrowDownLeft, ArrowUpRight, Download, Eye, Receipt } from 'lucide-reac
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Button, Card, PageHead, StatCard } from '@/components/ui';
 import { ServerTable } from '@/components/common/ServerTable';
+import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf, saveFile } from '@/lib/http';
-import { formatDateTime, formatDay, formatMoney, formatWallClock } from '@/lib/format';
+import { formatDay, formatMoney } from '@/lib/format';
 import financeStyles from './Transactions.module.css';
 import styles from '../bookings/Bookings.module.css';
-import { financeApi, financeKeys } from './api';
+import { LEDGER_STATUS, financeApi, financeKeys, ledgerStatus } from './api';
 import { Movements } from './SniffBankPage';
 import type { LedgerRow } from './api';
 
@@ -74,10 +75,10 @@ export default function TransactionsPage() {
     setExporting(false);
   };
 
-  const description: ColumnDef<LedgerRow> = {key:'description',label:'Description',wrap:true,render:r=><span className={styles.statusCell}><strong>{formatLedgerDescription(r.description)}</strong>{r.created_at && !liability && <><small>{formatDateTime(r.created_at)}</small><SpaceTime text={r.created_space_time} /></>}</span>};
+  const description: ColumnDef<LedgerRow> = {key:'description',label:'Description',wrap:true,render:r=><span className={styles.statusCell}><strong>{formatLedgerDescription(r.description)}</strong>{r.created_at && !liability && <small>{<Timestamp value={r.created_at} />}</small>}</span>};
   const columns: ColumnDef<LedgerRow>[] = liability ? [
     {key:'booking',label:'Booking ID',render:r=>r.booking?.id ? <Link to={'/bookings/'+r.booking.id}>{r.booking.code}</Link> : r.booking?.code || '—'}, description,
-    {key:'created_at',label:'Date',sortable:true,render:r=>r.created_at ? <>{formatDateTime(r.created_at)}<SpaceTime text={r.created_space_time} /></> : '—'},
+    {key:'created_at',label:'Date',sortable:true,render:r=>r.created_at ? <Timestamp value={r.created_at} /> : '—'},
     {key:'amount_cents',label:'Total amount',sortable:true,align:'right',render:r=>formatMoney(r.amount_cents)},
     {key:'liability_cents',label:'Liability amount',align:'right',render:r=>formatMoney(r.liability_cents)},
   ] : [
@@ -87,7 +88,7 @@ export default function TransactionsPage() {
     {key:'balance_cents',label:'Balance',align:'right',render:r=>formatMoney(r.balance_cents)},
     {key:'booking_date',label:'Booking Date',sortable:true,render:r=><span className={styles.statusCell}>{r.booking_date ? formatDay(r.booking_date) : '—'}{r.booking?.id && <Link to={'/bookings/'+r.booking.id}>#{r.booking.code}</Link>}</span>},
     {key:'host',label:'User',render:r=>r.host ? <Link to={'/customers/'+r.host.id}>{r.host.name}</Link> : '—'},
-    {key:'paid',label:'Status',render:r=><span className={styles.statusCell}><Badge tone={r.paid?'success':r.reversed?'neutral':'warning'}>{r.paid?'Paid':r.reversed?'Reversed':'Unpaid'}</Badge>{r.paid && r.paid_at && <><small>{formatWallClock(r.paid_at)}</small><SpaceTime text={r.paid_space_time} /></>}</span>},
+    {key:'paid',label:'Status',render:r=><span className={styles.statusCell}><Badge tone={ledgerStatus(r).tone} dot>{ledgerStatus(r).label}</Badge>{r.paid && r.paid_at && <small>{<Timestamp value={r.paid_at} wall />}</small>}</span>},
   ];
   const rowActions: RowActionDef<LedgerRow>[] = [{ key: 'booking', label: 'Open the booking', icon: <Eye size={16} aria-hidden="true" />, show: (r) => Boolean(r.booking && r.booking.id), to: (r) => `/bookings/${r.booking?.id}` }];
 
@@ -116,13 +117,13 @@ export default function TransactionsPage() {
       {guestView ? <Movements ledgerColumns /> : <>
       {list.data ? (
         <div className={financeStyles.figures} role="group" aria-label="Transaction totals">
-          <StatCard label="Transactions" value={list.data.total.toLocaleString('en-AU')} icon={<Receipt size={18} />} />
+          <StatCard label="Transactions" value={list.data.total.toLocaleString('en-AU')} icon={<Receipt size={18} />} tone="info" />
           <StatCard label="Credits" value={formatMoney(list.data.summary.credits_cents)} icon={<ArrowDownLeft size={18} />} tone="success" />
-          <StatCard label="Debits" value={formatMoney(list.data.summary.debits_cents)} icon={<ArrowUpRight size={18} />} />
+          <StatCard label="Debits" value={formatMoney(list.data.summary.debits_cents)} icon={<ArrowUpRight size={18} />} tone="danger" />
         </div>
       ) : null}
       <div className={styles.filters}>
-        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Booking number, details, host name, email or ID" label="Search transactions" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Booking number, details, host name, email or ID" label="Search transactions" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(LEDGER_STATUS)} />} />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -143,6 +144,7 @@ export default function TransactionsPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
+          rowTone={(r) => ledgerStatus(r).tone}
           emptyTitle="No transactions"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}
           onClearFilters={() => {

@@ -1,21 +1,23 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import type { Badge as BadgeValue, ColumnDef, Entity, Id, ListResult, RowActionDef, SortOrder } from '@/types';
+import type { Badge as BadgeValue, ColumnDef, Entity, Id, ListResult, ServerPagination, RowActionDef, RowTone, SortOrder } from '@/types';
 import { useAuth } from '@/context/useAuth';
 import { Badge } from '@/components/ui';
-import { formatDateTime, formatDay, formatMoney, formatNumber } from '@/lib/format';
-import { DateTimeStack } from './DateTimeStack';
+import { formatDay, formatMoney, formatNumber } from '@/lib/format';
+import { Timestamp } from './Timestamp';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EmptyState, ErrorState, TableSkeletonRows } from './States';
+import { ListScrollCue } from './PageScrollCue';
 import { Pagination } from './Pagination';
+import { useScrollHint } from '@/hooks/useScrollHint';
 import { RowActionsMenu } from './RowActionsMenu';
 import styles from './ServerTable.module.css';
 
 export interface ServerTableProps<TRow extends Entity> {
   columns: ColumnDef<TRow>[];
-  result: ListResult<TRow> | undefined;
+  result: (Pick<ListResult<TRow>, 'rows' | 'page' | 'per_page'> & { pagination?: ServerPagination<number | null>; total?: number | null; total_pages?: number | null }) | undefined;
   isLoading: boolean;
   isFetching?: boolean;
   error: unknown;
@@ -41,6 +43,13 @@ export interface ServerTableProps<TRow extends Entity> {
   onClearFilters?: () => void;
   /** Hidden column keys (role-wise or user-chosen). */
   hiddenColumns?: ReadonlySet<string>;
+  /**
+   * A row's status colour (owner, 3 Dec 2026): the row is tinted with it across its whole width and
+   * carries a bar at its start. Give it the colour of the row's status badge, and put a `RowLegend`
+   * of the list's statuses in the toolbar so the colours are explained; colour is never the only
+   * sign, the badge says the status in words. A list without a status leaves it out.
+   */
+  rowTone?: (row: TRow) => RowTone | null | undefined;
 }
 
 function cellValue<TRow extends Entity>(row: TRow, column: ColumnDef<TRow>, zone?: string): ReactNode {
@@ -55,7 +64,8 @@ function cellValue<TRow extends Entity>(row: TRow, column: ColumnDef<TRow>, zone
     case 'date':
       return formatDay(raw as string);
     case 'datetime':
-      return <DateTimeStack text={formatDateTime(raw as string, zone)} />;
+      /* Every list's date opens the same conversion card (owner, 4 Dec 2026). */
+      return <Timestamp value={raw as string} zone={zone} stack />;
     case 'boolean':
       return raw === true || raw === '1' || raw === 1 ? 'Yes' : 'No';
     case 'badge': {
@@ -97,10 +107,14 @@ export function ServerTable<TRow extends Entity>({
   hasActiveFilters = false,
   onClearFilters,
   hiddenColumns,
+  rowTone,
 }: ServerTableProps<TRow>) {
   const { can } = useAuth();
   const [pending, setPending] = useState<{ action: RowActionDef<TRow>; row: TRow } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { viewport, scrollRef, direction, indicatorRef, scroll } = useScrollHint<HTMLElement>();
+  const firstRowId = result?.rows[0]?.id;
+  useLayoutEffect(() => { if (viewport) viewport.scrollTop = 0; }, [viewport, result?.page, result?.per_page, firstRowId, sortBy, sortOrder]);
 
   const visible = columns.filter((c) => !hiddenColumns?.has(c.key));
   const actions = rowActions.filter((a) => !a.permission || can(a.permission as `${string}.${string}`));
@@ -136,12 +150,15 @@ export function ServerTable<TRow extends Entity>({
     <div className={styles.wrap} aria-busy={initialLoad || isFetching || undefined}>
       {initialLoad && <span className="visually-hidden" role="status">Loading rows…</span>}
       {isFetching && result ? <div className={styles.refetchBar} aria-hidden="true" /> : null}
-      <div className={styles.scroll}>
+      <div className={styles.recordArea} data-scroll-surface="">
+      {/* A named section is the native region: the rows scroll sideways inside it and the keyboard can reach them. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The named scroll region must support keyboard scrolling even when its cells have no controls. */}
+      <section ref={scrollRef} className={styles.scroll} tabIndex={0} aria-label="Table rows">
         <table className={styles.table}>
           <thead>
             <tr>
               {selectable ? (
-                <th className={styles.checkCell}>
+                <th scope="col" className={styles.checkCell}>
                   <input
                     type="checkbox"
                     aria-label="Select all rows on this page"
@@ -162,6 +179,8 @@ export function ServerTable<TRow extends Entity>({
                 return (
                   <th
                     key={column.key}
+                    data-column={column.key}
+                    scope="col"
                     style={{ width: column.width, textAlign: column.align ?? 'left' }}
                     aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
                   >
@@ -177,8 +196,8 @@ export function ServerTable<TRow extends Entity>({
                 );
               })}
               {actions.length ? (
-                <th className={styles.actionsHead}>
-                  <span className="visually-hidden">Actions</span>
+                <th scope="col" className={styles.actionsHead}>
+                  <span className={styles.actionsLabel}>Actions</span>
                 </th>
               ) : null}
             </tr>
@@ -207,16 +226,17 @@ export function ServerTable<TRow extends Entity>({
             ) : (
               rows.map((row) => {
                 const selected = selectedIds?.has(row.id) ?? false;
+                const tone = rowTone?.(row) ?? undefined;
                 const rowLink = rowTo?.(row);
                 return (
-                  <tr key={row.id} className={`${styles.row} ${selected ? styles.rowSelected : ''}`}>
+                  <tr key={row.id} className={selected ? `${styles.row} ${styles.rowSelected}` : styles.row} data-row-tone={tone}>
                     {selectable ? (
                       <td className={styles.checkCell}>
                         <input type="checkbox" aria-label={`Select row ${row.id}`} checked={selected} onChange={() => onToggleSelect?.(row.id)} />
                       </td>
                     ) : null}
                     {visible.map((column, index) => (
-                      <td key={column.key} style={{ textAlign: column.align ?? 'left' }} className={column.wrap ? styles.wrapCell : styles.cell}>
+                      <td key={column.key} data-column={column.key} data-kind={column.type} style={{ textAlign: column.align ?? 'left' }} className={column.wrap ? styles.wrapCell : styles.cell}>
                         {index === 0 && rowLink && !column.render && column.type !== 'link' ? (
                           <Link to={rowLink} className={styles.rowLink}>
                             {cellValue(row, column, zone)}
@@ -249,10 +269,14 @@ export function ServerTable<TRow extends Entity>({
             )}
           </tbody>
         </table>
+      </section>
+      <ListScrollCue
+        direction={direction}
+        indicatorRef={indicatorRef}
+        onClick={scroll}
+        footer={result && <Pagination pagination={result.pagination} onPage={onPage} onPerPage={onPerPage} />}
+      />
       </div>
-      {result ? (
-        <Pagination page={result.page} perPage={result.per_page} total={result.total} totalPages={result.total_pages} onPage={onPage} onPerPage={onPerPage} totalIsCapped={result.total_is_capped === true} />
-      ) : null}
       {pending ? (
         <ConfirmDialog
           open
