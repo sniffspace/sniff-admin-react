@@ -10,7 +10,7 @@ import { toast } from '@/hooks/useToast';
 import { BookingPriceSummary } from './BookingPriceSummary';
 import { bookingsApi, bookingKeys } from './api';
 import type { CreditTarget, LedgerSide, RefundBookingBody, RefundQuote } from './api';
-import { Wallet, Landmark, ArrowRight } from 'lucide-react';
+import { Wallet, Landmark, ArrowRight, Gift } from 'lucide-react';
 import styles from './RefundBooking.module.css';
 
 type Side = 'guest' | 'host';
@@ -22,6 +22,8 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
   const client = useQueryClient();
   const lock = useRef(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  /* What goes back onto each booking's gift card, by booking id; the card's own share is suggested on the opened booking. */
+  const [cardDrafts, setCardDrafts] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   const [review, setReview] = useState<RefundBookingBody | null>(null);
   const [error, setError] = useState('');
@@ -31,12 +33,13 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
     amount: (b.id === id && !b[side].recorded ? b[side].amount / 100 : 0).toFixed(2),
     direction: side === 'guest' ? 'c' : 'd', description: b[side].description,
   };
+  const cardDraft = (b: RefundQuote['bookings'][number]): string => cardDrafts[b.id] ?? (b.id === id && b.gift_card && !b.gift_card.missing ? b.gift_card.amount / 100 : 0).toFixed(2);
   const prepare = (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
     const entries: RefundBookingBody['entries'] = {};
     for (const b of quote.bookings) {
-      const entry: { guest?: LedgerSide; host?: LedgerSide } = {};
+      const entry: { guest?: LedgerSide; host?: LedgerSide; gift_card?: { amount_cents: number } } = {};
       for (const side of sides) {
         const value = draft(b, side);
         if (b[side].recorded || !value.amount.trim()) continue;
@@ -47,9 +50,17 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
         if (side === 'guest' && value.direction === 'd' && cents > b.guest.balance) { setError('The guest wallet has insufficient funds for this debit.'); return; }
         entry[side] = { last_row_id: b[side].last_row_id, amount_cents: cents, direction: value.direction, description: value.description.trim() };
       }
-      if (entry.guest || entry.host) entries[b.id] = entry;
+      const card = b.gift_card;
+      const cardValue = card && !card.missing ? cardDraft(b).trim() : '';
+      if (card && cardValue) {
+        if (!/^\d{1,9}(\.\d{1,2})?$/.test(cardValue)) { setError('Enter a dollar amount with up to two decimal places.'); return; }
+        const cents = Math.round(Number(cardValue) * 100);
+        if (cents > card.amount) { setError(`Only ${formatMoney(card.amount)} can go back onto the gift card for booking #${b.code}.`); return; }
+        if (cents) entry.gift_card = { amount_cents: cents };
+      }
+      if (entry.guest || entry.host || entry.gift_card) entries[b.id] = entry;
     }
-    if (!Object.keys(entries).length) { setError('Enter an amount for the guest wallet or host earnings.'); return; }
+    if (!Object.keys(entries).length) { setError(quote.bookings.some(b => b.gift_card && !b.gift_card.missing) ? 'Enter an amount for the guest wallet, host earnings or the gift card.' : 'Enter an amount for the guest wallet or host earnings.'); return; }
     if (!reason.trim() || /[<>]/.test(reason)) { setError('Enter a reason without angle brackets.'); return; }
     setReview({ entries, reason: reason.trim() });
   };
@@ -59,10 +70,10 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
     try {
       const saved = await save.mutateAsync(review);
       await Promise.all([bookingKeys.all, ['transactions'], ['finance'], ['dashboard']].map(queryKey => client.invalidateQueries({ queryKey })));
-      const receipt = saved.bookings.flatMap(b => sides.flatMap(side => {
+      const receipt = saved.bookings.flatMap(b => [...sides.flatMap(side => {
         const entry = b[side];
         return entry ? ['#' + b.code + ' ' + title[side] + ' ' + (entry.type === 'c' ? '+' : '\u2212') + formatMoney(entry.amount_cents)] : [];
-      }));
+      }), ...(b.gift_card ? ['#' + b.code + ' Gift card +' + formatMoney(b.gift_card.amount_cents)] : [])]);
       toast.success('Refund recorded', receipt.join(' \u00b7 '));
       close();
     } catch (err) {
@@ -92,6 +103,7 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
   return <>{error ? <p role="alert">{error}</p> : null}{review ? <div className={styles.form}>
     {quote.bookings.filter(b => review.entries[b.id]).map(b => <section key={b.id} className={styles.review}><h3>Booking #{b.code}</h3>
       {sides.map(side => { const entry = review.entries[b.id]?.[side]; const movement = changes.get(b.id + side); return entry && movement ? <div key={side} className={styles.reviewRow}><strong>{title[side]} · {entry.direction === 'c' ? 'Credit' : 'Debit'} {formatMoney(entry.amount_cents)}</strong><p>{entry.description}</p><p className={styles.hint}>Balance {formatMoney(movement.before)} → {formatMoney(movement.after)}</p></div> : null; })}
+      {(review.entries[b.id]?.gift_card?.amount_cents ?? 0) > 0 && b.gift_card ? <div className={styles.reviewRow}><strong>Gift card · Back onto the card {formatMoney(review.entries[b.id]?.gift_card?.amount_cents ?? 0)}</strong><p>The card shows {formatMoney(b.gift_card.used_cents)} used now, {formatMoney(b.gift_card.used_cents - (review.entries[b.id]?.gift_card?.amount_cents ?? 0))} after.</p></div> : null}
     </section>)}<p>Reason · {review.reason}</p>
     <div className={styles.footer}><Button variant="secondary" disabled={save.isPending} onClick={() => setReview(null)}>Back to edit</Button> <Button variant="primary" loading={save.isPending} onClick={post}>Confirm refund</Button></div>
   </div> : <form onSubmit={prepare} className={styles.form}>
@@ -103,6 +115,7 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
         <dl className={styles.refundDue}>
           <div><dt>Remaining guest refund</dt><dd>{formatMoney(b.guest.amount)}</dd></div>
           <div><dt>Remaining host debit</dt><dd>{formatMoney(b.host.amount)}</dd></div>
+          {b.gift_card ? <div><dt>Remaining gift card share</dt><dd>{formatMoney(b.gift_card.amount)}</dd></div> : null}
         </dl>
       </section>
       <div className={styles.accounts}>{sides.map(side => {
@@ -112,13 +125,22 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
           <p className={styles.balance}>Current balance <strong>{formatMoney(b[side].balance)}</strong></p>
           {Boolean(b[side].posted_cents) && <p className={styles.hint}>{side === 'guest' ? 'Already credited' : 'Already deducted'} {formatMoney(b[side].posted_cents!)}</p>}
           {b[side].credits?.map((credit, index, credits) => <Button key={credit.id} variant="secondary" size="sm" onClick={() => onDebit({ side, row: credit.id, bookingId: b.id })}>Debit {formatMoney(credit.amount_cents)} credit{credits.length > 1 ? ` (${index + 1} of ${credits.length})` : ''}</Button>)}
+          {b[side].note ? <p className={styles.hint}>{b[side].note}</p> : null}
           {b[side].recorded ? <p>Already recorded for this booking.</p> : <>
             <div className={styles.fields}><Field label="Entry type">{({ id: inputId }) => <select id={inputId} className={selectClassName} value={value.direction} onChange={e => change({ direction: e.target.value as Draft['direction'] })}><option value="c">Credit</option><option value="d" disabled={side === 'guest' && Boolean(b.guest.credits?.length)}>Debit</option></select>}</Field>
             <Field label="Amount ($)" error={fieldError === 'entries.' + b.id + '.' + side + '.amount_cents' ? error : undefined}>{({ id: inputId }) => <input id={inputId} className={inputClassName} inputMode="decimal" maxLength={12} value={value.amount} onChange={e => change({ amount: e.target.value })} />}</Field>
             </div><Field label="Ledger description">{({ id: inputId }) => <input id={inputId} className={inputClassName} value={value.description} maxLength={255} onChange={e => change({ description: e.target.value })} />}</Field>
           </>}
         </fieldset>;
-      })}</div></section>)}
+      })}</div>
+      {b.gift_card ? <fieldset className={styles.account}><legend><Gift size={17} aria-hidden="true" />Gift card</legend>
+        {b.gift_card.missing ? <p>The gift card this booking used no longer exists, so its share cannot be put back here.</p> : <>
+          <p className={styles.balance}>Paid by this card <strong>{formatMoney(b.gift_card.share_cents)}</strong></p>
+          {b.gift_card.restored_cents > 0 && <p className={styles.hint}>Already back on the card {formatMoney(b.gift_card.restored_cents)}</p>}
+          <p className={styles.hint}>This part goes back onto the card, never into the wallet. The card shows {formatMoney(b.gift_card.used_cents)} used.</p>
+          <Field label="Back onto the card ($)">{({ id: inputId }) => <input id={inputId} className={inputClassName} inputMode="decimal" maxLength={12} value={cardDraft(b)} onChange={e => setCardDrafts(prev => ({ ...prev, [b.id]: e.target.value }))} />}</Field>
+        </>}
+      </fieldset> : null}</section>)}
     <Field label="Reason" required>{({ id: inputId }) => <textarea id={inputId} className={textareaClassName} required maxLength={255} rows={2} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
     <div className={styles.footer}><Button variant="secondary" onClick={close}>Close</Button><Button variant="primary" type="submit" iconRight={<ArrowRight size={16} />}>Review refund</Button></div>
   </form>}</>;

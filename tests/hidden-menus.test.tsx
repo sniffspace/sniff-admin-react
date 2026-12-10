@@ -16,8 +16,9 @@ describe('hidden menus', () => {
   it('the sidebar shows every group, even with every permission', () => {
     const groups = buildNav(everything).map((s) => s.group);
     expect(new Set(groups)).toEqual(new Set(['Overview', 'People', 'Listings', 'Bookings', 'Finance', 'Reports', 'Communication', 'Marketing', 'System']));
-    /* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu. */
-    expect(buildNav(everything).find((s) => s.group === 'Marketing')?.items.map((i) => i.key)).toEqual(['discounts', 'giftCards', 'alerts', 'media']);
+    /* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu. Owner, 8 Dec 2026:
+       the Page manager joins them as "Pages", the words and pictures of the app's 21 pages. */
+    expect(buildNav(everything).find((s) => s.group === 'Marketing')?.items.map((i) => i.key)).toEqual(['discounts', 'giftCards', 'alerts', 'media', 'pages']);
   });
 
   it('System shows Activity logs only: the rest stays out of the menu (owner, 26 Nov and 5 Dec)', () => {

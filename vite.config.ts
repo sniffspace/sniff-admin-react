@@ -1,7 +1,8 @@
 import { fileURLToPath, URL } from 'node:url';
-import { loadEnv } from 'vite';
+import { createLogger, loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { apiProxy } from './vite.api-proxy';
 
 /* Short, readable CSS-module class names */
 function hash(input: string): string {
@@ -18,6 +19,8 @@ export default defineConfig(({ mode }) => {
 
   const proxyTarget =
     env.VITE_DEV_API_PROXY || 'http://localhost:3004';
+  // CHANGE-3402: while node-admin starts, a clear 503 and one short line, not a stack trace per request.
+  const logger = createLogger();
 
   const basePath = env.VITE_BASE_PATH || '/';
 
@@ -49,15 +52,9 @@ export default defineConfig(({ mode }) => {
       strictPort: false,
 
       proxy: {
-        '/api': {
-          target: proxyTarget,
-          changeOrigin: true,
-        },
+        '/api': apiProxy(proxyTarget, logger),
 
-        '/health': {
-          target: proxyTarget,
-          changeOrigin: true,
-        },
+        '/health': apiProxy(proxyTarget, logger),
       },
     },
 

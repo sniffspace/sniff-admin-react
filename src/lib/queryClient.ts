@@ -49,16 +49,45 @@ export function pendingRefetch(query: PendingQuery): number | false {
   return n > PENDING_REFETCH_MAX ? false : PENDING_REFETCH_MS;
 }
 
+/* Owner, 9 Dec 2026 (CHANGE-3402): while node-admin is starting, the dev proxy answers 503 "api_starting"
+   (vite.api-proxy.ts). A read then waits for the server - asked again every second, about ten seconds in
+   all - instead of showing "Could not load data". */
+export const API_STARTING_RETRY_MAX = 10;
+export const API_STARTING_RETRY_MS = 1_000;
+
+/** Whether a failure is the dev proxy saying the admin server has not started listening yet. */
+const isApiStarting = (error: unknown): boolean => error instanceof ApiError && error.type === 'api_starting';
+
 /* A read that failed because there was no server, or because the server fell
    over, is worth one more try. A 4xx is the server's considered answer and is
    not retried; neither is a timeout - it already waited 20 s. */
-function shouldRetry(failureCount: number, error: unknown): boolean {
+/**
+ * Whether a failed read is asked again.
+ *
+ * @param failureCount - How many times this read has failed before this failure.
+ * @param error - What it failed with.
+ * @returns True to ask again.
+ */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (isApiStarting(error)) return failureCount < API_STARTING_RETRY_MAX;
   if (failureCount >= 1) return false;
   if (error instanceof ApiError) {
     if (error.isNetworkError) return true;
     return error.status >= 500;
   }
   return false;
+}
+
+/**
+ * How long to wait before asking again: a second while the admin server is starting, otherwise React Query's
+ * own doubling (1 s, 2 s, 4 s and so on, at most 30 s), as before.
+ *
+ * @param failureCount - How many times this read has failed so far.
+ * @param error - What it failed with.
+ * @returns The wait in milliseconds.
+ */
+export function retryDelay(failureCount: number, error: unknown): number {
+  return isApiStarting(error) ? API_STARTING_RETRY_MS : Math.min(1_000 * 2 ** failureCount, 30_000);
 }
 
 export function createQueryClient(): QueryClient {
@@ -84,6 +113,7 @@ export function createQueryClient(): QueryClient {
         refetchOnWindowFocus: false,
         refetchInterval: pendingRefetch,
         retry: shouldRetry,
+        retryDelay,
       },
       mutations: {
         /* A save is not idempotent from the browser's point of view. A failed

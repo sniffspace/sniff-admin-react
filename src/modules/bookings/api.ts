@@ -335,8 +335,8 @@ export interface HostCreditDescription {
 export interface HostCreditPreview {
   booking: { id: number; code: string; space_id: number; space_name: string; status: string };
   host: { id: number; balance_cents: number; last_row_id: number };
-  /** The app's own host share, and the booking's total as the ceiling. */
-  amount: { proposed_cents: number; max_cents: number; paid_cents: number };
+  /** The host's share less what the host already holds for this visit, the share itself, and the booking's total as the ceiling. */
+  amount: { proposed_cents: number; share_cents?: number; held_cents?: number; held_unclear?: boolean; max_cents: number; paid_cents: number };
   descriptions: HostCreditDescription[];
   already_credited: { row_id: number; amount_cents: number; description: string; created_date: string } | null;
   guest_untouched: boolean;
@@ -357,8 +357,11 @@ export type CancelSettlementMode = 'none' | 'guest_credit' | 'host_debit_guest_c
 /** Server-quoted ledger changes for one visit in the cancellation. */
 export interface CancelOnlyTarget {
   wallet_credit_cents: number | null;
+  /** A gift card's share of the refund, which goes back onto the card, never into the wallet. */
+  gift_card_cents?: number | null;
   host_debit_cents: number | null;
   guest_credit_note?: string | null;
+  gift_card_note?: string | null;
   host_debit_note?: string | null;
   id: number;
   code: string;
@@ -380,6 +383,9 @@ export interface CancelOnlyPreview {
   bookings: CancelOnlyTarget[];
   moves_money: boolean;
   sends_nothing: boolean;
+  /** Who is emailed that the booking is cancelled, and whether sending is switched off right now. */
+  emails_to?: ('guest' | 'host')[];
+  emails_blocked?: boolean;
 }
 
 export interface CancelOnlyResult {
@@ -388,7 +394,9 @@ export interface CancelOnlyResult {
   automatic_credit: boolean;
   side: CancelSide;
   moved_money: boolean;
-  bookings: { id: number; code: string; was: string; log_row: number; replaced_completed_row: boolean }[];
+  /** What happened to the cancellation emails, in the server's words. */
+  email_note?: string;
+  bookings: { id: number; code: string; was: string; log_row: number; replaced_completed_row: boolean; gift_card_cents?: number }[];
 }
 
 /** One side of a refund: how much, which way, and the words written onto the ledger. */
@@ -401,12 +409,14 @@ export interface LedgerSide {
 
 export type CreditTarget = { side: 'guest' | 'host'; row: number; bookingId?: number };
 export interface DebitQuote { credit_cents: number; debited_cents: number; remaining_cents: number; balance_cents: number; max_cents: number; description: string }
-interface RefundQuoteSide { account_id?: number; last_row_id?: number; posted_cents?: number; credits?: { id: number; amount_cents: number }[]; balance: number; amount: number; recorded: boolean; description: string }
-export interface RefundQuote { bookings: { id: number; code: string; total_cents: number; fee_cents: number; price_summary: CustomerPriceSummary; guest: RefundQuoteSide; host: RefundQuoteSide }[] }
+interface RefundQuoteSide { account_id?: number; last_row_id?: number; posted_cents?: number; credits?: { id: number; amount_cents: number }[]; balance: number; amount: number; recorded: boolean; description: string; share_cents?: number; held_cents?: number; unclear?: boolean; note?: string | null }
+/** A gift card's part of the refund: it goes back onto the card, never into the wallet. */
+export interface RefundGiftCard { id: number; share_cents: number; restored_cents: number; used_cents: number; amount: number; missing: boolean }
+export interface RefundQuote { bookings: { id: number; code: string; total_cents: number; fee_cents: number; price_summary: CustomerPriceSummary; guest: RefundQuoteSide; host: RefundQuoteSide; gift_card?: RefundGiftCard | null }[] }
 export interface RefundBookingBody {
   reason: string;
-  /** Keyed by booking row id; a side left out is not written at all. */
-  entries: Record<string, { guest?: LedgerSide; host?: LedgerSide }>;
+  /** Keyed by booking row id; a side left out is not written at all. gift_card puts money back onto the card. */
+  entries: Record<string, { guest?: LedgerSide; host?: LedgerSide; gift_card?: { amount_cents: number } }>;
 }
 
 export interface RefundBookingResult {
@@ -415,6 +425,7 @@ export interface RefundBookingResult {
     code: string;
     guest: { row_id: number; type: 'c' | 'd'; amount_cents: number; balance_cents: number; description: string } | null;
     host: { row_id: number; type: 'c' | 'd'; amount_cents: number; description: string } | null;
+    gift_card?: { id: number; amount_cents: number } | null;
   }[];
 }
 

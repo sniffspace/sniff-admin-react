@@ -58,6 +58,8 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'alerts', label: 'Space alerts', path: '/marketing/space-alerts', group: 'Marketing', permission: 'alerts.view', icon: 'BellRing' },
   /* The old admin's "Media" (its newsroom module): the press items on the app's News room page (owner, 30 Nov 2026). */
   { key: 'media', label: 'Media', path: '/marketing/media', group: 'Marketing', permission: 'media.view', icon: 'Newspaper' },
+  /* Page manager (owner, 8 Dec 2026): the words, section switches and pictures of 21 app pages, changed without an app release. */
+  { key: 'pages', label: 'Pages', path: '/marketing/pages', group: 'Marketing', permission: 'pages.view', icon: 'FileText' },
 
   { key: 'chat', label: 'Chat', path: '/communication/chat', group: 'Communication', permission: 'chat.view', icon: 'MessagesSquare' },
   /* Chat is back in the menu (owner, 28 Nov 2026). The sending screen stays out of it for now,

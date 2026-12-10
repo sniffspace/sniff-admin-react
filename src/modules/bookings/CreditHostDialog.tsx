@@ -10,6 +10,7 @@ import { messageOf } from '@/lib/http';
 import { formatMoney, moneyTyping } from '@/lib/format';
 import danger from '@/components/common/DangerDialog.module.css';
 import { bookingKeys, bookingsApi, toCents } from './api';
+import { hostShareHint } from './hostShareHint';
 
 const NO_ANGLE = /[<>]/;
 const OWN = '__own__';
@@ -124,7 +125,7 @@ export function CreditHostDialog({ open, bookingId, code, onClose, onDebit, pric
             <Field
               label="Credit ($)"
               required
-              hint={`Suggested credit: ${formatMoney(d.amount.proposed_cents)} (80% of the booking total).`}
+              hint={hostShareHint(d.amount)}
               error={tried ? amountError ?? undefined : undefined}
             >
               {({ id, describedBy, invalid }) => (

@@ -1,0 +1,164 @@
+/* The app's own page, framed the way a browser shows it (Pages, 8 Dec 2026). */
+.frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 0;
+}
+.window {
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-2xl);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-md);
+}
+.window[data-device='phone'] {
+  border-radius: 28px;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-subtle);
+}
+.dots {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.address strong {
+  color: var(--color-text-primary);
+  font-weight: var(--fw-medium);
+}
+.tag {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-50);
+  color: var(--color-text-link);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.barButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+.barButton svg {
+  flex-shrink: 0;
+}
+.barButton:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+.barButton:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.viewport {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-bg-surface);
+}
+.viewport iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: var(--color-bg-surface);
+}
+.loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  background: var(--color-bg-surface);
+}
+.loading span {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--color-bg-subtle) 0%, var(--color-bg-hover) 50%, var(--color-bg-subtle) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s var(--ease-out) infinite;
+}
+.loading span:nth-child(1) {
+  height: 38%;
+}
+.loading span:nth-child(2) {
+  width: 60%;
+  height: 24px;
+}
+.loading span:nth-child(3) {
+  width: 80%;
+  height: 16px;
+}
+.hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (max-width: 640px) {
+  .openLabel {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading span {
+    animation: none;
+  }
+}

@@ -89,7 +89,7 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
       const many = result.bookings.length > 1;
       toast.success(
         many ? `${result.bookings.length} bookings cancelled` : `Booking #${result.bookings[0]?.code ?? code} cancelled`,
-        result.settlement_note || (result.moved_money ? 'The ledger has been updated.' : 'Refunds, credits and debits can be recorded manually.'),
+        [result.settlement_note || (result.moved_money ? 'The ledger has been updated.' : 'Refunds, credits and debits can be recorded manually.'), result.email_note].filter(Boolean).join(' '),
       );
       for (const queryKey of [bookingKeys.all, ['dashboard'], ...(result.moved_money ? [['transactions'], ['finance'], ['dashboard-income']] : [])]) {
         void queryClient.invalidateQueries({ queryKey });
@@ -187,6 +187,12 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
                         <dt>Guest wallet credit{b.guest_credit_note && <small className={styles.settlementNote}>{b.guest_credit_note}</small>}</dt>
                         <dd>{formatMoney(b.wallet_credit_cents)}</dd>
                       </div>
+                      {(b.gift_card_cents ?? 0) > 0 || b.gift_card_note ? (
+                        <div>
+                          <dt>Back onto the gift card{b.gift_card_note && <small className={styles.settlementNote}>{b.gift_card_note}</small>}</dt>
+                          <dd>{formatMoney(b.gift_card_cents ?? 0)}</dd>
+                        </div>
+                      ) : null}
                       {mode === 'host_debit_guest_credit' && (
                         <div>
                           <dt>Host earnings debit{b.host_debit_note && <small className={styles.settlementNote}>{b.host_debit_note}</small>}</dt>
@@ -199,6 +205,14 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
                 </li>
               ))}
             </ul>
+
+            {p.emails_to?.length ? (
+              <p className={styles.whoSub}>
+                {p.emails_blocked
+                  ? 'Sending is switched off, so the guest and the host will not be emailed.'
+                  : 'The guest and the host will each be emailed that the booking is cancelled.'}
+              </p>
+            ) : null}
 
             <Field
               label="Reason"

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import styles from './Field.module.css';
 
 export interface FieldProps {
-  label: string;
+  /** The words of the label; may carry a visually hidden part for screen readers. */
+  label: ReactNode;
   /** The control; receives the generated id via the render prop. */
   children: (ids: { id: string; describedBy: string | undefined; invalid: boolean }) => ReactNode;
   hint?: string;

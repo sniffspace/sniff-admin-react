@@ -31,7 +31,7 @@ const RECORD = (o: Record<string, unknown> = {}) => ({
 const PREVIEW = (o: Record<string, unknown> = {}) => ({
   booking: { id: 46486, code: '50046486', space_id: 565, space_name: 'Specialist dog training lab', status: '4' },
   host: { id: 6953, balance_cents: 544800, last_row_id: 44331 },
-  amount: { proposed_cents: 1800, max_cents: 2300, paid_cents: 2300 },
+  amount: { proposed_cents: 1800, share_cents: 1800, held_cents: 0, max_cents: 2300, paid_cents: 2300 },
   descriptions: [
     { key: 'credited_cancelation', seen: '2026-09-30', text: 'Cancellation credit for booking #50046486' },
     { key: 'amount_credited', seen: '2026-09-29', text: 'Credit for booking #50046486' },
@@ -123,7 +123,8 @@ describe('Credit the host dialog', () => {
     const dialog = await open();
     const amount = (await within(dialog).findByLabelText(/^Credit \(\$\)/)) as HTMLInputElement;
     expect(amount.value).toBe('18.00');
-    expect(within(dialog).getByText(/Suggested credit: \$18\.00/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Suggested credit: $18.00. The host’s share of this booking is $18.00 (its total less the guest booking fee, the commission and any discount the host carries).')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/80%/)).toBeNull();
     const description = within(dialog).getByLabelText(/^Description/) as HTMLTextAreaElement;
     expect(description.value).toBe('Cancellation credit for booking #50046486');
     const wording = within(dialog).getByLabelText('Wording') as HTMLSelectElement;
@@ -218,5 +219,25 @@ describe('Credit the host dialog', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Credit the host' }));
     expect(await screen.findByText('The host was not credited')).toBeInTheDocument();
     expect(await screen.findByText(/look again before crediting/)).toBeInTheDocument();
+  });
+});
+
+describe('The suggested host credit explains itself', () => {
+  it('a host already paid its share is suggested $0.00, and told why', async () => {
+    const { hostShareHint } = await import('@/modules/bookings/hostShareHint');
+    expect(hostShareHint({ proposed_cents: 0, share_cents: 1800, held_cents: 1800 }))
+      .toBe('Suggested credit: $0.00. The host’s share of this booking is $18.00 (its total less the guest booking fee, the commission and any discount the host carries), and the host already holds $18.00 for it.');
+  });
+  it('an older answer without the share still reads correctly', async () => {
+    const { hostShareHint } = await import('@/modules/bookings/hostShareHint');
+    expect(hostShareHint({ proposed_cents: 2400 })).toBe('Suggested credit: $24.00. The host’s share of this booking is $24.00 (its total less the guest booking fee, the commission and any discount the host carries).');
+  });
+});
+
+describe('A shared friend code whose completion credit cannot be placed', () => {
+  it('suggests nothing and says why', async () => {
+    const { hostShareHint } = await import('@/modules/bookings/hostShareHint');
+    expect(hostShareHint({ proposed_cents: 0, share_cents: 1800, held_cents: 0, held_unclear: true }))
+      .toBe('No credit is suggested: the host’s completion credit under this shared friend code cannot be matched to this visit. Check the host’s earnings before crediting.');
   });
 });

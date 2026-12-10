@@ -179,6 +179,46 @@ describe('Cancel booking with optional wallet credit', () => {
     expect(screen.queryByText('Could not load data')).toBeNull();
   });
 
+  it('a gift card booking shows the card’s share going back onto the card, beside the wallet credit', async () => {
+    handler = (method, path) => (method === 'GET' && path === '/bookings/47062/cancel-booking'
+      ? ok(PREVIEW({ bookings: [TARGET({ wallet_credit_cents: 5000, gift_card_cents: 2500 })] }))
+      : undefined);
+    const dialog = await open();
+    await within(dialog).findByText('#50047062');
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Credit guest only' }));
+    expect(within(dialog).getByText('Guest wallet credit').nextElementSibling).toHaveTextContent('$50.00');
+    expect(within(dialog).getByText('Back onto the gift card').nextElementSibling).toHaveTextContent('$25.00');
+  });
+
+  it('a booking without a gift card shows no gift card line', async () => {
+    const dialog = await open();
+    await within(dialog).findByText('#50047062');
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Credit guest only' }));
+    expect(within(dialog).queryByText('Back onto the gift card')).toBeNull();
+  });
+
+  it('says plainly whether the guest and the host will be emailed', async () => {
+    handler = (method, path) => (method === 'GET' && path === '/bookings/47062/cancel-booking' ? ok(PREVIEW({ emails_to: ['guest', 'host'], emails_blocked: true })) : undefined);
+    let dialog = await open();
+    expect(await within(dialog).findByText('Sending is switched off, so the guest and the host will not be emailed.')).toBeInTheDocument();
+    cleanup();
+    handler = (method, path) => (method === 'GET' && path === '/bookings/47062/cancel-booking' ? ok(PREVIEW({ emails_to: ['guest', 'host'], emails_blocked: false })) : undefined);
+    dialog = await open();
+    expect(await within(dialog).findByText('The guest and the host will each be emailed that the booking is cancelled.')).toBeInTheDocument();
+  });
+
+  it('after cancelling, the toast also says what happened to the emails', async () => {
+    handler = (method, path) => (method === 'POST' && path === '/bookings/47062/cancel-booking'
+      ? ok({ side: 'guest', moved_money: false, settlement_note: 'Refunds, credits and debits can be recorded manually.', email_note: 'The guest and the host have been emailed.',
+        bookings: [{ id: 47062, code: '50047062', was: '1', log_row: 501, replaced_completed_row: false }] })
+      : undefined);
+    const dialog = await open();
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'For the guest' }));
+    await userEvent.type(within(dialog).getByLabelText(/^Reason/), 'Yard flooded');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel booking' }));
+    expect(await screen.findByText('Refunds, credits and debits can be recorded manually. The guest and the host have been emailed.')).toBeInTheDocument();
+  });
+
   it('a refusal from the server is shown and nothing is claimed', async () => {
     handler = (method, path) =>
       method === 'POST' && path === '/bookings/47062/cancel-booking'
