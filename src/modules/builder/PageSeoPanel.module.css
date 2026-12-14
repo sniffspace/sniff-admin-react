@@ -1,0 +1,42 @@
+.panel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.panel fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.panel legend {
+  margin-bottom: 10px;
+  font-weight: 650;
+}
+.field {
+  display: grid;
+  gap: 5px;
+  font-size: 0.875rem;
+}
+.field input,
+.field textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.field textarea {
+  resize: vertical;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.footer small {
+  flex: 1 1 170px;
+  color: var(--color-text-muted);
+}

@@ -1,9 +1,12 @@
 # Single-page app on Apache: a real file is served as-is; any other path inside
 # the admin answers index.html so react-router can show the right screen.
 # A path that is not an admin route still 404s INSIDE the app (not a 200 page).
+# No RewriteBase: the relative "index.html" then means the one in THIS folder, so the
+# same file works at the domain root and in a sub-folder (staging: /sniff-admin-react/).
+# "RewriteBase /" sent every deep link to the domain's own /index.html. If the folder is
+# ever reached through an Apache Alias, set RewriteBase to that Alias path instead.
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteBase /
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]

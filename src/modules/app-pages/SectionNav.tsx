@@ -42,7 +42,7 @@ const LayerEntry = memo(function LayerEntry({ field, section, entry, index, sele
   }, [selected]);
   return (
     <li>
-      <button ref={row} type="button" className={`${styles.layer} ${styles.layerDeep} ${problem ? styles.layerProblem : ''}`} aria-current={selected ? 'true' : undefined} onClick={() => onSelect({ kind: 'entry', section, path: field.path, id: entry._id })}>
+      <button ref={row} data-entry-id={entry._id} data-entry-path={field.path} type="button" className={`${styles.layer} ${styles.layerDeep} ${problem ? styles.layerProblem : ''}`} aria-current={selected ? 'true' : undefined} onClick={() => onSelect({ kind: 'entry', section, path: field.path, id: entry._id })}>
         <span className={styles.layerText}>{name}</span>
         {problem ? <span className="visually-hidden"> (to fix)</span> : null}
       </button>
@@ -70,7 +70,7 @@ function sameLayer(a: LayerSectionProps, b: LayerSectionProps): boolean {
   return [a.section.switch.path, ...a.section.fields.map((field) => field.path)].every((path) => a.values[path] === b.values[path]);
 }
 
-const LayerSection = memo(function LayerSection({ section, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
+export const LayerSection = memo(function LayerSection({ section, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
   const picked = within(selection, section.id);
   const shown = values[section.switch.path] !== false;
   const toFix = section.fields.reduce((count, field) => count + problemsUnder(problems, field.path).length, 0);

@@ -263,7 +263,7 @@ describe('problems named before anything is sent', () => {
     expect(selectionOfPath(page, values, `${BODY}/1`)).toEqual({ kind: 'field', section: 'intro_section', path: BODY });
     expect(selectionOfPath(page, values, TITLE)).toEqual({ kind: 'field', section: 'value_section', path: TITLE });
     expect(selectionOfPath(page, values, 'sections/intro_section/enabled')).toEqual({ kind: 'section', section: 'intro_section' });
-    expect(selectionOfPath(page, values, 'page/mobile_header_title')).toEqual({ kind: 'page' });
+    expect(selectionOfPath(page, values, 'page/mobile_header_title')).toEqual({ kind: 'field', section: '', path: 'page/mobile_header_title' });
     expect(selectionOfPath(page, values, 'note')).toEqual({ kind: 'page' });
     expect(selectionOfPath(page, values, 'sections/gone/data/title')).toBeNull();
   });

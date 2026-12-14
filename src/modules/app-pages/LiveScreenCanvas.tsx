@@ -1,0 +1,96 @@
+import type { HomeCardSelection } from './nativeDesign';
+import type { CellChange } from '../builder/tableCells';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppFrame } from './AppFrame';
+import type { AppPage } from './api';
+import { withoutIds } from './listOps';
+import { currentOf, isChanged, type Device, type Value, type Values } from './pageParts';
+import { liveChange, liveTargets, type LiveTarget } from './liveTargets';
+
+type Props = {
+  src: string;
+  page: AppPage;
+  device: Device;
+  values: Values;
+  onSelect: (path: string) => void;
+  onText: (path: string, value: Value) => void;
+  history?:{side:'before'|'after';ids:string[]};reveal?:string;
+  onCell?:(edit:CellChange)=>void;
+  onHomeCard?:(card:HomeCardSelection)=>void;
+  onInsert?:(mode:string)=>void;
+  onAction?:(path:string,action:string,x:number,y:number)=>void;
+  onInspect?: (path:string)=>void;
+  onPicture?: (target: LiveTarget, file: File) => void;
+};
+
+/** Displays a real visitor route and sends its unsaved field changes to that frame only. */
+export function LiveScreenCanvas({ src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onInsert,onAction, reveal,history }: Props) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(0);
+  const origin = new URL(src).origin;
+  const original = useMemo(() => currentOf(page), [page]);
+  const payload = useMemo(() => {
+    const targets = liveTargets(page, values);
+    const fields = Object.entries(values)
+      .filter(([path, value]) => isChanged(value, original[path]))
+      .map(([path, value]) => ({ path, value: Array.isArray(value) ? withoutIds(value) : value }));
+    return { type: 'sniff:screen-fields', key: page.key, fields, targets,history };
+  }, [original, page, values,history]);
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
+      if (event.data?.type === 'sniff:screen-ready') {
+        setReady((n) => n + 1);
+        return;
+      }
+      if(history)return;
+      if(event.data?.type==='sniff:table-cell' && typeof event.data.id==='string'){onCell?.(event.data);return;}
+      const card=event.data?.card;
+      if(event.data?.type==='sniff:home-card' && page.key==='home' && typeof card?.name==='string' && typeof card.image === 'string' && /^(locations_section|activity_section|stats_section)\.[a-z0-9_-]{1,120}$/.test(card.key)){onHomeCard?.(card);return;}
+      if(event.data?.type==='sniff:screen-action' && typeof event.data.path==='string'){
+        const bounds=frame.current!.getBoundingClientRect();const scale=bounds.width/(frame.current!.offsetWidth||1);
+        onAction?.(event.data.path,event.data.action,bounds.left+Number(event.data.x||0)*scale,bounds.top+Number(event.data.y||0)*scale);return;
+      }
+      if(event.data?.type==='sniff:builder-add' && typeof event.data.id==='string'){onInsert?.('block:'+event.data.id);return;}
+      if(event.data?.type==='sniff:canvas-insert'){onInsert?.(event.data.mode);return;}
+      if(event.data?.type==='sniff:screen-inspect' && typeof event.data.path==='string') {onInspect?.(event.data.path);return;}
+      const target = payload.targets.find((t) => t.path === event.data?.path);
+      if (!target) return;
+      if (event.data.type === 'sniff:screen-picture' && target.kind === 'picture' && event.data.file instanceof File) onPicture?.(target,event.data.file);
+      if (event.data.type === 'sniff:screen-select') onSelect(target.path);
+      if (event.data.type === 'sniff:screen-text' && typeof event.data.value === 'string') {
+        const updated = liveChange(values, target, event.data.value, event.data.format === 'html' ? 'html' : 'text');
+        if (updated !== undefined) onText(target.field, updated);
+      }
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [origin, onSelect, onText, onPicture, onInspect, onHomeCard,onCell,onInsert,onAction, page.key,payload.targets, values,history]);
+  useEffect(() => {
+    if (ready) frame.current?.contentWindow?.postMessage(payload, origin);
+  }, [origin, payload, ready]);
+  useEffect(()=>{if(!ready||!reveal)return;const timer=setTimeout(()=>frame.current?.contentWindow?.postMessage({type:'sniff:reveal-layer',id:reveal},origin),160);return()=>clearTimeout(timer);},[reveal,origin,ready]);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    const timer = window.setTimeout(() => setLate(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+  return (
+    <>
+      {late && !ready && (
+        <p role="status">
+          The visitor app has not connected for live editing. Check its app address and allowed admin origin.
+        </p>
+      )}
+      <AppFrame
+        src={history?src+(src.includes('?')?'&':'?')+'builder_history=1':src}
+        device={device}
+        title={page.name + ' live editor'}
+        frameRef={frame}
+        liveEdit
+        onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'sniff:screen-hello' }, origin)}
+      />
+    </>
+  );
+}

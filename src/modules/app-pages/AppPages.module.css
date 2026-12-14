@@ -300,6 +300,15 @@
   opacity: 0.4;
   cursor: default;
 }
+/* CHANGE-3417: the formatted-text tools are 36 px for a mouse; a finger gets the admin's 44 px. The bar
+   already wraps, so the larger buttons take a second row on a phone instead of spilling out. */
+@media (pointer: coarse) {
+  .tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .toolGap {
   width: 1px;
   height: 20px;

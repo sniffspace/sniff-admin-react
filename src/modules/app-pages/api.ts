@@ -27,6 +27,8 @@ export interface AppPageDraftSummary extends AppPageVersionSummary {
 
 /** One row of the list. */
 export interface AppPageRow {
+  in_bin?:boolean;
+  editor?: 'native' | 'blocks';
   /** The page's number in the Page manager's list (1 to 21). */
   id: number;
   key: string;
@@ -85,7 +87,7 @@ export interface AppPageField extends Shown<string> {
 /** One key of a list's entries: a card's title, a row's picture, a step's link address. */
 export interface AppPageListKey {
   key: string;
-  kind: 'text' | 'picture' | 'icon' | 'link' | 'number' | 'paragraphs';
+  kind: 'text' | 'picture' | 'icon' | 'choice' | 'link' | 'number' | 'paragraphs';
   label: string;
   format?: 'text' | 'html';
   required: boolean;
@@ -128,10 +130,11 @@ export interface AppPageListField {
   entry: string;
   /** Things with several keys, paragraphs of HTML, or a legal text's blocks. */
   of: 'object' | 'text' | 'block';
+  format?: 'html';
   /** True when the app expects exactly these entries in this order: only their words and pictures change. */
   fixed: boolean;
   min: number;
-  max: number;
+  max: number | null;
   keys?: AppPageListKey[];
   locked: boolean;
   lock_reason: string | null;
@@ -181,6 +184,8 @@ export interface AppPageHistoryRow {
   published_date: string | null;
 }
 export interface AppPage {
+  builder_layout?: {current: string; start: string};
+  picture_sizes?: Record<string, { width: number; height: number }>;
   key: string;
   name: string;
   group: string;
@@ -237,11 +242,11 @@ export const appPagesApi = {
   discard: (key: string, draftToken: string) => http.post<{ draft_token: string }>(`/pages/${encodeURIComponent(key)}/discard`, { draft_token: draftToken }),
   restore: (key: string, draftToken: string, version: number) =>
     http.post<{ draft_token: string; edit_count: number; left_out: number }>(`/pages/${encodeURIComponent(key)}/restore`, { draft_token: draftToken, version }),
-  picture: (key: string, path: string, file: File) => {
+  picture: (key: string, path: string, file: File, onUploadProgress?:(value:number|null)=>void) => {
     const data = new FormData();
     data.append('path', path);
     data.append('file', file);
-    return http.post<AppPagePicture>(`/pages/${encodeURIComponent(key)}/picture`, data, { quiet: true });
+    return http.post<AppPagePicture>(`/pages/${encodeURIComponent(key)}/picture`, data, { quiet: true,timeoutMs:120000,onUploadProgress });
   },
 };
 

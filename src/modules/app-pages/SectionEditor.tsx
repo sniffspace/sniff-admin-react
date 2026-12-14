@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { CanvasSelectionContext } from './selection-focus';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Lock, Plus, RotateCcw, X } from 'lucide-react';
 import { Button, inputClassName } from '@/components/ui';
@@ -9,6 +10,8 @@ import { EntryPanel, LINK_HINT, PictureControl, RichControl, TextControl } from 
 import type { EditorActions } from './EntryEditor';
 import { blankBlock, blankEntry, htmlToParagraphs, insertAfter, withIds, wordsOf } from './listOps';
 import type { LocalBlock, LocalEntry } from './listOps';
+import {InspectorTabs} from '../builder/InspectorTabs';
+import { layerName, type Design } from './nativeDesign';
 import { entryName, isHtmlField, isList, listCurrent, manyOf, oneOf, short } from './pageParts';
 import type { Problems, Selection, Value, Values } from './pageParts';
 import shared from './AppPages.module.css';
@@ -19,6 +22,11 @@ import styles from './PageBuilder.module.css';
    address, or one entry of a list. Every change shows on the canvas straight away. */
 
 export interface PropertiesPanelProps {
+  setFieldVisibility?:(path:string,shown:boolean)=>void;
+  onBack?:()=>void;
+  design?:Design;
+  updateStyle?:(id:string,style:Record<string,unknown>)=>void;
+  openBlock?:(id:string)=>void;
   page: AppPage;
   values: Values;
   problems: Problems;
@@ -66,7 +74,7 @@ interface FieldPanelProps {
 }
 
 /** The form for one word, picture or link address. */
-function FieldPanel({ field, value, problem, locked, actions, onChange }: FieldPanelProps) {
+export function FieldPanel({ field, value, problem, locked, actions, onChange }: FieldPanelProps) {
   const set = (next: string) => onChange(field.path, next);
   // The formatted editor keeps its own copy while typing; it starts again when words are put in from outside it.
   const [restarts, setRestarts] = useState(0);
@@ -93,11 +101,13 @@ function FieldPanel({ field, value, problem, locked, actions, onChange }: FieldP
         <PictureControl
           label={field.label}
           name={value}
+          originalName={String(field.value)}
           url={actions.pictureUrl(value, field)}
           error={problem}
           lockReason={field.lock_reason}
           actions={actions}
           onFile={locked ? undefined : (file) => actions.onPicture(field.path, field.path, file, set)}
+          onRemove={!locked && value?()=>set(''):undefined}
           onReset={!locked && value !== field.current ? () => set(field.current) : undefined}
         />
         {stale}
@@ -168,9 +178,10 @@ function SectionPanel({ section, values, problems, actions, onChange, onSelect }
               );
             }
             const list = (Array.isArray(value) ? value : []) as (LocalEntry | LocalBlock)[];
-            const canAdd = !section.locked && !field.locked && !field.fixed && list.length < field.max;
+            const canAdd = !section.locked && !field.locked && !field.fixed && (field.max === null || list.length < field.max);
+            const source = (list.at(-1) ?? field.value[0]) as LocalEntry | undefined;
             const add = () => {
-              const made = field.of === 'block' ? blankBlock('paragraph') : list.length ? blankEntry(field, list[list.length - 1] as LocalEntry) : null;
+              const made = field.of === 'block' ? blankBlock('paragraph') : source ? blankEntry(field, source) : null;
               if (!made) return;
               onChange(field.path, insertAfter(list, null, made) as Value);
               onSelect({ kind: 'entry', section: section.id, path: field.path, id: made._id });
@@ -182,7 +193,7 @@ function SectionPanel({ section, values, problems, actions, onChange, onSelect }
                   <p>
                     {field.label} ({list.length})
                   </p>
-                  {canAdd && (field.of === 'block' || list.length) ? (
+                  {canAdd && (field.of === 'block' || source) ? (
                     <Button size="sm" icon={<Plus size={16} aria-hidden="true" />} disabled={actions.busy} onClick={add}>
                       Add a {field.of === 'block' ? 'paragraph' : oneOf(field)}
                     </Button>
@@ -229,7 +240,7 @@ function PagePanel({ page, values, problems, note, actions, onNote, onChange }: 
   return (
     <>
       <p className={styles.intro}>Choose any part of the page, on the page itself or in Layers, to change it. Your changes are kept as a draft; the app shows them only after you publish.</p>
-      {(page.page_fields ?? []).map((field) => (
+      {(page.page_fields ?? []).filter(field => !field.path.startsWith('page/managed_content/text/seo_')).map((field) => (
         <FieldPanel key={field.path} field={field} value={String(values[field.path] ?? '')} problem={problems[field.path]} locked={field.locked} actions={actions} onChange={onChange} />
       ))}
       <div className={fieldStyles.field}>
@@ -268,8 +279,9 @@ function PagePanel({ page, values, problems, note, actions, onNote, onChange }: 
  * @param {PropertiesPanelProps} props - The page, its values, the part chosen and what changing it calls.
  * @returns {JSX.Element} The panel.
  */
-export function PropertiesPanel({ page, values, problems, selection, note, actions, onNote, onChange, onSelect, onClose }: PropertiesPanelProps) {
+export function PropertiesPanel({ page, values, problems, selection, note, actions, onNote, onChange, onSelect, onClose, onBack, design,updateStyle,openBlock,setFieldVisibility }: PropertiesPanelProps) {
   const body = useRef<HTMLDivElement>(null);
+  const fromCanvas = useContext(CanvasSelectionContext);
   const chosen = selection.kind === 'entry' ? `${selection.path}#${selection.id}` : selection.kind === 'field' ? selection.path : selection.kind === 'section' ? `section:${selection.section}` : 'page';
   const last = useRef(chosen);
   // Choosing a part puts the cursor in its first box, so it can be typed in straight away. Not when the
@@ -277,19 +289,25 @@ export function PropertiesPanel({ page, values, problems, selection, note, actio
   useEffect(() => {
     if (last.current === chosen) return undefined;
     last.current = chosen;
+    if (fromCanvas) return undefined;
     const frame = requestAnimationFrame(() => {
       // A part opened because it has a problem starts in the box to fix.
       const box = body.current;
       (box?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? box?.querySelector<HTMLElement>('input:not([type="file"]):not([type="checkbox"]):not(:disabled), textarea:not(:disabled), [contenteditable="true"]'))?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [chosen]);
+  }, [chosen, fromCanvas]);
 
   const section = selection.kind === 'page' ? undefined : page.sections.find((item) => item.id === selection.section);
   const field = section && (selection.kind === 'field' || selection.kind === 'entry') ? section.fields.find((item) => item.path === selection.path) : undefined;
   let title = 'Page settings';
   let where = page.name;
   let form: ReactNode = <PagePanel page={page} values={values} problems={problems} note={note} actions={actions} onNote={onNote} onChange={onChange} />;
+  const pageField = selection.kind === 'field' && !selection.section ? page.page_fields?.find(item => item.path === selection.path) : undefined;
+  if (pageField) {
+    title = pageField.label;
+    form = <FieldPanel field={pageField} value={String(values[pageField.path] ?? '')} problem={problems[pageField.path]} locked={pageField.locked} actions={actions} onChange={onChange} />;
+  }
   if (section) {
     title = section.label;
     where = 'Section';
@@ -327,7 +345,7 @@ export function PropertiesPanel({ page, values, problems, selection, note, actio
         where = `${section.label} · ${field.label}, ${index + 1} of ${entries.length}`;
         form = (
           <EntryPanel
-            field={listField}
+            field={selection.property && listField.keys?.some(key=>key.key===selection.property) ? {...listField,keys:listField.keys.filter(key=>key.key===selection.property)} : listField}
             list={entries}
             entry={entry}
             index={index}
@@ -340,8 +358,15 @@ export function PropertiesPanel({ page, values, problems, selection, note, actio
       }
     }
   }
+  let visibilityPath = selection.kind === 'field' ? selection.path : '';
+  if(selection.kind==='entry'){
+    const rows=values[selection.path];
+    const index=Array.isArray(rows)?rows.findIndex(row=>typeof row!=='string' && row._id===selection.id):-1;
+    if(index>=0) visibilityPath=selection.path+'/'+index+(selection.property?'/'+selection.property:'');
+  }
   return (
     <aside className={styles.properties} aria-label="Properties">
+      {onBack && <Button size="sm" variant="ghost" onClick={onBack}>← Back to Layers</Button>}
       <div className={styles.propsHead}>
         <div>
           <h2 className={styles.propsTitle}>{title}</h2>
@@ -352,7 +377,9 @@ export function PropertiesPanel({ page, values, problems, selection, note, actio
         </Button>
       </div>
       <div ref={body} className={styles.propsBody}>
-        {form}
+        {design && setFieldVisibility && visibilityPath && <label className={styles.switchRow}><input role="switch" type="checkbox" checked={!design.hiddenFields?.includes(visibilityPath)} onChange={e=>setFieldVisibility(visibilityPath,e.target.checked)}/> Show on page</label>}
+        {design && (selection.kind === 'page' || selection.kind === 'section') && <label className={styles.settingTarget}>Edit settings for<select value={selection.kind==='page'?'page':selection.section} onChange={e=>{const id=e.target.value;if(id==='page')onSelect({kind:'page'});else if(page.sections.some(s=>s.id===id))onSelect({kind:'section',section:id});else openBlock?.(id);}}><option value="page">Page settings</option>{design.order.filter(id=>!design.hidden.includes(id)).map(id=>{const native=page.sections.find(s=>s.id===id);const custom=design.blocks.find(n=>n.id===id);return <option key={id} value={id}>{design.names[id]||native?.label||(custom?layerName(custom):id)}</option>;})}</select></label>}
+        {design&&section&&updateStyle&&selection.kind==='section'?<InspectorTabs key={section.id} layer={{id:section.id,type:'section',v:1,style:design.styles[section.id]}} advanced={false} change={layer=>updateStyle(section.id,layer.style??{})}>{form}</InspectorTabs>:form}
       </div>
     </aside>
   );

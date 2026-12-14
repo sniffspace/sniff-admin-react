@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
+import {RevisionHistory} from '../builder/RevisionHistory';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
@@ -139,7 +140,8 @@ export default function AppPageDetailPage() {
     enabled: valid,
   });
   const [confirm, setConfirm] = useState<null | 'publish' | 'discard' | { version: number }>(null);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const location = useLocation();
+  const [tab, setTab] = useState<Tab | null>(location.state?.showDraftPreview === true ? 'content' : null);
   const [mode, setMode] = useState<Mode>('draft');
   const [device, setDevice] = useState<Device>('computer');
   const tabsId = useId();
@@ -488,6 +490,7 @@ export default function AppPageDetailPage() {
             title="History"
             description="Every version that was published. Restoring one makes a draft from it; the app changes only when you publish."
           >
+            {can('builder.view')&&<RevisionHistory pageKey={page.key} name={page.name} native={page} src={page.preview?.app_url}/>}
             <ul className={styles.history}>
               {page.history.map((row) => (
                 <li key={row.version} className={styles.historyRow}>

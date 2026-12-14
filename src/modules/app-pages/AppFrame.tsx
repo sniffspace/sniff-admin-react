@@ -15,16 +15,17 @@ export const APP_WINDOW: Record<Device, { width: number; height: number }> = {
 };
 
 /**
- * The address the frame opens: the same page with page_frame=1, which the app reads as "the page alone",
- * without the site's header and footer (owner, 8 Dec 2026: they are not part of what is edited here).
+ * Opens the full visitor page and enables editor messages only on the editing canvas.
  *
  * @param {string} src - The page's address.
- * @returns {string} The address with page_frame=1, or the address unchanged when it cannot be read.
+ * @param liveEdit - Whether this frame accepts unsaved draft updates.
+ * @returns The full visitor address, including any existing draft ticket.
  */
-function frameAddress(src: string): string {
+function frameAddress(src: string, liveEdit: boolean): string {
   try {
     const url = new URL(src);
-    url.searchParams.set('page_frame', '1');
+    if (liveEdit) url.searchParams.set('builder_edit', '1');
+    else url.searchParams.delete('page_frame');
     return url.toString();
   } catch {
     return src;
@@ -58,9 +59,10 @@ function shownAddress(src: string): { host: string; path: string } {
  * @param {() => void} [props.onLoad] - Told each time the app's page has loaded.
  * @returns {JSX.Element} The framed page.
  */
-export function AppFrame({ src, device, title, tag, frameRef, onLoad }: { src: string; device: Device; title: string; tag?: string; frameRef?: Ref<HTMLIFrameElement>; onLoad?: () => void }) {
+export function AppFrame({ src, device, title, tag, frameRef, onLoad, liveEdit = false }: { src: string; device: Device; title: string; tag?: string; liveEdit?: boolean; frameRef?: Ref<HTMLIFrameElement>; onLoad?: () => void }) {
   const holder = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
+  const [height, setHeight] = useState(600);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const size = APP_WINDOW[device];
@@ -68,17 +70,22 @@ export function AppFrame({ src, device, title, tag, frameRef, onLoad }: { src: s
   useEffect(() => {
     const element = holder.current;
     if (!element) return undefined;
-    const measure = () => setRoom(element.clientWidth);
+    const measure = () => {
+      setRoom(element.clientWidth);
+      setHeight(Math.max(360, window.innerHeight - element.getBoundingClientRect().top - 90));
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => observer.disconnect();
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
 
   // Never wider than the space, never larger than the window itself; unknown space (a test) shows it as it is.
   // The window's border takes two pixels of the space.
   const scale = room > 2 ? Math.min(1, (room - 2) / size.width) : 1;
+  const frameHeight = liveEdit && device === 'computer' ? Math.max(size.height, Math.floor(height / scale)) : size.height;
   const frameKey = `${src}#${reloads}`;
   const loading = loadedSrc !== frameKey;
   const address = shownAddress(src);
@@ -106,13 +113,13 @@ export function AppFrame({ src, device, title, tag, frameRef, onLoad }: { src: s
             <span className={styles.srOnly}> (opens a new tab)</span>
           </a>
         </div>
-        <div className={styles.viewport} style={{ width: Math.round(size.width * scale), height: Math.round(size.height * scale) }}>
+        <div className={styles.viewport} style={{ width: Math.round(size.width * scale), height: Math.round(frameHeight * scale) }}>
           <iframe
             key={frameKey}
             ref={frameRef}
-            src={frameAddress(src)}
+            src={frameAddress(src, liveEdit)}
             title={title}
-            style={{ width: size.width, height: size.height, transform: scale === 1 ? undefined : `scale(${scale})` }}
+            style={{ width: size.width, height: frameHeight, transform: scale === 1 ? undefined : `scale(${scale})` }}
             onLoad={() => {
               setLoadedSrc(frameKey);
               onLoad?.();

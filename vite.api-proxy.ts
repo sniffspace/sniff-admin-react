@@ -9,6 +9,7 @@
 // seconds. Every other proxy error still goes to Vite's own handler, as before. Only vite.config.ts
 // uses this: the built admin talks to its API directly and never meets this proxy.
 import type { Logger, ProxyOptions } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const API_STARTING_TYPE = 'api_starting';
 export const API_STARTING_MESSAGE = 'The admin server is starting. Please try again in a moment.';
@@ -38,12 +39,12 @@ export function isRefused(error: unknown): boolean {
  * @param res - What Vite hands the error listener: the response, or a socket for a WebSocket.
  * @returns True when the answer was sent.
  */
-function answerStarting(res: unknown): boolean {
+function answerStarting(res: unknown, exhausted = false): boolean {
   const out = res as Partial<ResponseLike> | null | undefined;
   if (!out || typeof out.writeHead !== 'function' || out.headersSent || out.writableEnded) return false;
   (out as ResponseLike)
     .writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '1' })
-    .end(JSON.stringify({ success: '0', message: API_STARTING_MESSAGE, type: API_STARTING_TYPE, data: {} }));
+    .end(JSON.stringify({ success: '0', message: exhausted ? 'The admin server is unavailable. Try again when it is running.' : API_STARTING_MESSAGE, type: exhausted ? 'api_offline' : API_STARTING_TYPE, data: {} }));
   return true;
 }
 
@@ -60,11 +61,30 @@ export function apiProxy(target: string, logger: Pick<Logger, 'warn'>): ProxyOpt
     target,
     changeOrigin: true,
     configure(proxy) {
+      const attempts = new WeakMap<ServerResponse, number>();
       // Vite adds its own error listener after this one, and that listener always prints the stack;
       // a refused connection is answered here and not passed on, so it never reaches it.
       const emit = proxy.emit.bind(proxy) as (event: string | symbol, ...args: unknown[]) => boolean;
       proxy.emit = ((event: string | symbol, ...args: unknown[]) => {
-        if (event === 'error' && isRefused(args[0]) && answerStarting(args[2])) {
+        if (event === 'error' && isRefused(args[0])) {
+          const req = args[1] as IncomingMessage;
+          const res = args[2] as ServerResponse;
+          const read = (req?.method === 'GET' || req?.method === 'HEAD') && !req.headers?.['transfer-encoding'] && !Number(req.headers?.['content-length']);
+          const count = res ? attempts.get(res) ?? 0 : 0;
+          if (read && res && typeof res.writeHead === 'function' && !res.headersSent && !res.writableEnded) {
+            if (res.destroyed) return true;
+            if (count < 5) {
+              attempts.set(res, count + 1);
+              const onClose = () => clearTimeout(timer);
+              const timer = setTimeout(() => {
+                res.off('close', onClose);
+                if (!res.destroyed && !res.writableEnded) proxy.web(req, res, { target, changeOrigin: true });
+              }, Math.min(250 * 2 ** count, 4000));
+              res.once('close', onClose);
+              return true;
+            }
+          }
+          if (!answerStarting(res, read && count >= 5)) return emit(event, ...args);
           const now = Date.now();
           if (now - lastReport >= REPORT_EVERY_MS) {
             lastReport = now;

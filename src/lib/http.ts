@@ -73,6 +73,7 @@ export function url(path: string): string {
 export type ParamValue = string | number | boolean | undefined | null | ReadonlyArray<string | number>;
 
 export interface RequestOptions {
+  onUploadProgress?: (percent:number|null)=>void;
   /** Query's own signal, so a superseded or unmounted request is cancelled. */
   signal?: AbortSignal;
   /** Appended as a query string; `undefined`, `null` and `''` are dropped; arrays repeat the key. */
@@ -131,6 +132,25 @@ function isEnvelope(value: unknown): value is Envelope<unknown> {
   );
 }
 
+/** Sends multipart data with browser-reported progress, using the normal response and session handling. */
+function uploadWithProgress(method:string,address:string,body:FormData,headers:HeadersInit,signal:AbortSignal,progress:(percent:number|null)=>void):Promise<Response>{
+  return new Promise((resolve,reject)=>{
+    if(signal.aborted){reject(signal.reason);return;}
+    const xhr=new XMLHttpRequest();
+    const abort=()=>xhr.abort();
+    xhr.open(method,address);
+    new Headers(headers).forEach((value,name)=>xhr.setRequestHeader(name,value));
+    xhr.upload.onprogress=e=>progress(e.lengthComputable && e.total>0?Math.round(100*e.loaded/e.total):null);
+    xhr.upload.onload=()=>progress(100);
+    xhr.onload=()=>resolve(new Response(xhr.status===204?null:xhr.responseText,{status:xhr.status}));
+    xhr.onerror=()=>reject(new Error(NETWORK_MESSAGE));
+    xhr.onabort=()=>reject(signal.reason??new DOMException('Aborted','AbortError'));
+    xhr.onloadend=()=>signal.removeEventListener('abort',abort);
+    signal.addEventListener('abort',abort,{once:true});
+    xhr.send(body);
+  });
+}
+
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   const isMultipart = typeof FormData !== 'undefined' && body instanceof FormData;
   const mutation = method !== 'GET';
@@ -141,7 +161,8 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   const requestToken = session.token;
   let response: Response;
   try {
-    response = await fetch(url(withParams(path, options.params)), {
+    const address=url(withParams(path,options.params));
+    response = isMultipart && options.onUploadProgress ? await uploadWithProgress(method,address,body as FormData,authHeaders(false,requestToken),signal,options.onUploadProgress) : await fetch(address, {
       method,
       headers: authHeaders(body !== undefined && !isMultipart, requestToken),
       body: body === undefined ? undefined : isMultipart ? (body as FormData) : JSON.stringify(body),

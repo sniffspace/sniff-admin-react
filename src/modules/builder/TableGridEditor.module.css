@@ -1,0 +1,48 @@
+.editor {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.scroll table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.scroll caption {
+  text-align: left;
+  padding: 8px;
+  font-weight: 650;
+}
+.scroll td,
+.scroll th {
+  padding: 3px;
+  border: 1px solid var(--color-border-subtle);
+}
+.scroll th {
+  background: var(--color-bg-app);
+  font-size: 0.8rem;
+}
+.scroll textarea {
+  display: block;
+  min-width: 7rem;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  font: inherit;
+  padding: 5px;
+  resize: vertical;
+}
+.scroll textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}

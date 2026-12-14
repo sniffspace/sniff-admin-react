@@ -186,14 +186,14 @@ describe('Pages', () => {
     const frame = screen.getByTitle('About Us with the draft, on a computer');
     expect(frame.tagName).toBe('IFRAME');
     // The frame shows the page alone (no site header or footer); the address bar and the link give the whole page.
-    expect(frame).toHaveAttribute('src', `${drafted}&page_frame=1`);
+    expect(frame).toHaveAttribute('src', drafted);
     // The app's own page, not the admin's drawing of it.
     expect(screen.queryByRole('region', { name: 'Top banner' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('href', drafted);
     expect(screen.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('rel', 'noopener noreferrer');
     await userEvent.click(screen.getByRole('button', { name: 'In the app now' }));
-    expect(screen.getByTitle('About Us as the app shows it now, on a computer')).toHaveAttribute('src', `${live}?page_frame=1`);
+    expect(screen.getByTitle('About Us as the app shows it now, on a computer')).toHaveAttribute('src', live);
     await userEvent.click(screen.getByRole('button', { name: 'Phone' }));
     const phone = screen.getByTitle('About Us as the app shows it now, on a phone');
     expect(phone).toHaveStyle({ width: '390px' });

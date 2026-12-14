@@ -118,7 +118,7 @@ const saved = () => calls.filter((call) => call.method === 'PUT').map((call) => 
 const properties = () => within(screen.getByRole('complementary', { name: 'Properties' }));
 const layers = () => within(screen.getByRole('navigation', { name: 'Layers' }));
 const canvasPart = (name: string | RegExp) => screen.getByRole('button', { name, pressed: false });
-const opened = async () => screen.findByRole('heading', { level: 1, name: 'Editing: About Us' });
+const opened = async () => screen.findByRole('heading', { level: 1, name: 'About Us' });
 
 describe('Pages builder', () => {
   it('opens on the page drawn as the app lays it out, starting from the draft; formatted words are cleaned; the page settings hold the note', async () => {
@@ -253,6 +253,32 @@ describe('Pages builder', () => {
     // Plain words need no editor, so none is left running.
     await userEvent.click(canvasPart('Heading: 1. About'));
     await waitFor(() => expect(editors()).toBe(0));
+  });
+
+  // BUG-3416: on a phone the form is a sheet, and Layers a slide-over. Hiding either while it held the
+  // keyboard dropped the focus on the page body, so the next Tab started again from the top of the admin.
+  it('closing the phone sheet gives the keyboard back to the part that was chosen', async () => {
+    mount();
+    await opened();
+    await userEvent.click(canvasPart('Heading: 1. About'));
+    await userEvent.click(properties().getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Heading: 1. About', pressed: true })));
+  });
+
+  it('choosing in the Layers slide-over puts the keyboard on the chosen part, even one with no box to type in', async () => {
+    mount();
+    await opened();
+    await userEvent.click(screen.getByRole('button', { name: 'Layers', expanded: false }));
+    await userEvent.click(layers().getByRole('button', { name: /^Page text/ }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Section: Page text', pressed: true })));
+    expect(screen.getByRole('button', { name: 'Layers', expanded: false })).toBeInTheDocument();
+  });
+
+  it('a part chosen on the page that opens a box still puts the cursor in that box', async () => {
+    mount();
+    await opened();
+    await userEvent.click(canvasPart('Heading: 1. About'));
+    await waitFor(() => expect(document.activeElement).toBe(properties().getByRole('textbox', { name: 'Heading' })));
   });
 
   it('a part left empty is named under its own box before anything is sent: its part is opened and the box gets the focus', async () => {

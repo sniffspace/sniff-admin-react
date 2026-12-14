@@ -43,8 +43,9 @@ const MediaPage = lazy(() => import('./media/MediaPage'));
 const MediaFormPage = lazy(() => import('./media/MediaFormPage'));
 const MediaDetailPage = lazy(() => import('./media/MediaDetailPage'));
 const AppPagesPage = lazy(() => import('./app-pages/AppPagesPage'));
-const AppPageDetailPage = lazy(() => import('./app-pages/AppPageDetailPage'));
-const AppPageEditPage = lazy(() => import('./app-pages/AppPageEditPage'));
+const BuilderPagesPage = lazy(() => import('./builder/BuilderPagesPage'));
+const SharedPartPage = lazy(() => import('./builder/SharedPartPage'));
+const BuilderEntryPage = lazy(() => import('./builder/BuilderEntryPage'));
 const SpaceAlertsPage = lazy(() => import('./space-alerts/SpaceAlertsPage'));
 const SpaceAlertDetailPage = lazy(() => import('./space-alerts/SpaceAlertDetailPage'));
 const SpaceAlertFormPage = lazy(() => import('./space-alerts/SpaceAlertFormPage'));
@@ -106,8 +107,11 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'marketing/media/:id', Component: MediaDetailPage },
   { path: 'marketing/media/:id/edit', Component: MediaFormPage },
   { path: 'marketing/pages', Component: AppPagesPage },
-  { path: 'marketing/pages/:key', Component: AppPageDetailPage },
-  { path: 'marketing/pages/:key/edit', Component: AppPageEditPage },
+  { path: 'marketing/pages/site/:part', Component: SharedPartPage },
+  { path: 'marketing/pages/site/:part/edit', Component: SharedPartPage },
+  { path: 'marketing/pages/new', Component: BuilderPagesPage },
+  { path: 'marketing/pages/:key', Component: BuilderEntryPage },
+  { path: 'marketing/pages/:key/edit', Component: BuilderEntryPage },
   { path: 'marketing/space-alerts', Component: SpaceAlertsPage },
   { path: 'marketing/space-alerts/new', Component: SpaceAlertFormPage },
   { path: 'marketing/space-alerts/:id', Component: SpaceAlertDetailPage },

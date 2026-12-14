@@ -72,6 +72,7 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (isApiStarting(error)) return failureCount < API_STARTING_RETRY_MAX;
   if (failureCount >= 1) return false;
   if (error instanceof ApiError) {
+    if (error.type === 'api_offline') return false;
     if (error.isNetworkError) return true;
     return error.status >= 500;
   }

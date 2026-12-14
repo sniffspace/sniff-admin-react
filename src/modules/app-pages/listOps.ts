@@ -56,7 +56,8 @@ export function blankEntry(field: AppPageListField, source: LocalEntry): LocalEn
   const entry: LocalEntry = { _id: newId(), origin: source.origin };
   for (const spec of field.keys ?? []) {
     if (spec.kind === 'number') continue;
-    if (spec.kind === 'paragraphs') entry[spec.key] = [];
+    if (spec.kind === 'choice') entry[spec.key] = 'auto';
+    else if (spec.kind === 'paragraphs') entry[spec.key] = [];
     else if (spec.kind === 'picture' || spec.kind === 'icon') entry[spec.key] = source[spec.key] ?? '';
     else entry[spec.key] = '';
   }

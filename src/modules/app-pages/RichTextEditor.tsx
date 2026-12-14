@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { CanvasSelectionContext } from './selection-focus';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -82,6 +83,7 @@ export function RichTextEditor({ label, theLabel, value, onChange, describedBy, 
     'aria-invalid': String(Boolean(invalid)),
     ...(describedBy ? { 'aria-describedby': describedBy } : {}),
   });
+  const fromCanvas = useContext(CanvasSelectionContext);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -100,7 +102,7 @@ export function RichTextEditor({ label, theLabel, value, onChange, describedBy, 
     ],
     content: cleanHtml(value),
     editable: !disabled,
-    autofocus: focusOnOpen ? 'end' : false,
+    autofocus: focusOnOpen && !fromCanvas ? 'end' : false,
     editorProps: { attributes: attributes() },
     onUpdate: ({ editor: changed }) => onChange(changed.isEmpty ? '' : changed.getHTML()),
   });

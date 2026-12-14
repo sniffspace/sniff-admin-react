@@ -71,6 +71,7 @@ const htmlStandard = new HtmlValidate({
 });
 
 afterEach(async () => {
+  if (typeof document === 'undefined') return;
   const markup = document.body.innerHTML;
   if (!markup.trim()) return;
   const report = await htmlStandard.validateString(markup);

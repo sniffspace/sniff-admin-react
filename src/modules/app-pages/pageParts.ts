@@ -22,7 +22,7 @@ export type Selection =
   /** One word, picture or link address, or a list of paragraphs written as one piece. */
   | { kind: 'field'; section: string; path: string }
   /** One card, row, step, team member, or one block of a legal text. */
-  | { kind: 'entry'; section: string; path: string; id: string };
+  | { kind: 'entry'; section: string; path: string; id: string; property?:string };
 
 const lowerFirst = (label: string): string => label.charAt(0).toLowerCase() + label.slice(1);
 /** "the title", for a message about a field. */
@@ -45,17 +45,20 @@ export const manyOf = (field: AppPageListField): string => (field.label.split(' 
  * @returns {string | null} The address, or null when it can't be known or the name climbs out of the folder.
  */
 export function pictureSrc(base: string | null, name: unknown): string | null {
-  if (!base || typeof name !== 'string' || !name.trim() || name.includes('..')) return null;
+  if (typeof name !== 'string' || !name.trim() || name.includes('..')) return null;
+  if (/^https:\/\//i.test(name)) return name;
+  if (!base) return null;
   return base + name.split('/').map(encodeURIComponent).join('/');
 }
 
 /** Every value of the page by its path, taking each from `pick`. */
-function valuesOf(page: AppPage, pick: 'start' | 'current'): Values {
+function valuesOf(page: AppPage, pick: 'start' | 'current'|'value'): Values {
   const values: Values = {};
+  if(page.builder_layout) values['page/builder_layout'] = pick==='value'?'':page.builder_layout[pick];
   for (const field of page.page_fields ?? []) values[field.path] = field[pick];
   for (const section of page.sections) {
     values[section.switch.path] = section.switch[pick];
-    for (const field of section.fields) values[field.path] = isList(field) ? withIds(field, pick === 'start' ? listStart(field) : listCurrent(field)) : field[pick];
+    for (const field of section.fields) values[field.path] = isList(field) ? withIds(field, pick === 'value'?field.value:pick === 'start' ? listStart(field) : listCurrent(field)) : field[pick];
   }
   return values;
 }
@@ -74,6 +77,7 @@ export const startOf = (page: AppPage): Values => valuesOf(page, 'start');
  * @param {AppPage} page - The page as the server sent it.
  * @returns {Values} Every part's live value, by path.
  */
+export const originalOf=(page:AppPage):Values=>valuesOf(page,'value');
 export const currentOf = (page: AppPage): Values => valuesOf(page, 'current');
 
 /**
@@ -105,6 +109,8 @@ function* partsOf(page: AppPage): Generator<{ section: AppPageSection | null; fi
  */
 export function editsOf(page: AppPage, values: Values): AppPageEdit[] {
   const edits: AppPageEdit[] = [];
+  const design=values['page/builder_layout'];
+  if (typeof design === 'string' && design) edits.push({path:'page/builder_layout',value:design});
   const fieldEdit = (field: AppPageAnyField, locked: boolean) => {
     const value = values[field.path];
     if (locked || field.locked || value === undefined) return;
@@ -135,7 +141,7 @@ function keyProblem(spec: AppPageListKey, raw: unknown, one: string): string {
     return parts.length > (spec.max ?? 20) ? `There can be up to ${spec.max ?? 20} paragraphs.` : '';
   }
   const value = typeof raw === 'string' ? raw : '';
-  if (spec.kind === 'link') return linkProblem(value) || (spec.required && !value.trim() ? missing : '');
+  if (spec.kind === 'link') return linkProblem(value) || (spec.key === 'route' && value.trim() && !value.trim().startsWith('/') ? 'Enter a page address on this site starting with /.' : '') || (spec.required && !value.trim() ? missing : '');
   if (spec.kind !== 'text') return '';
   const max = spec.max ?? 20000;
   if (spec.format === 'html') {
@@ -154,7 +160,7 @@ function listProblems(field: AppPageListField, list: LocalList, found: Problems)
   if (field.of === 'block') {
     const blocks = list as LocalBlock[];
     if (!blocks.length) found[path] = 'Keep at least one block in the text. To hide the text, switch its section off instead.';
-    else if (blocks.length > field.max) found[path] = `A text can have up to ${field.max.toLocaleString('en-AU')} blocks.`;
+    else if (field.max !== null && blocks.length > field.max) found[path] = `A text can have up to ${field.max.toLocaleString('en-AU')} blocks.`;
     blocks.forEach((block, index) => {
       const at = `${path}/${index}`;
       if (block.type === 'heading') {
@@ -175,11 +181,11 @@ function listProblems(field: AppPageListField, list: LocalList, found: Problems)
   }
   const one = oneOf(field);
   const many = manyOf(field);
-  if (!list.length) {
+  if (list.length < field.min) {
     found[path] = `Keep at least one ${one}. To hide the ${many}, switch the section off instead.`;
     return;
   }
-  if (list.length > field.max) {
+  if (field.max !== null && list.length > field.max) {
     found[path] = `There can be up to ${field.max} ${many}.`;
     return;
   }
@@ -242,7 +248,10 @@ export function problemsOf(page: AppPage, values: Values): Problems {
  * @returns {Selection | null} The part to choose, or null when the path is not of this page.
  */
 export function selectionOfPath(page: AppPage, values: Values, path: string): Selection | null {
-  if (path === 'note' || path.startsWith('page/')) return { kind: 'page' };
+  if (path === 'note' || path === 'page/builder_layout') return { kind: 'page' };
+  if (path.startsWith('page/')) {
+    return page.page_fields?.some(field => field.path === path) ? { kind: 'field', section: '', path } : null;
+  }
   for (const section of page.sections) {
     if (path === section.switch.path) return { kind: 'section', section: section.id };
     for (const field of section.fields) {

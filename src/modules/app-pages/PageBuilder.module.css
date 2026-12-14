@@ -94,7 +94,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr) 380px;
+  grid-template-columns: clamp(165px, 14vw, 224px) minmax(0, 1fr) clamp(250px, 20vw, 320px);
 }
 .stage {
   min-width: 0;
@@ -821,6 +821,13 @@
   .device button {
     min-height: 44px;
   }
+  /* CHANGE-3417: the admin's touch size reaches the rest of the builder too: its top bar and every button in
+     Properties (Close, Move up, Add a paragraph...) were the 34 px desktop size on a phone. */
+  .topBar a[href],
+  .topBar button,
+  .properties button {
+    min-height: 44px;
+  }
 }
 @media (max-width: 1100px) {
   .workspace {
@@ -866,6 +873,11 @@
   .propsOpen .properties {
     display: flex;
   }
+  /* BUG-3415: the open sheet owns the foot of the screen. The page's scroll cue (CHANGE-3340) is fixed above
+     everything, so it sat on the sheet's last buttons, and no scrolling of the sheet could move them out. */
+  :global(.app-shell):has(.propsOpen) :global([data-scroll-control='page']) {
+    visibility: hidden;
+  }
   .sheetClose {
     display: inline-flex;
   }
@@ -879,3 +891,15 @@
     transition: none;
   }
 }
+
+.sideTabs{display:flex;gap:3px;align-items:center;width:min(290px,100%);padding:7px 10px 6px;border-bottom:1px solid var(--color-border-subtle);background:var(--color-bg-surface)}
+.sideTabs button{flex:1;min-height:35px;border:0;border-radius:7px;font:inherit;font-size:var(--fs-sm);font-weight:600;background:transparent;color:var(--color-text-secondary);cursor:pointer}.sideTabs button[aria-pressed=true]{background:var(--color-bg-sidebar-active);color:var(--color-text-link)}
+.builder[data-studio=true] .topBar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--color-bg-surface);border-bottom:1px solid var(--color-border);box-shadow:var(--shadow-sm);z-index:4}.builder[data-studio=true] .topTitle{flex:1;min-width:100px}.builder[data-studio=true] .topName{font-size:1rem;line-height:1.3}.builder[data-studio=true] .topState{font-size:.75rem}.builder[data-studio=true] .topActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.builder[data-studio=true] .stage{background:var(--color-bg-app);padding:clamp(6px,1.4vw,22px)}
+.workspace[data-studio=true] .layers .panelTitle{padding:8px 0;font-size:1rem;color:var(--color-text-primary)}
+.popupProperties .properties{position:static!important;display:block!important;max-width:100%;width:auto;max-height:none;box-shadow:none;border:0;padding:0}
+@media(min-width:761px){.builder[data-studio=true] .layersToggle{display:none}.workspace[data-studio=true]{grid-template-columns:clamp(235px,21vw,290px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.workspace[data-studio=true] .stage{grid-column:2;grid-row:1}.workspace[data-studio=true] .layers,.workspace[data-studio=true] .properties{position:relative;inset:auto;display:block;grid-column:1;grid-row:1;min-width:0;width:auto;border:0;border-right:1px solid var(--color-border-subtle);box-shadow:none;overflow:auto}.workspace[data-studio=true][data-panel=layers]>.properties,.workspace[data-studio=true][data-panel=settings]>.layers{display:none}}
+@media(max-width:760px){.sideTabs{width:100%}.sideTabs button{min-height:44px}.builder[data-studio=true] .topBar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:8px}.builder[data-studio=true] .topActions{grid-column:1/-1;justify-content:flex-start;gap:4px}.builder[data-studio=true] .topActions>button{padding:0 9px;font-size:.78rem}.builder[data-studio=true] .topTitle{min-width:0}.builder[data-studio=true] .layersToggle{display:none}.builder[data-studio=true] .device button{padding:0 7px}.builder[data-studio=true] .stage{padding:4px}}
+
+@media(min-width:761px){.workspace[data-studio=true][data-panel=settings]{grid-template-rows:minmax(180px,0.85fr) minmax(190px,1fr)}.workspace[data-studio=true][data-panel=settings]>.layers{display:block;grid-row:1}.workspace[data-studio=true][data-panel=settings]>.properties{display:block;grid-row:2;border-top:1px solid var(--color-border)}.workspace[data-studio=true] .stage{grid-row:1/-1}}
+
+.settingTarget{display:grid;gap:5px;padding-bottom:12px;font-weight:600;font-size:.83rem}.settingTarget select{width:100%;min-width:0;min-height:42px;border:1px solid var(--color-border);background:var(--color-bg-surface);color:var(--color-text-primary);border-radius:6px;padding:6px}

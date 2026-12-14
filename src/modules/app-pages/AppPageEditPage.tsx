@@ -12,8 +12,25 @@ import { ApiError, messageOf } from '@/lib/http';
 import { APP_PAGE_STATUS, appPageKeys, appPagesApi, wallTime } from './api';
 import type { AppPage, AppPageField } from './api';
 import type { EditorActions } from './EntryEditor';
+import { replaceTarget, type LiveTarget } from './liveTargets';
+import { CanvasSelectionContext } from './selection-focus';
+import { LiveScreenCanvas } from './LiveScreenCanvas';
 import { PageCanvas } from './PageCanvas';
 import { PropertiesPanel } from './SectionEditor';
+import type {LibraryMode} from '../builder/DesignLibrary';
+import {makeStructure} from '../builder/sectionStructures';
+import { HomeFaqPopup } from './HomeFaqPopup';
+import { HomeCardPopup } from './HomeCardPopup';
+import { PageSeoPanel } from '../builder/PageSeoPanel';
+import { FieldPanel } from './SectionEditor';
+import {SectionLayoutPicker} from '../builder/SectionLayoutPicker';
+import { editLayer } from '../builder/layers';
+import { writeTableCell } from '../builder/tableCells';
+import { DESIGN_PATH, designOf, makeLayer, withFieldChange, type Design, type HomeCardSelection } from './nativeDesign';
+import {TemplatePreviewBar} from '../builder/TemplatePreviewBar';
+import {UploadProgress} from '../builder/UploadProgress';
+import { NativeDesigner,type CanvasAction } from './NativeDesigner';
+import { EditorPopover as Modal } from '../builder/EditorPopover';
 import { LayersPanel } from './SectionNav';
 import { currentOf, editsOf, fieldPictureUrl, isChanged, pictureSrc, problemsOf, problemsUnder, selectionOfPath, startOf } from './pageParts';
 import type { Device, Problems, Selection, Value, Values } from './pageParts';
@@ -58,11 +75,24 @@ export default function AppPageEditPage() {
   const [problems, setProblems] = useState<Problems>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploadProgress,setUploadProgress]=useState<number|null|undefined>(undefined);
   const [uploaded, setUploaded] = useState<Record<string, string>>({});
+  const [canvasSelected, setCanvasSelected] = useState(false);
   const [selection, setSelection] = useState<Selection>(PAGE);
   const [device, setDevice] = useState<Device>('computer');
   const [layersOpen, setLayersOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [requestedLibrary,setRequestedLibrary]=useState<{mode:LibraryMode;serial:number;append?:boolean;target?:string}|null>(null);
+  const [leftTab,setLeftTab]=useState<'layers'|'settings'>('layers');
+  const [popup,setPopup]=useState(false);
+  const [seoOpen, setSeoOpen] = useState(false);
+  const [faqId,setFaqId]=useState<number|null>(null);
+  const [homeCard, setHomeCard] = useState<HomeCardSelection>();
+  const [trial,setTrial]=useState<{design:Design;name:string;id:string}|null>(null);
+  const [canvasAction,setCanvasAction]=useState<CanvasAction>();
+  const [choosing,setChoosing]=useState(false);
+  const [insertedTable, setInsertedTable] = useState<string>();
+  const [canvasBlock,setCanvasBlock]=useState('');
   const [asking, setAsking] = useState(false);
   const flight = useRef(false);
   const leaving = useRef(false);
@@ -107,7 +137,7 @@ export default function AppPageEditPage() {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
 
   const change = useCallback((path: string, value: Value) => {
-    setValues((old) => (old[path] === value ? old : { ...old, [path]: value }));
+    setValues((old) => withFieldChange(old, path, value));
     setProblems((old) => {
       const under = problemsUnder(old, path);
       if (!under.length) return old;
@@ -127,11 +157,41 @@ export default function AppPageEditPage() {
       return rest;
     });
   }, []);
-  const select = useCallback((next: Selection) => {
-    setSelection(next);
-    setSheetOpen(true);
-    setLayersOpen(false);
+  const stage = useRef<HTMLDivElement>(null);
+  /**
+   * Keeps the keyboard's place when the panel holding it is hidden (the phone sheet, the Layers slide-over,
+   * a form swapped for another): the part chosen on the page takes the focus, not the page body.
+   *
+   * @param {Element | null} from - What had the focus when the panel was hidden.
+   * @returns {void}
+   */
+  const keepFocus = useCallback((from: Element | null) => {
+    // After the redraw: the chosen part is only marked once the new choice is drawn, and a form that put
+    // the cursor in its first box has already done so, which this leaves alone.
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      const hidden = !!from && (!from.isConnected || from.getClientRects().length === 0);
+      if (!now || now === document.body || (now === from && hidden)) {
+        stage.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+      }
+    });
   }, []);
+  const select = useCallback(
+    (next: Selection, fromCanvas = false) => {
+      setCanvasSelected(fromCanvas);
+      setLeftTab('settings');
+      if (!fromCanvas) keepFocus(document.activeElement);
+      setSelection(next);
+      setSheetOpen(true);
+      setLayersOpen(false);
+    },
+    [keepFocus],
+  );
+  const closeSheet = useCallback(() => {
+    setPopup(false);setLeftTab('layers');
+    keepFocus(document.activeElement);
+    setSheetOpen(false);
+  }, [keepFocus]);
   const toggleSection = useCallback((path: string, shown: boolean) => change(path, shown), [change]);
 
   const upload = useCallback(
@@ -141,16 +201,16 @@ export default function AppPageEditPage() {
         setProblems((old) => ({ ...old, [problemPath]: problem }));
         return;
       }
-      setBusy(true);
+      setBusy(true);setUploadProgress(0);
       try {
-        const result = await appPagesApi.picture(key, uploadPath, file);
+        const result = await appPagesApi.picture(key, uploadPath, file,setUploadProgress);
         if (result.url) setUploaded((old) => ({ ...old, [result.value]: result.url as string }));
         apply(result.value);
         toast.success('Picture uploaded', 'It is part of the draft once you save it.');
       } catch (failure) {
         setProblems((old) => ({ ...old, [problemPath]: `The picture was not uploaded: ${messageOf(failure)}` }));
       } finally {
-        setBusy(false);
+        setBusy(false);setUploadProgress(undefined);
       }
     },
     [key],
@@ -161,8 +221,8 @@ export default function AppPageEditPage() {
     [base, uploaded],
   );
   const actions = useMemo<EditorActions>(
-    () => ({ busy, uploadsReady: page?.uploads_ready ?? false, pictureUrl, onPicture: (uploadPath, problemPath, file, apply) => void upload(uploadPath, problemPath, file, apply) }),
-    [busy, page?.uploads_ready, pictureUrl, upload],
+    () => ({ busy, uploadProgress, uploadsReady: page?.uploads_ready ?? false, pictureSizes: page?.picture_sizes, pictureUrl, onPicture: (uploadPath, problemPath, file, apply) => void upload(uploadPath, problemPath, file, apply) }),
+    [busy, uploadProgress, page?.uploads_ready, page?.picture_sizes, pictureUrl, upload],
   );
 
   const reload = async () => {
@@ -266,7 +326,7 @@ export default function AppPageEditPage() {
   const preview = async () => {
     if (dirty && !(await saveDraft())) return;
     leaving.current = true;
-    void navigate(viewPath);
+    void navigate(viewPath, { state: { showDraftPreview: true } });
   };
   const askPublish = async () => {
     if (!dirty && !page.draft) {
@@ -296,19 +356,33 @@ export default function AppPageEditPage() {
       setAsking(false);
     }
   };
+  const insertFromCanvas=(mode:string)=>{
+    if(typeof mode!=='string'||trial)return;
+    if(mode==='table'){
+      const table=makeLayer('table');const section={...makeLayer('section'),blocks:[table]};
+      const design=designOf(page,values[DESIGN_PATH]);change(DESIGN_PATH,JSON.stringify({...design,order:[...design.order,section.id],blocks:[...design.blocks,section]}));setInsertedTable(table.id);return;
+    }
+    if(mode==='section'){setChoosing(true);return;}
+    if(mode.startsWith('block:')){setRequestedLibrary({mode:'blocks',target:mode.slice(6),serial:performance.now()});return;}
+    if(mode.startsWith('structure:')){const section=makeStructure(mode.slice(10));if(!section)return;const design=designOf(page,values[DESIGN_PATH]);change(DESIGN_PATH,JSON.stringify({...design,order:[...design.order,section.id],blocks:[...design.blocks,section]}));setChoosing(false);setLeftTab('layers');setSheetOpen(false);return;}
+    if(mode==='templates'||mode==='import')setRequestedLibrary({mode,serial:Date.now(),append:true});
+  };
+  const openPanel=(part:Selection)=>{select(part,true);setLeftTab('layers');setSheetOpen(false);setPopup(true);};
+  const activeDesign=page.builder_layout?designOf(page,values[DESIGN_PATH]):undefined;
+  const propertyEditor=<PropertiesPanel setFieldVisibility={(path,shown)=>{if(activeDesign){const hidden=(activeDesign.hiddenFields??[]).filter(id=>id!==path);change(DESIGN_PATH,JSON.stringify({...activeDesign,hiddenFields:shown?hidden:[...hidden,path]}));}}} design={activeDesign} openBlock={id=>setCanvasBlock(id)} updateStyle={(id,style)=>{if(activeDesign)change(DESIGN_PATH,JSON.stringify({...activeDesign,styles:{...activeDesign.styles,[id]:style}}));}} onBack={page.builder_layout && !popup?()=>{closeSheet();setLayersOpen(true);}:undefined} page={page} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={select} onClose={closeSheet}/>;
   const status = APP_PAGE_STATUS[page.status];
   const savedAt = page.draft ? wallTime(page.draft.updated_date) : '';
   const state = dirty ? 'You have unsaved changes.' : page.draft ? `Draft saved${savedAt ? ` ${savedAt}` : ''}.` : 'No draft yet. The page is as the app shows it now.';
 
   return (
     <>
-      <div className={styles.builder}>
+      <div className={styles.builder} data-studio={Boolean(page.builder_layout)}>
         <div className={styles.topBar}>
           <LinkButton to="/marketing/pages" variant="ghost" size="sm" icon={<ArrowLeft size={16} aria-hidden="true" />}>
-            Pages
+            Back to pages
           </LinkButton>
           <div className={styles.topTitle}>
-            <h1 className={styles.topName}>Editing: {page.name}</h1>
+            <h1 className={styles.topName}>{page.name}</h1>
             <p className={styles.topState} role="status">
               {state}
             </p>
@@ -317,7 +391,8 @@ export default function AppPageEditPage() {
             {status.label}
           </Badge>
           <div className={styles.topActions}>
-            <Button size="sm" className={styles.layersToggle} icon={<Layers size={16} aria-hidden="true" />} aria-expanded={layersOpen} onClick={() => setLayersOpen((open) => !open)}>
+            {page.builder_layout&&<><Button size="sm" variant="secondary" onClick={()=>insertFromCanvas('section')}>Add section</Button><Button size="sm" variant="secondary" onClick={()=>setRequestedLibrary({mode:"blocks",serial:Date.now()})}>Add block</Button><Button size="sm" variant="ghost" onClick={()=>setRequestedLibrary({mode:"templates",serial:Date.now()})}>Templates</Button></>}
+            <Button size="sm" className={styles.layersToggle} icon={<Layers size={16} aria-hidden="true" />} aria-expanded={layersOpen} onClick={() => {setLeftTab('layers');setLayersOpen((open) => !open);}}>
               Layers
             </Button>
             <div className={styles.device} role="group" aria-label="Draw the page for">
@@ -328,17 +403,18 @@ export default function AppPageEditPage() {
                 <Smartphone size={16} aria-hidden="true" /> Phone
               </button>
             </div>
-            <Button variant="secondary" icon={<Eye size={16} aria-hidden="true" />} disabled={busy} title="Saves the draft, then shows the page with it" onClick={() => void preview()}>
+            <Button variant="secondary" icon={<Eye size={16} aria-hidden="true" />} disabled={busy||Boolean(trial)} title="Saves the draft, then shows the page with it" onClick={() => void preview()}>
               Preview
             </Button>
-            <Button variant="secondary" icon={<Save size={16} aria-hidden="true" />} loading={busy} onClick={() => void saveDraft()}>
+            <Button variant="secondary" icon={<Save size={16} aria-hidden="true" />} loading={busy} disabled={Boolean(trial)} onClick={() => void saveDraft()}>
               Save draft
             </Button>
-            <Button variant="primary" icon={<Send size={16} aria-hidden="true" />} disabled={busy} onClick={() => void askPublish()}>
+            <Button variant="primary" icon={<Send size={16} aria-hidden="true" />} disabled={busy||Boolean(trial)} onClick={() => void askPublish()}>
               Publish
             </Button>
           </div>
         </div>
+        {uploadProgress!==undefined&&<UploadProgress value={uploadProgress}/>}
         {formError ? (
           <p className={styles.formError} role="alert">
             {formError}
@@ -357,12 +433,28 @@ export default function AppPageEditPage() {
             The page file changed after this draft was saved, so {page.draft.stale_count === 1 ? '1 change no longer fits' : `${page.draft.stale_count} changes no longer fit`}. Each such part starts from the file’s content and shows what the draft said.
           </p>
         ) : null}
-        <div className={`${styles.workspace} ${layersOpen ? styles.layersOpen : ''} ${sheetOpen ? styles.propsOpen : ''}`}>
-          <LayersPanel page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={select} onToggle={toggleSection} />
-          <div className={styles.stage}>
-            <PageCanvas page={page} values={values} device={device} compare={compare} problems={problems} selection={selection} onSelect={select} pictureUrl={pictureUrl} />
+        {page.builder_layout&&<div className={styles.sideTabs} role="group" aria-label="Editing panel"><button type="button" aria-pressed={leftTab==='layers'} onClick={()=>{setLeftTab('layers');setLayersOpen(true);setSheetOpen(false);}}>Layers</button><button type="button" aria-pressed={leftTab==='settings'} onClick={()=>{setLeftTab('layers');setSheetOpen(false);setPopup(true);}}>Settings</button><button type="button" aria-haspopup="dialog" onClick={() => setSeoOpen(true)}>SEO</button>{page.key==='home' && <button type="button" aria-haspopup="dialog" onClick={()=>setFaqId(0)}>FAQs</button>}</div>}
+        {faqId!==null && page.key==='home' && <HomeFaqPopup initialId={faqId||undefined} close={()=>setFaqId(null)} refresh={()=>{const frame=stage.current?.querySelector('iframe');if(frame?.contentWindow && page.preview?.app_url)frame.contentWindow.postMessage({type:'sniff:refresh-faqs'},new URL(page.preview.app_url).origin);}}/>}
+        <PageSeoPanel key={page.key} open={seoOpen} close={() => setSeoOpen(false)} pageKey={page.key} canSave={canEdit} structuredData={(page.page_fields ?? []).some(f => f.path.startsWith('page/managed_content/text/seo_')) ? <details><summary>Structured data wording</summary><p>Save these wording changes with the page draft.</p>{(page.page_fields ?? []).filter(f => f.path.startsWith('page/managed_content/text/seo_')).map(f => <FieldPanel key={f.path} field={f} value={String(values[f.path] ?? '')} problem={problems[f.path]} locked={f.locked} actions={actions} onChange={change} />)}</details> : undefined} />
+        <div data-studio={Boolean(page.builder_layout)} data-panel={leftTab} className={`${styles.workspace} ${layersOpen ? styles.layersOpen : ''} ${sheetOpen ? styles.propsOpen : ''}`}>
+          {page.builder_layout ? <NativeDesigner page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>setTrial({design,name,id})} onChooseStructure={()=>{setChoosing(true);setPopup(false);setSheetOpen(false);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/> : <LayersPanel page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={select} onToggle={toggleSection} />}
+          <div data-builder-canvas="" ref={stage} className={styles.stage}>
+            {choosing&&<SectionLayoutPicker choose={id=>insertFromCanvas('structure:'+id)} close={()=>setChoosing(false)}/>}
+            {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{change(DESIGN_PATH,JSON.stringify(trial.design));setTrial(null);}}/>}
+            {page.preview?.app_url ? <LiveScreenCanvas key={page.key} src={page.preview.app_url} page={page} values={trial?{...values,[DESIGN_PATH]:JSON.stringify(trial.design)}:values} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)change(DESIGN_PATH,JSON.stringify({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections}));}} onHomeCard={setHomeCard} onAction={(path,action,x,y)=>setCanvasAction({path,action,x,y,serial:performance.now()})} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={path=>{if(trial)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/'))setCanvasBlock(path.slice(7));else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part);}}}}
+              onPicture={(target: LiveTarget, file: File) => { const entries=values[target.field];
+                const row=Array.isArray(entries) && target.index !== undefined ? entries[target.index] : undefined;
+                const origin=row && typeof row === 'object' && 'origin' in row ? row.origin : undefined;
+                const path=typeof origin === 'number' ? `${target.field}/${origin}/${target.key}` : target.path;
+                void upload(path,target.path,file,name=>{const next=replaceTarget(values,target,name);if(next!==undefined)change(target.field,next);});
+              }}
+              onSelect={(path) => { const part = selectionOfPath(page, values, path); if (part) select(part, true); }} />
+              : <><p>Set the visitor app address to enable live editing.</p><PageCanvas page={page} values={values} device={device} compare={compare} problems={problems} selection={selection} onSelect={select} pictureUrl={pictureUrl} /></>}
           </div>
-          <PropertiesPanel page={page} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={select} onClose={() => setSheetOpen(false)} />
+          {homeCard && activeDesign && <HomeCardPopup card={homeCard} style={activeDesign.cards?.[homeCard.key] ?? {}} base={base} close={()=>setHomeCard(undefined)} change={next=>change(DESIGN_PATH,JSON.stringify({...activeDesign,cards:{...activeDesign.cards,[homeCard.key]:next}}))}/>}
+          <CanvasSelectionContext.Provider value={canvasSelected}>{popup?<Modal open title="Edit selected part" onClose={()=>setPopup(false)}><div className={styles.popupProperties}>{propertyEditor}
+          {activeDesign && Object.entries(activeDesign.cards ?? {}).some(([,card])=>card.enabled===false) && <fieldset><legend>Hidden homepage cards</legend>{Object.entries(activeDesign.cards ?? {}).filter(([,card])=>card.enabled===false).map(([key,card])=><Button key={key} onClick={()=>change(DESIGN_PATH,JSON.stringify({...activeDesign,cards:{...activeDesign.cards,[key]:{...card,enabled:true}}}))}>Show {card.title || key.split('.').at(-1)?.replaceAll('-',' ')}</Button>)}</fieldset>}
+          </div></Modal>:page.builder_layout?null:propertyEditor}</CanvasSelectionContext.Provider>
         </div>
       </div>
       <ConfirmDialog
