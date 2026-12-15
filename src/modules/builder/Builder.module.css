@@ -246,3 +246,21 @@
   .workbar .toolgroup > button { padding-inline: var(--space-1); }
   .previewButton > svg { display: none; }
 }
+
+.saveState {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: .8125rem;
+  font-weight: var(--fw-medium, 500);
+  white-space: nowrap;
+}
+.saveState::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.saveState[data-dirty='true'] { color: var(--color-text-link); font-weight: var(--fw-semibold); }
+.grip { flex-shrink: 0; color: var(--color-text-muted); cursor: grab; }
+.grip:active { cursor: grabbing; }
+@media (pointer: coarse) { .grip { display: none; } }
+@media (max-width: 760px) {
+  .saveState { flex-basis: 100%; justify-content: center; }
+}

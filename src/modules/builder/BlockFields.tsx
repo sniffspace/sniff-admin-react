@@ -1,3 +1,4 @@
+import { linkAddress, validAddress } from './linkAddress';
 import {TableGridEditor} from './TableGridEditor';
 import {BuilderPictureField} from './BuilderPictureField';
 import { useId } from 'react';
@@ -22,10 +23,39 @@ export function BlockFields({ fields, values, change, onRemovePicture }: Props) 
     const id = group + '-' + key;
     const value = values[key];
     const text = typeof value === 'string' ? value : '';
+    if (key === 'limit' && field.kind === 'int') {
+      const minimum = field.min ?? 1;
+      const maximum = field.max ?? Number.MAX_SAFE_INTEGER;
+      /**
+       * Keeps old list sizes within the range supported by the current feed.
+       *
+       * @param size - The stored or newly entered count.
+       * @returns The supported number of items.
+       */
+      const count = (size: number) => Math.min(maximum, Math.max(minimum, Math.trunc(size)));
+      return <div key={key} className={styles.field}>
+        <label htmlFor={id}>{label}</label>
+        <input id={id} type="number" min={minimum} max={field.max} step={1}
+          value={typeof value === 'number' ? count(value) : ''}
+          onChange={event => set(key, event.target.value === '' ? undefined : count(event.target.valueAsNumber))} />
+      </div>;
+    }
     if (key === 'rows' && field.kind==='items' && field.fields?.cells?.kind === 'strings') {
       const spec=field.fields.cells;
       const rows=Array.isArray(value) ? value.map(row=>({cells:Array.isArray(row?.cells)?row.cells.map(String):[]})) : [];
       return <TableGridEditor key={key} rows={rows} change={next=>set(key,next)} maxRows={field.max ?? 200} maxColumns={spec.maxCount ?? 20} maxLength={spec.max ?? 1000}/>;
+    }
+    if (field.kind === 'link') {
+      const invalid = !validAddress(text);
+      return <div key={key} className={styles.field}>
+        <label htmlFor={id}>{label}{field.required ? '' : ' (optional)'}</label>
+        <input id={id} inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2000} value={text}
+          placeholder="/about-us or https://example.com" aria-invalid={invalid} aria-describedby={id+'-hint'}
+          onChange={e=>set(key,e.target.value)} onBlur={e=>{const clean=linkAddress(e.currentTarget.value);if(clean!==text)set(key,clean);}}/>
+        <small id={id+'-hint'}>{invalid ? 'Check the link. Use a site path, a secure web address, an email link, a phone link or a section anchor.'
+          : field.required ? 'Choose where visitors go when they select this item.' : 'Leave blank to keep this item unlinked.'}</small>
+        {!field.required && text && <Button size="sm" variant="ghost" onClick={()=>set(key,'')}>Remove link</Button>}
+      </div>;
     }
     if (field.kind === 'picture') return <BuilderPictureField key={key} label={label} value={text} onRemove={key==='src'?onRemovePicture:undefined} change={src=>set(key,src)}/>;
     if (field.kind === 'rich') return <div key={key}><RichTextEditor label={label} theLabel={field.label} value={text} focusOnOpen={false} onChange={(html) => set(key, html)} /></div>;

@@ -8,7 +8,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState, SectionSkeleton } from '@/components/common/States';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
-import { builderApi, builderPath } from './api';
+import { builderApi, builderPath, type BuilderEntry } from './api';
 import { BuilderCanvas } from './BuilderCanvas';
 import type { BuilderContent } from './layers';
 import { SiteContentSummary } from './SiteContentSummary';
@@ -53,12 +53,15 @@ function SitePart({ part, editing }: { part: Part; editing: boolean }) {
   const [showLive, setShowLive] = useState(false);
   const [confirmation, setConfirmation] = useState<{ token: string; version: number } | null>(null);
   const publishing = useRef(false);
+  const [opened, setOpened] = useState<BuilderEntry>();
   const entry = useQuery({
     queryKey: ['builder-entry', 'shared_part', key],
     queryFn: ({ signal }) => builderApi.shared(key, signal),
     refetchOnWindowFocus: !editing,
+    refetchOnMount: editing ? 'always' : true,
+    refetchOnReconnect: !editing,
   });
-  const record = entry.data;
+  const record = opened ?? (!editing || entry.isFetchedAfterMount ? entry.data : undefined);
   const draft = record?.draft;
   const selectedDraft = draft && (editing || !showLive) ? draft : null;
   const version = selectedDraft?.version || record?.live_version || 0;
@@ -73,7 +76,7 @@ function SitePart({ part, editing }: { part: Part; editing: boolean }) {
     enabled: version > 0,
     refetchOnWindowFocus: !editing,
   });
-  const needsSource = entry.isSuccess && (!version || (stored.isSuccess &&
+  const needsSource = Boolean(record) && (!version || (stored.isSuccess &&
     (!stored.data.navigation || (part === 'header' && !stored.data.notice) || (editing && part === 'footer' && !stored.data.footer_settings))));
   const source = useQuery({
     queryKey: ['site-menu-source'],
@@ -128,14 +131,15 @@ function SitePart({ part, editing }: { part: Part; editing: boolean }) {
     subtitle={editing ? 'Use Menus to edit links and check the audience. Save draft keeps changes private.' : undefined}
     actions={!editing && can('builder.edit') && record && <LinkButton className={styles.editButton} to={path + '/edit'} variant="primary" icon={<FilePenLine size={16} />}>Edit {part}</LinkButton>}
   />;
-  if (entry.error) return <>{head}<ErrorState error={entry.error} onRetry={retry} /></>;
+  if (!opened && editing && record && entry.isSuccess && doc && specs.data && !error) setOpened(record);
+  if (!opened && entry.error) return <>{head}<ErrorState error={entry.error} onRetry={retry} /></>;
   if (!record) return <>{head}<SectionSkeleton /></>;
   if (editing) return <div className={styles.editor}>
     {head}
-    {error ? <ErrorState error={error} onRetry={retry} /> : doc && specs.data ? (
+    {!opened && error ? <ErrorState error={error} onRetry={retry} /> : doc && specs.data ? (
       <BuilderCanvas
         pictureBase={record.picture_base} canPublish={can('builder.publish')} canSaveTemplate={can('builder.edit')}
-        key={key + record.draft_token} defaultNotice={source.data?.notice}
+        key={key} defaultNotice={source.data?.notice}
         initial={doc} marker={record.draft_token} pageKey={key} pageName={'site ' + part}
         sharedPart={part} catalogue={specs.data} frameUrl={record.editor_frame_url}
       />

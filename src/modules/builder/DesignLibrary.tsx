@@ -1,3 +1,5 @@
+import { parseLayout } from './layoutImport';
+import type { AppPage } from '../app-pages/api';
 import { InsertPosition, type Destination } from './InsertPosition';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,16 +34,17 @@ const priority=['heading','rich_text','text','picture','button','box','columns',
 const blockOrder=(kind:string)=>{const index=priority.indexOf(kind);return index<0?priority.length:index;};
 export type LibraryMode='blocks'|'templates'|'import'|'save'|'media';
 type Props={destination?:Destination;mode:LibraryMode;catalogue:Catalogue;initialName:string;canSave:boolean;onClose:()=>void;
-  onTry?:(layers:Layer[],name:string)=>void;onAdd:(kind:string)=>void;onInsert:(layers:Layer[],file?:LayoutFile)=>void;makeFile:()=>LayoutFile;pageKey?:string;onRestore?:(file:LayoutFile)=>void};
+  onTry?:(layers:Layer[],name:string)=>void;onAdd:(kind:string)=>void;onInsert:(layers:Layer[],file?:LayoutFile)=>void;makeFile:()=>LayoutFile;pageKey?:string;originalPage?:AppPage;onRestore?:(file:LayoutFile)=>void};
 
 /** Returns the full set of nested template blocks for validation and preview. */
 const flatten = (nodes: Layer[]): Layer[] => nodes.flatMap(node => [node, ...flatten(node.blocks ?? [])]);
 /** Chooses a block, inserts a responsive template, or saves and imports a portable design. */
-export function DesignLibrary({destination,mode,catalogue,initialName,canSave,onClose,onAdd,onInsert,makeFile,pageKey,onRestore,onTry}:Props) {
+export function DesignLibrary({destination,mode,catalogue,initialName,canSave,onClose,onAdd,onInsert,makeFile,pageKey,originalPage,onRestore,onTry}:Props) {
   const [tab,setTab]=useState(mode);const [search,setSearch]=useState('');const [name,setName]=useState(()=>{const value=initialName.replace(/\b(?:copies|copy|blocks?|sections?)\b/gi,'').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9 '’-]/g,' ').replace(/\s+/g,' ').trim();return (value && value.toLowerCase()!=='new' && /^[A-Za-zÀ-ÖØ-öø-ÿ]/.test(value)?value:'Page layout').slice(0,50);});
   const [choice, setChoice] = useState<Choice | null>(null);
   const [sample,setSample]=useState<{name:string;sections:Layer[];choice?:string;variants?:{key:string;name:string;sections:Layer[]}[]}|null>(null);
 
+  const [confirmReplace,setConfirmReplace] = useState(false);
   const [matchingFile,setMatchingFile]=useState<LayoutFile|null>(null);
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const cache=useQueryClient();
   const feeds = useMemo(() => tab === 'save' ? flatten(makeFile().sections)
@@ -84,15 +87,20 @@ export function DesignLibrary({destination,mode,catalogue,initialName,canSave,on
     await http.post('/builder/library/template',{name:name.trim(),description:'',content},{quiet:true});
     await cache.invalidateQueries({queryKey:['editor-template-library']});toast.success('Template saved',name.trim());onClose();
   }catch(e){fail(e);}finally{setBusy(false);}};
-  const importFile=async(file?:File)=>{if(!file)return;setBusy(true);setError('');try{
-    if(file.size>4*1024*1024)throw new Error('Choose a template smaller than 4 MB.');
-    const data=JSON.parse(await file.text()) as LayoutFile;
-    if(data.format!=='sniffspace-layout' || data.version!==1 || !Array.isArray(data.sections))throw new Error('Choose a Sniffspace layout JSON file.');
-    const ids=new Set<string>();const check=(nodes:Layer[],depth:number)=>{if(depth>12)throw new Error('This template is nested too deeply.');
-      for(const node of nodes){if(!node || typeof node.id!=='string' || ids.has(node.id) || !Object.hasOwn(catalogue,node.type) || !catalogue[node.type]?.versions.includes(node.v))throw new Error('This template contains an unsupported or repeated block.');ids.add(node.id);if(node.blocks){if(!Array.isArray(node.blocks))throw new Error('The template blocks must be a list.');check(node.blocks,depth+1);}}};
-    if (!data.sections.length && !(onRestore && pageKey && data.native?.key === pageKey)) throw new Error('This file has no sections to insert.');
-    check(data.sections,0);if(onRestore && pageKey && data.native?.key===pageKey && data.native.fields && data.native.design?.version===1 && Array.isArray(data.native.design.blocks)){ids.clear();check(data.native.design.blocks,0);setMatchingFile(data);}else tryTemplate(data.sections,data.name||'Imported template');
-  }catch(e){fail(e);}finally{setBusy(false);}};
+  const importFile=async (file?: File) => {
+    if (busy) return;
+    setMatchingFile(null);
+    setConfirmReplace(false);
+    setError('');
+    if (!file) return;
+    setBusy(true);
+    try {
+      if (file.size > 4 * 1024 * 1024) throw new Error('Choose a template of up to 4 MB.');
+      const data = parseLayout(await file.text(), catalogue, onRestore ? pageKey : undefined, originalPage);
+      if (onRestore && pageKey && data.native?.key === pageKey) setMatchingFile(data);
+      else tryTemplate(data.sections, data.name);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
   const dismissPreview = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Escape' && choice) { event.preventDefault(); setChoice(null); }
   };
@@ -107,7 +115,7 @@ export function DesignLibrary({destination,mode,catalogue,initialName,canSave,on
         layer.type==='picture'?<details className={styles.pictureDisclosure} key={layer.id}><summary>Change picture · {String(layer.props?.alt||'Picture')}</summary><BuilderPictureField key={layer.id} label={String(layer.props?.alt || 'Picture')} onRemove={()=>setSample({...sample,sections:editLayer({sections:sample.sections},layer.id,()=>null).sections})} value={String(layer.props?.src??'')} change={src=>setSample({...sample,sections:editLayer({sections:sample.sections},layer.id,n=>({...n,props:{...n.props,src}})).sections})}/></details>:
         <label className={styles.position} key={layer.id}>{String(layer.advanced?.label || 'Card')} · Image position<select value={String(layer.props?.image_position??'auto')} onChange={e=>setSample({...sample,sections:editLayer({sections:sample.sections},layer.id,n=>({...n,props:{...n.props,image_position:e.target.value}})).sections})}><option value="auto">Automatic (alternate)</option><option value="left">Left</option><option value="right">Right</option></select></label>)}
       </>:<>
-    <div className={styles.tabs} role="group" aria-label="Design library tools">{(['blocks','templates','media','import','save'] as const).map(t=><button type="button" key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);setChoice(null);setError('');}}>{t==='save'?'Save template':t[0]!.toUpperCase()+t.slice(1)}</button>)}</div>
+    <div className={styles.tabs} role="group" aria-label="Design library tools">{(['blocks','templates','media','import','save'] as const).map(t=><button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{setTab(t);setChoice(null);setError('');setConfirmReplace(false);setMatchingFile(null);}}>{t==='save'?'Save template':t[0]!.toUpperCase()+t.slice(1)}</button>)}</div>
     {(tab==='blocks'||tab==='templates')&&<label className={styles.search}><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search designs" value={search} onChange={e=>{setSearch(e.target.value);setLibraryPage(1);setChoice(null);}} placeholder={tab==='blocks'?'Search blocks':'Search templates'}/></label>}
     {error&&<p role="alert">{error}</p>}
     {tab === 'blocks' && matchesByType.length === 0 && <p role="status">No blocks match. Try a different search.</p>}
@@ -171,8 +179,20 @@ export function DesignLibrary({destination,mode,catalogue,initialName,canSave,on
       </div>
     </div>}
     {tab==='media'&&<MediaGallery/>}
-    {tab==='import'&&<label className={styles.upload}><FileUp aria-hidden="true"/><strong>Import a page, section or block</strong><span>Choose a Sniffspace layout JSON file.</span><input type="file" accept=".json,application/json" aria-label="Import layout file" disabled={busy} onChange={e=>void importFile(e.target.files?.[0])}/></label>}
-    {tab==='import'&&matchingFile&&<div className={styles.tools}><Button onClick={()=>tryTemplate(matchingFile.sections,matchingFile.name)}>Preview as new sections</Button><Button variant="secondary" onClick={()=>{onRestore?.(matchingFile);onClose();}}>Replace this draft with saved layout</Button></div>}
+    {tab==='import'&&<label className={styles.upload}><FileUp aria-hidden="true"/><strong>Import a page, section or block</strong><span>Choose a Sniffspace layout JSON file.</span><input type="file" accept=".json,application/json" aria-label="Import layout file" disabled={busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void importFile(file);}}/></label>}
+    {tab === 'import' && matchingFile && <div className={styles.form}>
+      <strong>{matchingFile.name}</strong>
+      {confirmReplace ? <>
+        <p role="status">Replace the layout and text in this draft? You can undo the replacement before saving. The published page stays unchanged.</p>
+        <div className={styles.tools}>
+          <Button onClick={() => setConfirmReplace(false)}>Cancel</Button>
+          <Button variant="primary" disabled={busy} onClick={() => {onRestore?.(matchingFile);onClose();}}>Replace draft</Button>
+        </div>
+      </> : <div className={styles.tools}>
+        {matchingFile.sections.length > 0 && <Button disabled={busy} onClick={() => tryTemplate(matchingFile.sections,matchingFile.name)}>Preview as new sections</Button>}
+        <Button variant="secondary" disabled={busy} onClick={() => setConfirmReplace(true)}>Replace this draft with saved layout</Button>
+      </div>}
+    </div>}
     {tab==='save'&&<div className={styles.form}>
       <p>Saving <strong>{initialName}</strong> as a reusable layout.</p>
       {includesBlog &&

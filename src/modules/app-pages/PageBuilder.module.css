@@ -1124,3 +1124,32 @@
   .builder[data-studio='true'] .topActions > button > svg { display: none; }
   .builder[data-studio='true'] .topActions > button { padding-inline: 2px; }
 }
+
+.history {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  background: var(--color-bg-surface);
+}
+.history button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.history button:disabled { opacity: .42; cursor: default; }
+.history button:enabled:hover { background: var(--color-bg-hover); }
+.history button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (min-width: 761px) {
+  .builder[data-studio='true'] .topBar { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+}
+@media (max-width: 760px) {
+  .builder[data-studio='true'] .topBar > .history:nth-child(3) { grid-row: 1; grid-column: 3; justify-self: end; }
+  .builder[data-studio='true'] .topBar > .history + :nth-child(4) { display: none; }
+}

@@ -28,7 +28,7 @@ it('offers a single icon upload, replaces it and restores the built-in icon for 
   const values = {[path]:[{...card,_id:'other'},{...card,icon_url:'pages/photo-123456789abc.webp'}]};
   rerender(<PropertiesPanel {...props} values={values}/>);
   expect(screen.getByText('Replace icon')).toBeVisible();
-  expect(screen.getByRole('presentation')).toHaveAttribute('src',values[path][1].icon_url);
+  expect(screen.getByRole('presentation')).toHaveAttribute('src','pages/photo-123456789abc.webp');
   fireEvent.click(screen.getByRole('button',{name:'Restore original icon'}));
   expect(props.onChange).toHaveBeenCalledWith(path,[values[path][0],card]);
   expect(liveTargets(props.page,values).find(x=>x.path===path+'/1/icon_url')).toMatchObject({kind:'picture',entryId:'card1',duplicateLabel:'Duplicate card'});

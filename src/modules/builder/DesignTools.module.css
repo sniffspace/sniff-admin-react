@@ -205,6 +205,11 @@
 .treeHeading button { min-width: 44px; min-height: 44px; }
 .treeHeading button > svg { flex-shrink: 0; }
 .treeTools > svg { display: none; }
+@media (pointer: fine) and (min-width: 1000px) {
+  .treeTools > svg { display: block; }
+  .treeItem:has(> .treeTools > svg) > ul:first-of-type > li > div:first-child,
+  .treeItem:has(> .treeTools > svg) > .treeLine { padding-right: 64px; }
+}
 .treeTools .more, .treeLine button { min-width: 44px; min-height: 44px; }
 .treeItem, .treeLine, .treeLine button { min-width: 0; overflow-wrap: anywhere; }
 .treeLine button[aria-expanded] { min-width: 44px; justify-content: center; }
@@ -330,6 +335,7 @@
   font-weight: 600;
   font-size: .875rem;
 }
+.insertPosition input,
 .insertPosition select {
   flex: 1 1 14rem;
   min-width: 0;

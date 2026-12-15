@@ -14,6 +14,8 @@ export type LocalBlock = AppPageBlock & { _id: string };
 export type LocalList = LocalEntry[] | LocalBlock[] | string[];
 export type BlockKind = AppPageBlock['type'];
 
+// Track the source for one list operation without persisting temporary IDs in a draft.
+export const copySources = new WeakMap<object, string>();
 let made = 0;
 /** An id for an entry added in this session: never the id of an entry that was loaded. */
 const newId = (): string => `new-${(made += 1)}`;
@@ -71,7 +73,9 @@ export function blankEntry(field: AppPageListField, source: LocalEntry): LocalEn
  * @returns {T} The copy.
  */
 export function copyOf<T extends { _id: string }>(entry: T): T {
-  return { ...structuredClone(entry), _id: newId() };
+  const copy = { ...structuredClone(entry), _id: newId() };
+  copySources.set(copy, entry._id);
+  return copy;
 }
 
 /**

@@ -27,6 +27,22 @@ export interface FooterSettings {
   popular_locations_loading?: string; support?: SiteNotice;
 }
 export interface BuilderContent { footer_settings?: FooterSettings; sections: Layer[]; old_app?: unknown; navigation?: MenuGroup[]; notice?: SiteNotice; brand?: SiteBrand; social?: SiteSocial; phone_menus?: boolean }
+/**
+ * Warns when publishing would show only the initial page heading.
+ *
+ * @param content - The exact page selected for publication.
+ * @param fallback - The confirmation for a populated page.
+ * @returns The message to show before publishing.
+ */
+export function publicationMessage(content: BuilderContent | undefined, fallback: string) {
+  const section = content?.sections[0];
+  if (content?.sections.length === 1 && section?.type === 'section' && !section.from
+    && section.blocks?.length === 1 && section.blocks[0]?.type === 'heading') {
+    return 'This page contains only a heading. Choose Cancel to add more content, or Publish to show just the heading.';
+  }
+  return fallback;
+}
+
 type Change = (siblings: Layer[], index: number) => Layer[];
 
 /** Applies one change to the siblings containing the selected layer and preserves untouched branches. */

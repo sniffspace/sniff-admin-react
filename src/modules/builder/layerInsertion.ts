@@ -6,6 +6,7 @@ export type InsertionTree = {
   blocks: Layer[];
   order: string[];
   slots?: Record<string, string>;
+  rowSlots?: Record<string,string>;
   names?: Record<string, string>;
   hidden?: string[];
 };
@@ -21,7 +22,8 @@ export const endOfPage: Placement = { id: '', side: 'after' };
 export function sectionBoundary(tree: InsertionTree, point: Placement): Placement {
   const id = Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === point.id) ?? point.id;
   const root = tree.blocks.find(block => block.id === id || findLayer(block.blocks ?? [], id));
-  return { id: root?.id ?? id, side: point.side === 'before' ? 'before' : 'after' };
+  const row = root && tree.rowSlots?.[root.id] || (id.startsWith('sections/') ? id : '');
+  return { id: row ? row.split('/')[1]! : root?.id ?? id, side: point.side === 'before' ? 'before' : 'after' };
 }
 
 /**
@@ -36,6 +38,17 @@ export function sectionBoundary(tree: InsertionTree, point: Placement): Placemen
  */
 export function insertLayers<T extends InsertionTree>(tree: T, additions: Layer[], point: Placement, whole = false): T {
   if (!additions.length) return tree;
+  if (!whole && point.side === 'inside' && point.id.startsWith('sections/')) {
+    const host = tree.blocks.find(layer => tree.rowSlots?.[layer.id] === point.id);
+    if (host) {
+      return {...tree, blocks: tree.blocks.map(layer => layer === host
+        ? {...layer, blocks: [...layer.blocks ?? [], ...additions]} : layer)};
+    }
+    // Older clients skip the hidden wrapper instead of showing it again at the foot of the page.
+    const wrapper = {...makeLayer('section'), blocks: additions};
+    return {...tree, blocks: [...tree.blocks, wrapper], hidden: [...tree.hidden ?? [], wrapper.id],
+      rowSlots: {...tree.rowSlots, [wrapper.id]: point.id}};
+  }
   const slot = Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === point.id);
   const id = slot ?? point.id;
   if (!whole && id) {
@@ -78,7 +91,7 @@ export function insertLayers<T extends InsertionTree>(tree: T, additions: Layer[
  * @param whole - Restrict full templates to valid section boundaries.
  * @returns Named options in reading order.
  */
-export function insertionChoices(tree: InsertionTree, originals: Record<string,string>, whole: boolean) {
+export function insertionChoices(tree: InsertionTree, originals: Record<string,string>, whole: boolean, cards: Record<string,string> = {}) {
   const result: {point: Placement; text: string}[] = [{point: {id:'', side:'before'}, text:'Start of page'}];
   const placed = new Set(Object.values(tree.slots ?? {}));
   const hidden = new Set(tree.hidden);
@@ -93,6 +106,14 @@ export function insertionChoices(tree: InsertionTree, originals: Record<string,s
     if (!whole) {
       if (original || node?.blocks || ['box','section','columns','grid','tabs','accordion'].includes(node?.type ?? '')) {
         result.push({point:{id,side:'inside'}, text:'Inside ' + name});
+      }
+      if (original) {
+        for (const [path, title] of Object.entries(cards)) {
+          if (!path.startsWith('sections/' + id + '/')) continue;
+          result.push({point:{id:path,side:'inside'},text:'Inside ' + title});
+          const wrapper = tree.blocks.find(layer => tree.rowSlots?.[layer.id] === path);
+          for (const child of wrapper?.blocks ?? []) visit(child.id, child);
+        }
       }
       const source = tree.slots?.[id];
       if (source) visit(source);

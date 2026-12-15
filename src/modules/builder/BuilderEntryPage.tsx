@@ -9,9 +9,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
-import { builderApi, builderPath } from './api';
+import { builderApi, builderPath, type BuilderEntry } from './api';
 import {RevisionHistory} from './RevisionHistory';
 import { BuilderCanvas } from './BuilderCanvas';
+import { publicationMessage } from './layers';
 import type { AppPageList } from '../app-pages/api';
 import AppPageDetailPage from '../app-pages/AppPageDetailPage';
 import AppPageEditPage from '../app-pages/AppPageEditPage';
@@ -48,22 +49,30 @@ export default function BuilderEntryPage() {
   }, [cache, key]);
   const [preview, setPreview] = useState<{ url: string; token: string; key: string } | null>(null);
   const [liveKey, setLiveKey] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [approval, setApproval] = useState<{ key: string; token: string } | null>(null);
   const [previewDevice] = useState<'phone' | 'desktop'>(() => window.innerWidth <= 760 ? 'phone' : 'desktop');
   const record = useQuery({
     queryKey: ['builder-entry', key, editing ? 'edit' : 'view'],
     queryFn: ({ signal }) => builderApi.entry(key, signal),
     enabled: !native && can('builder.view'),
     refetchOnWindowFocus: !editing,
+    refetchOnMount: 'always',
+    refetchOnReconnect: !editing,
   });
-  const entry = record.data;
+  // An editor holds its initial document until it closes. Never seed it from a previous visit.
+  const [opened, setOpened] = useState<{ key: string; entry: BuilderEntry }>();
+  const current = editing && opened?.key === key ? opened.entry : undefined;
+  if (opened && !current) setOpened(undefined);
+  const entry = current ?? (record.isFetchedAfterMount ? record.data : undefined);
+  const reviewing = approval?.key === key && !editing;
+  const confirming = reviewing && approval.token === entry?.draft_token && Boolean(entry?.draft);
   const showLive = !editing && liveKey === key && Boolean(entry?.live_version);
   const version = (showLive ? entry?.live_version : entry?.draft?.version) ?? entry?.live_version ?? 0;
   const available = Boolean(!native && can('builder.view') && entry?.exists && !entry.in_bin && entry.content_type === 'blocks');
   const editorReady = available && editing && can('builder.edit') && Boolean(version);
   const document = useQuery({
     queryKey: ['builder-content', key, version, entry?.draft_token, entry?.draft?.hash],
-    enabled: editorReady || Boolean(available && !editing && entry?.editor_frame_url && version),
+    enabled: editorReady || Boolean(available && !editing && (entry?.editor_frame_url || confirming) && version),
     queryFn: async ({ signal }) => {
       const stored = await builderApi.version(key, version, signal);
       if (version === entry?.draft?.version && stored.hash !== entry.draft.hash) throw new Error('The draft changed while opening. Reload the page to edit the latest save.');
@@ -71,12 +80,15 @@ export default function BuilderEntryPage() {
     }, refetchOnWindowFocus: false, retry: false,
   });
   const catalogue = useQuery({ queryKey: ['builder-catalogue'], queryFn: ({ signal }) => builderApi.catalogue(signal), enabled: editorReady, staleTime: 300000 });
+  // Once the canvas opens, later query updates must not remount it with another version.
+  if (!current && editorReady && entry && document.isSuccess && catalogue.isSuccess) setOpened({ key, entry });
   const publish = useMutation({
-    mutationFn: () => builderApi.publish(key, entry!.draft_token),
-    onSettled: () => setConfirming(false),
-    onSuccess: async (data) => {
+    mutationFn: (approved: { key: string; token: string }) => builderApi.publish(approved.key, approved.token),
+    onSettled: () => setApproval(null),
+    onSuccess: async (data, approved) => {
       setPreview(null);
-      await Promise.all([cache.invalidateQueries({ queryKey: ['builder-entry', key] }), cache.invalidateQueries({ queryKey: ['builder-pages'] }),cache.invalidateQueries({queryKey:['app-pages']})]);
+      setApproval(null);
+      await Promise.all([cache.invalidateQueries({ queryKey: ['builder-entry', approved.key] }), cache.invalidateQueries({ queryKey: ['builder-pages'] }),cache.invalidateQueries({queryKey:['app-pages']})]);
       toast.success(`Version ${data.version} published`);
     },
   });
@@ -99,7 +111,12 @@ export default function BuilderEntryPage() {
   const editPath = builderPath + '/' + encodeURIComponent(key) + '/edit';
   const pageActions = entry?.exists && !editing && !inBin && <>
     {entry.draft && canPublish && (
-      <Button disabled={publish.isPending} icon={<Send size={16} aria-hidden="true" />} onClick={() => setConfirming(true)}>
+      <Button loading={confirming && document.isFetching && !document.data} disabled={publish.isPending}
+        icon={<Send size={16} aria-hidden="true" />} onClick={() => {
+          setLiveKey(null);
+          setApproval({ key, token: entry.draft_token });
+          if (document.error && !showLive) void document.refetch();
+        }}>
         Publish draft
       </Button>
     )}
@@ -113,9 +130,9 @@ export default function BuilderEntryPage() {
   };
 
   let body;
-  if (record.isPending) {
+  if (record.isPending || (!record.isFetchedAfterMount && record.isFetching)) {
     body = <div role="status" aria-label="Opening page"><SectionSkeleton /></div>;
-  } else if (record.error || !entry) {
+  } else if ((!current && record.error) || !entry) {
     body = <ErrorState error={record.error} onRetry={() => void record.refetch()} />;
   } else if (inBin || (editing && !canEdit)) {
     body = <Card>
@@ -125,11 +142,11 @@ export default function BuilderEntryPage() {
   } else if (editing && !version) {
     body = <BuilderDraftStarter pageKey={key} />;
   } else if (editing) {
-    body = document.error || catalogue.error ? (
+    body = !current && (document.error || catalogue.error) ? (
       <ErrorState error={document.error || catalogue.error} onRetry={retry} />
     ) : document.data && catalogue.data ? (
       <BuilderCanvas key={key} initial={document.data} pageKey={key} marker={entry.draft_token} pageName={entry.name}
-        canPublish={canPublish} canSaveTemplate={canEdit} publicUrl={entry.public_url} pictureBase={entry.picture_base}
+        canPublish={canPublish} canSaveTemplate={canEdit} publicUrl={entry.public_url} alreadyLive={entry.live_version > 0 && entry.serve_from_builder} pictureBase={entry.picture_base}
         catalogue={catalogue.data} frameUrl={entry.editor_frame_url} />
     ) : <div role="status" aria-label="Opening editor"><SectionSkeleton /></div>;
   } else {
@@ -140,7 +157,7 @@ export default function BuilderEntryPage() {
           actions={entry.draft && entry.live_version > 0 && (
             <div className={styles.devices} role="group" aria-label="Preview version">
               <button type="button" aria-pressed={isDraft} onClick={() => setLiveKey(null)}>Draft</button>
-              <button type="button" aria-pressed={!isDraft} onClick={() => setLiveKey(key)}>Published</button>
+              <button type="button" aria-pressed={!isDraft} onClick={() => { setApproval(null); setLiveKey(key); }}>Published</button>
             </div>
           )}
         >
@@ -177,9 +194,12 @@ export default function BuilderEntryPage() {
         {makePreview.error && <p className={styles.error} role="alert">{makePreview.error.message}</p>}
         <RevisionHistory key={key} pageKey={key} name={entry.name} src={entry.editor_frame_url} />
       </Card>
-      <ConfirmDialog open={confirming} title={'Publish ' + entry.name + '?'}
-        message="Visitors will see this draft when they open the page." confirmLabel="Publish"
-        busy={publish.isPending} onCancel={() => setConfirming(false)} onConfirm={() => publish.mutate()} />
+      {reviewing && !confirming && <p role="alert">The draft changed. Review the latest version before publishing.</p>}
+      {confirming && !entry.editor_frame_url && document.error && <ErrorState compact error={document.error} onRetry={retry} />}
+      <ConfirmDialog open={confirming && isDraft && Boolean(document.data) && !document.error} title={'Publish ' + entry.name + '?'}
+        message={publicationMessage(document.data, 'Visitors will see this draft when they open the page.')} confirmLabel="Publish"
+        busy={publish.isPending} onCancel={() => setApproval(null)}
+        onConfirm={() => { if (confirming && !publish.isPending) publish.mutate(approval); }} />
     </div>;
   }
   return <>

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, FolderOpen, Layers, Plus, Search, Grid2X2, Monitor, Save, Send, Smartphone } from 'lucide-react';
+import { Undo2, Redo2 } from 'lucide-react';
+import { usePageHistory } from './usePageHistory';
+import { useEditorShortcuts } from '../builder/useEditorShortcuts';
 import { CanvasBar } from '../builder/CanvasBar';
 import { Badge, Button, LinkButton, PageHead } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -29,7 +32,7 @@ import { FieldPanel } from './SectionEditor';
 import {SectionLayoutPicker} from '../builder/SectionLayoutPicker';
 import { editLayer } from '../builder/layers';
 import { writeTableCell } from '../builder/tableCells';
-import { DESIGN_PATH, designOf, makeLayer, withFieldChange, type Design, type HomeCardSelection } from './nativeDesign';
+import { DESIGN_PATH, designOf, makeLayer, downloadLayout, exportDesign, type Design, type HomeCardSelection } from './nativeDesign';
 import {TemplatePreviewBar} from '../builder/TemplatePreviewBar';
 import {UploadProgress} from '../builder/UploadProgress';
 import { NativeDesigner,type CanvasAction } from './NativeDesigner';
@@ -69,9 +72,13 @@ export default function AppPageEditPage() {
   const { can } = useAuth();
   const canEdit = can('pages.edit');
   // Read once for the editing session: a background refetch must never replace words being typed.
-  const record = useQuery({ queryKey: appPageKeys.one(key), queryFn: ({ signal }) => appPagesApi.one(key, signal), enabled: valid, refetchOnWindowFocus: false, staleTime: Infinity });
+  const record = useQuery({ queryKey: appPageKeys.one(key), queryFn: ({ signal }) => appPagesApi.one(key, signal), enabled: valid && canEdit, refetchOnMount: 'always', refetchOnReconnect: false, refetchOnWindowFocus: false, staleTime: Infinity });
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
-  const [values, setValues] = useState<Values>({});
+  const { values, update, reset, replace, travel, canUndo, canRedo } = usePageHistory();
+  const [session, setSession] = useState<AppPage>();
+  const [saved, setSaved] = useState<{ token: string; count: number }>();
+  const [conflict, setConflict] = useState(false);
+  const [confirmReload, setConfirmReload] = useState(false);
   const [baseline, setBaseline] = useState<Values>({});
   const [note, setNote] = useState('');
   const [baseNote, setBaseNote] = useState('');
@@ -97,11 +104,13 @@ export default function AppPageEditPage() {
   const [structurePosition, setStructurePosition] = useState<Placement>(endOfPage);
   const [insertedTable, setInsertedTable] = useState<string>();
   const [canvasBlock,setCanvasBlock]=useState('');
-  const [asking, setAsking] = useState(false);
+  const [approval, setApproval] = useState<{ key: string; token: string; count: number }>();
   const flight = useRef(false);
+  const writing = useRef(false);
   const leaving = useRef(false);
 
-  const page = record.data;
+  // Pin the revision on entry. A list refresh must not rebase unsaved work on someone else's draft.
+  const page = session?.key === key ? session : record.isFetchedAfterMount ? record.data : undefined;
   const pageRef = useRef<AppPage | undefined>(page);
   const latest = useRef(values);
   useEffect(() => { latest.current = values; }, [values]);
@@ -124,8 +133,12 @@ export default function AppPageEditPage() {
       const entry = Array.isArray(after) ? after[place] : undefined;
       chosen = entry && typeof entry !== 'string' ? { ...chosen, id: entry._id } : { kind: 'section', section };
     }
+    setSession(page);
     setLoadedFor(marker);
-    setValues(start);
+    setSaved(undefined);
+    setConflict(false);
+    setFormError('');
+    reset(start);
     setBaseline(start);
     setNote(page.draft?.note ?? '');
     setBaseNote(page.draft?.note ?? '');
@@ -143,7 +156,8 @@ export default function AppPageEditPage() {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
 
   const change = useCallback((path: string, value: Value) => {
-    setValues((old) => withFieldChange(old, path, value));
+    if (writing.current) return;
+    update(path, value);
     setProblems((old) => {
       const under = problemsUnder(old, path);
       if (!under.length) return old;
@@ -153,7 +167,7 @@ export default function AppPageEditPage() {
       return pageRef.current ? { ...rest, ...problemsOf(pageRef.current, { [path]: value }) } : rest;
     });
     setFormError('');
-  }, []);
+  }, [update]);
   const changeNote = useCallback((next: string) => {
     setNote(next);
     setProblems((old) => {
@@ -202,11 +216,14 @@ export default function AppPageEditPage() {
 
   const upload = useCallback(
     async (uploadPath: string, problemPath: string, file: File, apply: (name: string) => void) => {
-      const problem = !IMAGE_NAME.test(file.name) ? 'Only JPG, PNG or WEBP pictures are allowed.' : file.size > IMAGE_MAX ? 'The picture is too large. The limit is 5 MB.' : '';
+      if (flight.current) return;
+      const problem = !file.size ? 'Choose a picture that is not empty.' : !IMAGE_NAME.test(file.name) ? 'Only JPG, PNG or WEBP pictures are allowed.' : file.size > IMAGE_MAX ? 'The picture is too large. The limit is 5 MB.' : '';
       if (problem) {
         setProblems((old) => ({ ...old, [problemPath]: problem }));
+        toast.error('Upload failed', problem);
         return;
       }
+      flight.current = true;
       setBusy(true);setUploadProgress(0);
       try {
         const result = await appPagesApi.picture(key, uploadPath, file,setUploadProgress);
@@ -215,7 +232,9 @@ export default function AppPageEditPage() {
         toast.success('Picture uploaded', 'It is part of the draft once you save it.');
       } catch (failure) {
         setProblems((old) => ({ ...old, [problemPath]: `The picture was not uploaded: ${messageOf(failure)}` }));
+        toast.error('Upload failed', messageOf(failure));
       } finally {
+        flight.current = false;
         setBusy(false);setUploadProgress(undefined);
       }
     },
@@ -232,9 +251,22 @@ export default function AppPageEditPage() {
   );
 
   const reload = async () => {
-    setLoadedFor(null);
-    setFormError('');
-    await record.refetch();
+    if (flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    try {
+      const fresh = await record.refetch();
+      if (!fresh.isSuccess || !fresh.data) {
+        setFormError('The page could not be reloaded. Your changes are still here.');
+        return;
+      }
+      setSession(fresh.data);
+      setLoadedFor(null);
+    } finally {
+      setBusy(false);
+      flight.current = false;
+      setConfirmReload(false);
+    }
   };
 
   /** Shows the problems and opens the first one, so it can be fixed where it is. */
@@ -252,9 +284,9 @@ export default function AppPageEditPage() {
   /**
    * Saves what is in the builder as the draft and reads the page again.
    *
-   * @returns {Promise<boolean>} True when the draft was saved.
+   * @returns The saved revision and change count, or false if pending or unsuccessful.
    */
-  const saveDraft = async (): Promise<boolean> => {
+  const saveDraft = async () => {
     if (flight.current || !page) return false;
     const found = problemsOf(page, values);
     if (/[<>]/.test(note)) found.note = "The note can't contain < or >.";
@@ -264,10 +296,11 @@ export default function AppPageEditPage() {
       return false;
     }
     flight.current = true;
+    writing.current = true;
     setBusy(true);
     setFormError('');
     try {
-      const result = await appPagesApi.saveDraft(page.key, { draft_token: page.draft_token, note: note.trim(), edits: editsOf(page, values) });
+      const result = await appPagesApi.saveDraft(page.key, { draft_token: saved?.token ?? page.draft_token, note: note.trim(), edits: editsOf(page, values) });
       const cleaned = Array.isArray(result.cleaned) ? result.cleaned.length : 0;
       if (cleaned)
         toast.warning(
@@ -275,19 +308,63 @@ export default function AppPageEditPage() {
           `Formatting the app can’t show (such as scripts, pictures or unsafe links) was taken out of ${cleaned} ${cleaned === 1 ? 'part' : 'parts'}. Please check ${cleaned === 1 ? 'it' : 'them'} before publishing.`,
         );
       else toast.success('Draft saved', 'The app keeps showing what it shows now until you publish.');
-      await cache.invalidateQueries({ queryKey: appPageKeys.all });
-      return true;
+      const receipt = { token: result.draft_token, count: result.edit_count };
+      setSaved(receipt);
+      setConflict(false);
+      setBaseline(values);
+      setBaseNote(note);
+      await cache.invalidateQueries({ queryKey: appPageKeys.all, refetchType: 'none' });
+      const refreshed = await record.refetch();
+      if (refreshed.isSuccess && refreshed.data.draft_token === receipt.token) {
+        setSession(refreshed.data);
+      } else if (refreshed.isSuccess && refreshed.data.draft_token !== page.draft_token && refreshed.data.draft_token !== saved?.token) {
+        setConflict(true);
+        setFormError('The saved draft changed again. Review the latest version before publishing.');
+        return false;
+      }
+      // Review sanitised wording before it can go live.
+      if (cleaned) return false;
+      return receipt;
     } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) setConflict(true);
       const named = serverProblems(failure);
       if (named) showProblems(page, named.errors, named.first);
       else setFormError(messageOf(failure));
       return false;
     } finally {
       flight.current = false;
+      writing.current = false;
       setBusy(false);
     }
   };
 
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const historyLocked = busy || Boolean(trial) || Boolean(approval) || confirmReload;
+  const step = (direction: 'undo' | 'redo') => {
+    if (historyLocked || !(direction === 'undo' ? canUndo : canRedo)) return;
+    travel(direction);
+    setProblems({});
+    setFormError('');
+    setSelection(PAGE);
+    setCanvasSelected(false);
+    setInsertedTable(undefined);
+    setCanvasAction(undefined);
+    setCanvasBlock('');
+    setChoosing(false);
+  };
+  useEditorShortcuts({
+    disabled: historyLocked || !page?.builder_layout || !page.table_ready || !canEdit,
+    save: () => void saveDraft(), undo: () => step('undo'), redo: () => step('redo'),
+  });
   const crumbs = [{ label: 'Marketing' }, { label: 'Pages', to: '/marketing/pages' }, { label: page?.name || (valid ? key : 'Not found'), to: valid ? `/marketing/pages/${key}` : undefined }, { label: 'Edit' }];
   if (!valid)
     return (
@@ -303,7 +380,7 @@ export default function AppPageEditPage() {
         <ErrorState error={new Error('You can see the pages, but changing them needs the “Change, publish and restore” permission.')} />
       </>
     );
-  if (record.error)
+  if (record.error && !page)
     return (
       <>
         <PageHead title="Edit a page" crumbs={crumbs} />
@@ -338,31 +415,32 @@ export default function AppPageEditPage() {
     void navigate(viewPath, { state: { showDraftPreview: true } });
   };
   const askPublish = async () => {
-    if (!dirty && !page.draft) {
+    if (!dirty && !page.draft && !saved) {
       toast.info('Nothing to publish yet', 'Change something on the page first.');
       return;
     }
     // What is published is the draft: what is on the screen is saved as the draft first.
-    if (dirty && !(await saveDraft())) return;
-    setAsking(true);
+    const reviewed = dirty ? await saveDraft() : saved ?? { token: page.draft_token, count: page.changes.length };
+    if (reviewed) setApproval({ key: page.key, ...reviewed });
   };
   const publish = async () => {
-    if (flight.current) return;
+    if (flight.current || !approval || approval.key !== page.key) return;
     flight.current = true;
     setBusy(true);
     try {
-      const result = await appPagesApi.publish(page.key, page.draft_token);
+      const result = await appPagesApi.publish(page.key, approval.token);
       toast.success(`Version ${result.version} published`, 'The app shows it the next time the page is opened.');
       leaving.current = true;
       await cache.invalidateQueries({ queryKey: appPageKeys.all });
       void navigate(viewPath, { replace: true });
     } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) setConflict(true);
       toast.error('Not published', messageOf(failure));
       setFormError(messageOf(failure));
     } finally {
       flight.current = false;
       setBusy(false);
-      setAsking(false);
+      setApproval(undefined);
     }
   };
   /**
@@ -410,9 +488,9 @@ export default function AppPageEditPage() {
     onSelect={trial ? undefined : page.builder_layout || page.wording_only ? openPanel : select}
     onBlock={trial ? undefined : id => { switchPanel(); setCanvasBlock(id); }} />;
   const propertyEditor=<PropertiesPanel setFieldVisibility={(path,shown)=>{if(activeDesign){const hidden=(activeDesign.hiddenFields??[]).filter(id=>id!==path);change(DESIGN_PATH,JSON.stringify({...activeDesign,hiddenFields:shown?hidden:[...hidden,path]}));}}} design={activeDesign} openBlock={id=>{switchPanel();setCanvasBlock(id);}} updateStyle={(id,style)=>{if(activeDesign)change(DESIGN_PATH,JSON.stringify({...activeDesign,styles:{...activeDesign.styles,[id]:style}}));}} onBack={page.builder_layout && !popup?()=>{closeSheet();setLayersOpen(true);}:undefined} page={page} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={select} onClose={closeSheet}/>;
-  const status = APP_PAGE_STATUS[page.status];
+  const status = APP_PAGE_STATUS[saved ? 'draft' : page.status];
   const savedAt = page.draft?.updated_date;
-  const state = dirty ? 'You have unsaved changes.' : page.draft
+  const state = dirty ? 'You have unsaved changes.' : saved ? 'Draft saved.' : page.draft
     ? <>Draft saved{savedAt && <> <Timestamp wall value={savedAt} /></>}.</>
     : 'No draft yet. The page is as the app shows it now.';
 
@@ -429,6 +507,10 @@ export default function AppPageEditPage() {
               {state}
             </p>
           </div>
+          {page.builder_layout && <div role="group" aria-label="Page history" className={styles.history}>
+            <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+z Meta+z" disabled={historyLocked || !canUndo} onClick={() => step('undo')}><Undo2 size={17} aria-hidden="true" /></button>
+            <button type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" disabled={historyLocked || !canRedo} onClick={() => step('redo')}><Redo2 size={17} aria-hidden="true" /></button>
+          </div>}
           <Badge tone={status.tone} dot>
             {status.label}
           </Badge>
@@ -460,10 +542,11 @@ export default function AppPageEditPage() {
         {formError ? (
           <p className={styles.formError} role="alert">
             {formError}
-            {formError.startsWith('Someone else changed this page') ? (
+            {conflict ? (
               <>
                 {' '}
-                <button type="button" className={shared.smallButton} onClick={() => void reload()}>
+                {activeDesign && <button type="button" className={shared.smallButton} onClick={() => downloadLayout(exportDesign(page, values, activeDesign, page.name))}>Download my layout</button>}
+                <button type="button" className={shared.smallButton} onClick={() => setConfirmReload(true)}>
                   Open it again
                 </button>
               </>
@@ -486,7 +569,7 @@ export default function AppPageEditPage() {
         {faqId!==null && page.key==='home' && <HomeFaqPopup initialId={faqId||undefined} close={()=>setFaqId(null)} refresh={()=>{const frame=stage.current?.querySelector('iframe');if(frame?.contentWindow && page.preview?.app_url)frame.contentWindow.postMessage({type:'sniff:refresh-faqs'},new URL(page.preview.app_url).origin);}}/>}
         <PageSeoPanel key={page.key} open={seoOpen} close={() => setSeoOpen(false)} pageKey={page.key} canSave={canEdit} structuredData={(page.page_fields ?? []).some(f => f.path.startsWith('page/managed_content/text/seo_')) ? <details><summary>Structured data wording</summary><p>Save these wording changes with the page draft.</p>{(page.page_fields ?? []).filter(f => f.path.startsWith('page/managed_content/text/seo_')).map(f => <FieldPanel key={f.path} field={f} value={String(values[f.path] ?? '')} problem={problems[f.path]} locked={f.locked} actions={actions} onChange={change} />)}</details> : undefined} />
         <div data-wording={page.wording_only} data-studio={Boolean(page.builder_layout)} data-panel={leftTab} className={`${styles.workspace} ${layersOpen ? styles.layersOpen : ''} ${sheetOpen ? styles.propsOpen : ''}`}>
-          {page.wording_only ? null : page.builder_layout ? <NativeDesigner previewing={Boolean(trial)} page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setLayersOpen(false);setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{setStructurePosition(point);setLayersOpen(false);setChoosing(true);setPopup(false);setSheetOpen(false);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/> : <LayersPanel page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={select} onToggle={toggleSection} />}
+          {page.wording_only ? null : page.builder_layout ? <NativeDesigner onReplace={fields => { replace(fields); setProblems({}); setFormError(''); setSelection(PAGE); }} previewing={Boolean(trial)} page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setLayersOpen(false);setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{setStructurePosition(point);setLayersOpen(false);setChoosing(true);setPopup(false);setSheetOpen(false);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/> : <LayersPanel page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={select} onToggle={toggleSection} />}
           <div data-builder-canvas="" ref={stage} className={styles.stage}>
             {choosing&&<SectionLayoutPicker destination={activeDesign ? {tree:activeDesign, point:structurePosition, choose:setStructurePosition, originals:Object.fromEntries(page.sections.map(section=>[section.id,section.label]))} : undefined} choose={id=>insertFromCanvas('structure:'+id)} close={()=>setChoosing(false)}/>}
             {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{change(DESIGN_PATH,JSON.stringify(trial.design));setTrial(null);}}/>}
@@ -494,7 +577,8 @@ export default function AppPageEditPage() {
               onPicture={(target: LiveTarget, file: File) => { if (trial || busy) return; const entries=values[target.field];
                 const row=Array.isArray(entries) && target.index !== undefined ? entries[target.index] : undefined;
                 const origin=row && typeof row === 'object' && 'origin' in row ? row.origin : undefined;
-                const path=typeof origin === 'number' ? `${target.field}/${origin}/${target.key}` : target.path;
+                const slot = origin ?? (target.key === 'icon_url' ? 0 : undefined);
+                const path=typeof slot === 'number' ? `${target.field}/${slot}/${target.key}` : target.path;
                 void upload(path,target.path,file,name=>{const next=replaceTarget(latest.current,target,name);if(next!==undefined)change(target.field,next);});
               }}
               onSelect={(path) => { const part = selectionOfPath(page, values, path); if (part && !trial) {
@@ -514,12 +598,19 @@ export default function AppPageEditPage() {
         </div>
       </div>
       <ConfirmDialog
-        open={asking}
+        open={confirmReload}
+        title="Open the latest draft?"
+        message="Opening the saved version will discard your unsaved edits in this tab."
+        confirmLabel="Open saved version" tone="danger" busy={busy}
+        onCancel={() => setConfirmReload(false)} onConfirm={() => void reload()}
+      />
+      <ConfirmDialog
+        open={approval?.key === page.key}
         title={`Publish “${page.name}”?`}
-        message={`${page.changes.length ? `${page.changes.length === 1 ? '1 change' : `${page.changes.length} changes`} will show in the app the next time the page is opened.` : 'This draft changes nothing the app shows now.'} You can bring an earlier version back from the page’s History.`}
+        message={`${approval?.count ? `${approval.count === 1 ? '1 change' : `${approval.count} changes`} will show in the app the next time the page is opened.` : 'This draft changes nothing the app shows now.'} You can bring an earlier version back from the page’s History.`}
         confirmLabel="Publish"
         busy={busy}
-        onCancel={() => setAsking(false)}
+        onCancel={() => setApproval(undefined)}
         onConfirm={() => void publish()}
       />
       <ConfirmDialog

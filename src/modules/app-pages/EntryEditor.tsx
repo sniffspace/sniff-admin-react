@@ -98,6 +98,7 @@ export function RichControl({ label, value, onChange, error, hint, mode, disable
 
 interface PictureControlProps {
   label: string;
+  iconSlot?: boolean;
   /** The picture's file name, shown when its address is not known. */
   name: string;
   url: string | null;
@@ -113,7 +114,7 @@ interface PictureControlProps {
 }
 
 /** A picture: what it is now, and a button that replaces it. */
-export function PictureControl({ label, name, originalName, url, error, lockReason, actions, onFile, onReset, onRemove }: PictureControlProps) {
+export function PictureControl({ label, iconSlot = false, name, originalName, url, error, lockReason, actions, onFile, onReset, onRemove }: PictureControlProps) {
   const id = useId();
   const [loaded, setLoaded] = useState<{url:string;width:number;height:number} | null>(null);
   const dimensions = actions.pictureSizes?.[originalName ?? name] ?? (loaded?.url === url ? loaded : null);
@@ -123,12 +124,12 @@ export function PictureControl({ label, name, originalName, url, error, lockReas
         {label}
       </p>
       <div className={shared.picture}>
-        {url ? <img className={shared.thumb} src={url} alt="" loading="lazy" onLoad={event => { const image=event.currentTarget; if(image.naturalWidth && image.naturalHeight)setLoaded({url,width:image.naturalWidth,height:image.naturalHeight}); }} /> : <span className="text-muted">{name || 'No picture'}</span>}
+        {url ? <img className={shared.thumb} src={url} alt="" loading="lazy" onLoad={event => { const image=event.currentTarget; if(image.naturalWidth && image.naturalHeight)setLoaded({url,width:image.naturalWidth,height:image.naturalHeight}); }} /> : <span className="text-muted">{iconSlot ? 'Original icon' : name || 'No picture'}</span>}
         {onFile ? (
           <div className={shared.pictureActions}>
             <label className={shared.fileChoose}>
               <ImageUp size={16} aria-hidden="true" />
-              <span>{name?'Replace picture':'Upload picture'}</span>
+              <span>{iconSlot ? (name ? 'Replace icon' : 'Upload icon') : (name ? 'Replace picture' : 'Upload picture')}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
@@ -144,7 +145,7 @@ export function PictureControl({ label, name, originalName, url, error, lockReas
                 }}
               />
             </label>
-            {onRemove && <button type="button" className={shared.smallButton} disabled={actions.busy} onClick={onRemove}>Remove picture</button>}
+            {onRemove && <button type="button" className={shared.smallButton} disabled={actions.busy} onClick={onRemove}>{iconSlot ? 'Restore original icon' : 'Remove picture'}</button>}
             {onReset ? (
               <button type="button" className={shared.smallButton} disabled={actions.busy} onClick={onReset}>
                 <RotateCcw size={14} aria-hidden="true" /> Put back the app’s picture
@@ -155,8 +156,10 @@ export function PictureControl({ label, name, originalName, url, error, lockReas
       </div>
       {onFile ? (
         <p id={`${id}-hint`} className={fieldStyles.hint}>
-          {dimensions ? <strong>Recommended picture size: {dimensions.width} × {dimensions.height} px. </strong> : null}
-          {actions.uploadsReady ? 'JPG, PNG or WEBP, up to 5 MB. It is shaped to the size of the one it replaces.' : 'Picture uploads are not set up on this server yet. The words can still be changed.'}
+          {iconSlot ? <strong>Recommended size 96 × 96 px. </strong> : dimensions ? <strong>Recommended picture size: {dimensions.width} × {dimensions.height} px. </strong> : null}
+          {!actions.uploadsReady ? 'Picture uploads are not set up on this server yet. The words can still be changed.'
+            : iconSlot ? 'JPG, PNG or WEBP up to 5 MB. The entire icon will fit inside the square.'
+            : 'JPG, PNG or WEBP, up to 5 MB. It is shaped to the size of the one it replaces.'}
         </p>
       ) : (
         <p className={shared.locked}>
@@ -318,10 +321,13 @@ function KeyControl({ spec, field, list, entry, index, problems, actions, onList
   const optional = spec.required ? undefined : 'Optional.';
   if (spec.kind === 'number') return null;
   if (spec.kind === 'picture') {
-    const canUpload = !spec.locked && item.origin !== null;
+    const iconSlot = spec.key === 'icon_url';
+    const origin = item.origin ?? (iconSlot && field.value.length ? 0 : null);
+    const canUpload = !spec.locked && origin !== null;
     return (
       <PictureControl
-        label={spec.label}
+        label={iconSlot ? 'Icon' : spec.label}
+        iconSlot={iconSlot}
         name={words}
         originalName={typeof item.origin === 'number' ? String((field.value[item.origin] as LocalEntry | undefined)?.[spec.key] ?? words) : words}
         url={actions.pictureUrl(words)}
@@ -329,7 +335,7 @@ function KeyControl({ spec, field, list, entry, index, problems, actions, onList
         lockReason={spec.lock_reason}
         actions={actions}
         onRemove={!spec.locked && words?()=>set(''):undefined}
-        onFile={canUpload ? (file) => actions.onPicture(`${field.path}/${item.origin}/${spec.key}`, at, file, set) : undefined}
+        onFile={canUpload ? (file) => actions.onPicture(`${field.path}/${origin}/${spec.key}`, at, file, set) : undefined}
       />
     );
   }
@@ -339,29 +345,7 @@ function KeyControl({ spec, field, list, entry, index, problems, actions, onList
       <option value="auto">Automatic (alternate)</option><option value="left">Left</option><option value="right">Right</option>
     </select><p className={fieldStyles.hint}>On phones the picture and text stack vertically.</p>
   </div>;
-  if (spec.kind === 'icon')
-    return (
-      <div className={fieldStyles.field}>
-        <label htmlFor={id} className={fieldStyles.label}>
-          {spec.label}
-        </label>
-        <select id={id} className={selectClassName} value={words} disabled={actions.busy} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : `${id}-hint`} onChange={(event) => set(event.target.value)}>
-          {[...new Set([words, ...(spec.options ?? [])])].filter(Boolean).map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <p id={`${id}-hint`} className={fieldStyles.hint}>
-          One of the icons this list already uses.
-        </p>
-        {error ? (
-          <p id={`${id}-error`} className={fieldStyles.error} role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
+  if (spec.kind === 'icon') return null;
   if (spec.key === 'youtube_url') {
     const valid = youtubeId(words);
     return <div className={styles.videoAddress}>

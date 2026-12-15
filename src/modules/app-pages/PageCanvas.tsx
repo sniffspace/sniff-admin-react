@@ -168,7 +168,8 @@ const CanvasEntry = memo(function CanvasEntry({ entry, field, section, index, se
           const url = pictureUrl(value);
           return url ? <img key={spec.key} className={styles.entryPicture} src={url} alt={alt} loading="lazy" /> : null;
         }
-        if (spec.kind === 'icon' || spec.kind === 'link')
+        if (spec.kind === 'icon') return null;
+        if (spec.kind === 'link')
           return value ? (
             <span key={spec.key} className={styles.chip}>
               <span className={styles.chipLabel}>{spec.label}</span> {String(value)}

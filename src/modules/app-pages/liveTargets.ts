@@ -5,7 +5,7 @@ import { cleanHtml } from './richHtml';
 
 export type LiveTarget = {
   path: string; text: string; max: number; editable: boolean; field: string;
-  index?: number; entryId?: string; duplicateLabel?: string; key?: string; paragraph?: number; html?: string; kind?: 'picture' | 'row' | 'section' | 'video';
+  index?: number; entryId?: string; duplicateLabel?: string; insertInRow?: boolean; key?: string; paragraph?: number; html?: string; kind?: 'picture' | 'row' | 'section' | 'video';
 };
 
 /** Maps each selectable visitor element to a field, including repeated cards and nested paragraphs. */
@@ -21,7 +21,8 @@ export function liveTargets(page: AppPage, values: Values): LiveTarget[] {
       const path = [field.path,index,key,paragraph].filter(part => part !== undefined).join('/');
       const canCopy = entryId && isList(field) && !field.fixed && Array.isArray(items)
         && (field.max == null || items.length < field.max);
-      targets.push({ ...(canCopy ? { duplicateLabel: 'Duplicate ' + (field.entry || 'item').toLowerCase() } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
+      const insertInRow = entryId && isList(field) && field.of === 'object' && !field.fixed && !field.path.endsWith('/ctas');
+      targets.push({ ...(insertInRow ? { insertInRow:true } : {}), ...(canCopy ? { duplicateLabel: 'Duplicate ' + (field.entry || 'item').toLowerCase() } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
         index,entryId,key,paragraph,kind,...(rich ? {html:cleanHtml(value)} : {})});
     };
     const value = items;
@@ -42,7 +43,7 @@ export function liveTargets(page: AppPage, values: Values): LiveTarget[] {
           const item = (row as Record<string, unknown>)[spec.key];
           if (spec.kind === 'link' && spec.key === 'youtube_url') add(item, spec.max, false, index, spec.key, undefined, 'video');
           if (spec.kind === 'text') add(item, spec.max, spec.format === 'html', index, spec.key);
-          if (spec.kind === 'picture') add(item, undefined, false, index, spec.key, undefined, 'picture');
+          if (spec.kind === 'picture') add(item ?? '', undefined, false, index, spec.key, undefined, 'picture');
           if (spec.kind === 'paragraphs' && Array.isArray(item)) item.forEach((part, n) => add(part, undefined, true, index, spec.key, n));
         }
       }

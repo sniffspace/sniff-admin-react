@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Eye, EyeOff, Settings2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye, EyeOff, Pencil, Plus, Settings2 } from 'lucide-react';
 import type { AppPage, AppPageListField, AppPageSection } from './api';
 import { wordsOf } from './listOps';
 import type { LocalBlock, LocalEntry } from './listOps';
@@ -23,6 +23,8 @@ export interface LayersPanelProps {
 }
 
 interface LayerEntryProps {
+  onAdd?: (path:string)=>void;
+  children?: React.ReactNode;
   field: AppPageListField;
   section: string;
   entry: LocalEntry | LocalBlock;
@@ -33,7 +35,7 @@ interface LayerEntryProps {
 }
 
 /** One entry of a list in the tree; drawn again only when it changes, so a long legal text stays quick. */
-const LayerEntry = memo(function LayerEntry({ field, section, entry, index, selected, problem, onSelect }: LayerEntryProps) {
+const LayerEntry = memo(function LayerEntry({ field, section, entry, index, selected, problem, onSelect, onAdd, children }: LayerEntryProps) {
   const name = useMemo(() => entryName(field, entry, index, wordsOf), [field, entry, index]);
   const row = useRef<HTMLButtonElement>(null);
   // An entry chosen on the canvas is brought into view here, even deep in a long legal text.
@@ -42,15 +44,22 @@ const LayerEntry = memo(function LayerEntry({ field, section, entry, index, sele
   }, [selected]);
   return (
     <li>
+      <div className={styles.layerRow}>
       <button ref={row} data-entry-id={entry._id} data-entry-path={field.path} type="button" className={`${styles.layer} ${styles.layerDeep} ${problem ? styles.layerProblem : ''}`} aria-current={selected ? 'true' : undefined} onClick={() => onSelect({ kind: 'entry', section, path: field.path, id: entry._id })}>
         <span className={styles.layerText}>{name}</span>
         {problem ? <span className="visually-hidden"> (to fix)</span> : null}
       </button>
+      {onAdd && <button type="button" className={styles.layerIcon} aria-label={'Add block inside '+name} title="Add block inside" onClick={()=>onAdd(field.path+'/'+index)}><Plus size={16} aria-hidden="true"/></button>}
+      </div>
+      {children}
     </li>
   );
 });
 
 interface LayerSectionProps {
+  onRename?:()=>void;
+  onAdd?:(path:string)=>void;
+  renderRow?:(path:string)=>React.ReactNode;
   section: AppPageSection;
   values: Values;
   problems: Problems;
@@ -65,12 +74,12 @@ interface LayerSectionProps {
 const within = (selection: Selection | null, id: string): Selection | null => (selection && selection.kind !== 'page' && selection.section === id ? selection : null);
 
 function sameLayer(a: LayerSectionProps, b: LayerSectionProps): boolean {
-  if (a.section !== b.section || a.open !== b.open || a.busy !== b.busy || a.problems !== b.problems || a.onSelect !== b.onSelect || a.onToggle !== b.onToggle || a.onOpen !== b.onOpen) return false;
+  if (a.onRename !== b.onRename || a.renderRow !== b.renderRow || a.onAdd !== b.onAdd || a.section !== b.section || a.open !== b.open || a.busy !== b.busy || a.problems !== b.problems || a.onSelect !== b.onSelect || a.onToggle !== b.onToggle || a.onOpen !== b.onOpen) return false;
   if (within(a.selection, a.section.id) !== within(b.selection, b.section.id)) return false;
   return [a.section.switch.path, ...a.section.fields.map((field) => field.path)].every((path) => a.values[path] === b.values[path]);
 }
 
-export const LayerSection = memo(function LayerSection({ section, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
+export const LayerSection = memo(function LayerSection({ section, onRename, onAdd, renderRow, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
   const picked = within(selection, section.id);
   const shown = values[section.switch.path] !== false;
   const toFix = section.fields.reduce((count, field) => count + problemsUnder(problems, field.path).length, 0);
@@ -90,6 +99,7 @@ export const LayerSection = memo(function LayerSection({ section, values, proble
             </span>
           ) : null}
         </button>
+        {onRename && <button type="button" className={styles.layerIcon} aria-label={'Rename section '+section.label} title="Rename section" disabled={busy} onClick={onRename}><Pencil size={15} aria-hidden="true"/></button>}
         <button
           type="button"
           role="switch"
@@ -116,7 +126,10 @@ export const LayerSection = memo(function LayerSection({ section, values, proble
                   </p>
                   <ul className={styles.layerList}>
                     {(list as (LocalEntry | LocalBlock)[]).map((entry, index) => (
-                      <LayerEntry key={entry._id} field={field} section={section.id} entry={entry} index={index} selected={picked?.kind === 'entry' && picked.id === entry._id} problem={bad.has(index)} onSelect={onSelect} />
+                      <LayerEntry key={entry._id} field={field} section={section.id} entry={entry} index={index} selected={picked?.kind === 'entry' && picked.id === entry._id} problem={bad.has(index)} onSelect={onSelect}
+                        onAdd={!busy && !field.locked && !section.locked && field.of==='object' && !field.fixed && !field.path.endsWith('/ctas') ? onAdd : undefined}>
+                        {renderRow?.(field.path+'/'+index)}
+                      </LayerEntry>
                     ))}
                   </ul>
                 </li>

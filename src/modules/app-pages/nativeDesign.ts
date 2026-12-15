@@ -1,7 +1,7 @@
 import { buttonFields, youtubeId } from './editorUrls';
 import type { AppPage, AppPageSection } from './api';
 import { isList, type Value, type Values } from './pageParts';
-import { wordsOf, withoutIds } from './listOps';
+import { copySources, wordsOf, withoutIds } from './listOps';
 import { editLayer, findLayer, type Layer } from '../builder/layers';
 
 export const DESIGN_PATH = 'page/builder_layout';
@@ -18,7 +18,7 @@ export function withFieldChange(values: Values, path: string, value: Value): Val
   if (original === value) return values;
   const next = { ...values, [path]: value };
   const raw = values[DESIGN_PATH];
-  if (!Array.isArray(original) || !Array.isArray(value) || typeof raw !== 'string' || !raw.includes('"hiddenFields"')) return next;
+  if (!Array.isArray(original) || !Array.isArray(value) || typeof raw !== 'string' || (!raw.includes('"hiddenFields"') && !raw.includes('"rowSlots"'))) return next;
   const sameOrder = original.length === value.length && original.every((row, index) => {
     const following = value[index];
     return typeof row === 'string' || (following && typeof following !== 'string' && row._id === following._id);
@@ -26,8 +26,7 @@ export function withFieldChange(values: Values, path: string, value: Value): Val
   if (sameOrder) return next;
   let design: Design;
   try { design = JSON.parse(raw); } catch { return next; }
-  const previous = design?.hiddenFields;
-  if (!Array.isArray(previous)) return next;
+  const previous = Array.isArray(design?.hiddenFields) ? design.hiddenFields : [];
   const indices = new Map<string, number>();
   value.forEach((row, index) => { if (typeof row !== 'string') indices.set(row._id, index); });
   const prefix = path + '/';
@@ -41,7 +40,41 @@ export function withFieldChange(values: Values, path: string, value: Value): Val
     const index = indices.get(row._id);
     return index === undefined ? [] : [prefix + [index, ...rest].join('/')];
   });
-  if (hiddenFields.length !== previous.length || hiddenFields.some((key, index) => key !== previous[index])) {
+  if (design.rowSlots) {
+    const rowSlots = { ...design.rowSlots };
+    const hosts = new Map(design.blocks.map(block => [block.id, block]));
+    const removed = new Set<string>();
+    const copies: Layer[] = [];
+    const sources = new Set(original.flatMap(item => typeof item === 'string' ? [] : [item._id]));
+    const duplicates = new Map<string, number>();
+    value.forEach((row, index) => {
+      if (typeof row === 'string' || sources.has(row._id)) return;
+      const source = copySources.get(row);
+      if (source) duplicates.set(source, index);
+    });
+    for (const [id, slot] of Object.entries(rowSlots)) {
+      if (!slot.startsWith(prefix)) continue;
+      const item = original[Number(slot.slice(prefix.length))];
+      if (!item || typeof item === 'string') continue;
+      const index = indices.get(item._id);
+      if (index === undefined) {
+        delete rowSlots[id];
+        removed.add(id);
+      } else rowSlots[id] = prefix + index;
+      const duplicate = duplicates.get(item._id);
+      const host = hosts.get(id);
+      if (duplicate !== undefined && host) {
+        const copy = cloneLayers([host])[0]!;
+        copies.push(copy);
+        rowSlots[copy.id] = prefix + duplicate;
+      }
+    }
+    const blocks = [...design.blocks.filter(block => !removed.has(block.id)), ...copies];
+    const exists = (id:string) => !removed.has(id) && (design.order.includes(id) || Boolean(findLayer(blocks,id)));
+    const names = Object.fromEntries(Object.entries(design.names).filter(([id])=>exists(id)));
+    const hidden = [...design.hidden.filter(exists), ...copies.map(copy=>copy.id)];
+    next[DESIGN_PATH] = JSON.stringify({...design, rowSlots, blocks, names, hidden, hiddenFields});
+  } else if (hiddenFields.length !== previous.length || hiddenFields.some((key, index) => key !== previous[index])) {
     next[DESIGN_PATH] = JSON.stringify({ ...design, hiddenFields });
   }
   return next;
@@ -49,7 +82,7 @@ export function withFieldChange(values: Values, path: string, value: Value): Val
 
 export interface HomeCardStyle {title?:string;image?:string;enabled?:boolean;wording?:string}
 export interface HomeCardSelection {key:string;name:string;image:string;value?:string}
-export interface Design { slots?:Record<string,string>;cards?:Record<string, HomeCardStyle>;hiddenFields?:string[];version:1;order:string[];blocks:Layer[];names:Record<string,string>;styles:Record<string,Record<string,unknown>>;hidden:string[] }
+export interface Design { rowSlots?:Record<string,string>;slots?:Record<string,string>;cards?:Record<string, HomeCardStyle>;hiddenFields?:string[];version:1;order:string[];blocks:Layer[];names:Record<string,string>;styles:Record<string,Record<string,unknown>>;hidden:string[] }
 export interface LayoutFile { format:'sniffspace-layout';version:1;name:string;sections:Layer[];native?:{key:string;design:Design;fields:Record<string,unknown>} }
 export const freshId = () => 'b_'+crypto.randomUUID().replaceAll('-','').slice(0,18);
 export const cloneLayers = (nodes:Layer[]):Layer[] => nodes.map(node=>({...structuredClone(node),id:freshId(),...(node.blocks ? {blocks:cloneLayers(node.blocks)} : {})}));
@@ -91,6 +124,7 @@ export function makeLayer(type:string,holds=false):Layer {
     heading:{text:'New heading',level:2},text:{text:'Add your text here.'},rich_text:{html:'<p>Add your paragraph here.</p>'},
     picture:{src:'about-myth.webp',alt:'A dog exploring a Sniffspace'},button:{label:'Learn more',href:'/about-us'},link:{text:'Learn more',href:'/about-us'},
     table:{header:true,rows:[{cells:['Feature','Details']},{cells:['Item','Description']}]},
+    list:{items:[{text:'First item'},{text:'Second item'}]},
     grid:{columns:3},columns:{count:2},accordion:{labels:['Question']},tabs:{labels:['First tab']},badge:{text:'New'},quote:{text:'Add your quotation.'}
   };
   return {id:freshId(),v:1,type,...(starter[type] ? {props:{...starter[type]}} : {}),...(holds ? {blocks:[]} : {})};
@@ -114,6 +148,15 @@ const homeFeeds = new Map([
  * @returns A portable section of independently addressable blocks.
  */
 export function portableSection(section:AppPageSection,values:Values,hiddenFields: string[] = []):Layer {
+  const attached = new Map<string,Layer[]>();
+  const rawLayout = values[DESIGN_PATH];
+  if (typeof rawLayout === 'string' && rawLayout.includes('"rowSlots"')) {
+    const layout = designOf({sections:[section]} as AppPage, rawLayout);
+    for (const layer of layout.blocks) {
+      const path = layout.rowSlots?.[layer.id];
+      if (path && layer.blocks) attached.set(path,layer.blocks);
+    }
+  }
   const source = homeFeeds.get(section.id + '/' + section.type);
   if (source) {
     const root = 'sections/' + section.id + '/data/';
@@ -221,6 +264,8 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
         if (spec.kind === 'text' && !(spec.key === 'label' && row.route)) text.push(...makeText(value));
         if(spec.kind==='paragraphs' && Array.isArray(value))text.push(...value.flatMap(v=>makeText(v)));
       }
+      const additions = attached.get(rowPath);
+      if (additions) text.push(...cloneLayers(additions));
       const box={...makeLayer('box',true),blocks:text};
       if(key==='rows' && pictures.length)rows.push({...makeLayer('columns',true),props:{count:2,image_position:row.image_position ?? (i%2?'right':'left')},blocks:[...pictures,box]});
       else rows.push({...box,blocks:[...pictures,...text]});
@@ -239,20 +284,24 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
  * @param design - Layer names, visibility, styles and placements.
  * @param node - The section or nested block to preserve.
  * @param fresh - Give each node a new identity for duplication on the same page.
+ * @param sourceId - The original section ID before a portable copy received its new ID.
  * @returns A self-contained copy that has no dependency on the original placement.
  */
-export function materialiseLayer(page: AppPage, values: Values, design: Design, node: Layer, fresh = false): Layer {
+export function materialiseLayer(page: AppPage, values: Values, design: Design, node: Layer, fresh = false, sourceId?: string): Layer {
   const { blocks, ...fields } = node;
   const copy: Layer = structuredClone(fields);
   if (fresh) copy.id = freshId();
-  const label = design.names[node.id];
+  const originalId = design.slots?.[node.id];
+  const source = originalId && page.sections.find(section => section.id === originalId);
+  const visible = source && !design.hidden.includes(source.id) && values[source.switch.path] !== false;
+  const origin = sourceId ?? (source && visible ? source.id : undefined);
+  const label = design.names[node.id] || (origin && design.names[origin]);
+  const inherited = origin ? design.styles[origin] : undefined;
   const style = design.styles[node.id];
   if (label) copy.advanced = { ...copy.advanced, label };
-  if (style) copy.style = { ...copy.style, ...structuredClone(style) };
-  const originalId = design.slots?.[node.id];
+  if (style || inherited) copy.style = structuredClone({ ...inherited, ...copy.style, ...style });
   if (!blocks && !originalId) return copy;
-  const source = originalId && page.sections.find(section => section.id === originalId);
-  const contents = source && !design.hidden.includes(source.id) && values[source.switch.path] !== false
+  const contents = source && visible
     ? portableSection(source, values, design.hiddenFields).blocks ?? [] : [];
   copy.blocks = [...contents, ...(blocks ?? []).map(child => materialiseLayer(page, values, design, child, fresh))];
   return copy;
@@ -268,7 +317,7 @@ export function exportDesign(page:AppPage,values:Values,d:Design,name:string,onl
     if(original && values[original.switch.path]===false)continue;
     const node=original ? portableSection(original,values,d.hiddenFields):findLayer(d.blocks,id);
     if(!node)continue;
-    const layer = materialiseLayer(page, values, d, node);
+    const layer = materialiseLayer(page, values, d, node, false, original?.id);
     sections.push(layer.type==='section'||layer.type==='saved_section'?layer:sectionFor(layerName(layer),[layer]));
   }
   return {format:'sniffspace-layout',version:1,name,sections,...(!only?{native:{key:page.key,design:d,fields}}:{})};
