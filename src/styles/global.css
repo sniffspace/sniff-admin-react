@@ -87,7 +87,7 @@ table {
 
 /* Keyboard users see the focus ring; mouse users do not get it on every click. */
 :focus-visible {
-  outline: 2px solid var(--color-brand-500);
+  outline: 2px solid var(--color-text-link);
   outline-offset: 2px;
 }
 :focus:not(:focus-visible) {
@@ -114,17 +114,18 @@ table {
   flex: 1;
   width: 100%;
   max-width: var(--content-max-width);
-  padding: var(--space-6);
   margin: 0 auto;
+  padding: 14px;
+  background: var(--admin-canvas);
+  --color-border-subtle: var(--admin-border);
 }
 @media (max-width: 900px) {
   .app-body,
-  .app-body--sidebar-sm {
-    margin-left: 0;
-  }
-  .app-main {
-    padding: var(--space-4);
-  }
+  .app-body--sidebar-sm { margin-left: 0; }
+}
+
+@media (max-width: 700px) {
+  .app-main { padding: 10px; }
 }
 
 /* ---- utilities used across modules ---- */
@@ -148,6 +149,13 @@ table {
 .mono {
   font-family: var(--font-mono);
   font-size: 0.9em;
+}
+
+/* A theme switch must not blend text against a background from the previous palette. */
+:root[data-theme-changing] *,
+:root[data-theme-changing] *::before,
+:root[data-theme-changing] *::after {
+  transition: none !important;
 }
 
 /* Reduced motion: no transitions for people who asked for none. */

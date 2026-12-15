@@ -24,7 +24,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--admin-control-edge);
   border-radius: var(--radius-md);
   background: var(--color-bg-input);
   color: var(--color-text-muted);
@@ -231,7 +231,7 @@
   font-weight: var(--fw-semibold);
 }
 .ghost {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--admin-control-edge);
   background: var(--color-bg-surface);
   color: var(--color-text-secondary);
 }

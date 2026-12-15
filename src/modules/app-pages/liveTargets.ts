@@ -5,7 +5,7 @@ import { cleanHtml } from './richHtml';
 
 export type LiveTarget = {
   path: string; text: string; max: number; editable: boolean; field: string;
-  index?: number; key?: string; paragraph?: number; html?: string; kind?: 'picture' | 'row' | 'section';
+  index?: number; entryId?: string; duplicateLabel?: string; key?: string; paragraph?: number; html?: string; kind?: 'picture' | 'row' | 'section' | 'video';
 };
 
 /** Maps each selectable visitor element to a field, including repeated cards and nested paragraphs. */
@@ -13,13 +13,18 @@ export function liveTargets(page: AppPage, values: Values): LiveTarget[] {
   const targets: LiveTarget[] = [];
   for (const field of [...(page.page_fields ?? []), ...page.sections.flatMap(section => section.locked ? [] : section.fields)]) {
     if (field.locked || field.path.startsWith('page/managed_content/text/seo_')) continue;
+    const items = values[field.path];
     const add = (value: unknown, max = 20000, rich = false, index?: number, key?: string, paragraph?: number, kind?: LiveTarget['kind']) => {
-      if (typeof value !== 'string' || (!value.trim() && !kind)) return;
+      if (typeof value !== 'string') return;
+      const item = index !== undefined && Array.isArray(items) ? items[index] : undefined;
+      const entryId = item && typeof item === 'object' ? item._id : undefined;
       const path = [field.path,index,key,paragraph].filter(part => part !== undefined).join('/');
-      targets.push({path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
-        index,key,paragraph,kind,...(rich ? {html:cleanHtml(value)} : {})});
+      const canCopy = entryId && isList(field) && !field.fixed && Array.isArray(items)
+        && (field.max == null || items.length < field.max);
+      targets.push({ ...(canCopy ? { duplicateLabel: 'Duplicate ' + (field.entry || 'item').toLowerCase() } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
+        index,entryId,key,paragraph,kind,...(rich ? {html:cleanHtml(value)} : {})});
     };
-    const value = values[field.path];
+    const value = items;
     if (!isList(field)) {
       if (field.kind === 'text') add(value, field.max, field.format === 'html');
       if (field.kind === 'picture') add(value, undefined, false, undefined, undefined, undefined, 'picture');
@@ -35,6 +40,7 @@ export function liveTargets(page: AppPage, values: Values): LiveTarget[] {
         for (const spec of field.keys ?? []) {
           if (spec.locked) continue;
           const item = (row as Record<string, unknown>)[spec.key];
+          if (spec.kind === 'link' && spec.key === 'youtube_url') add(item, spec.max, false, index, spec.key, undefined, 'video');
           if (spec.kind === 'text') add(item, spec.max, spec.format === 'html', index, spec.key);
           if (spec.kind === 'picture') add(item, undefined, false, index, spec.key, undefined, 'picture');
           if (spec.kind === 'paragraphs' && Array.isArray(item)) item.forEach((part, n) => add(part, undefined, true, index, spec.key, n));
@@ -54,6 +60,8 @@ export function replaceTarget(values: Values, target: LiveTarget, text: string):
   if (target.index === undefined) return text;
   const list = values[target.field];
   if (!Array.isArray(list) || target.index >= list.length) return;
+  const row = list[target.index];
+  if (target.entryId && (!row || typeof row === 'string' || target.entryId !== row._id)) return;
   return list.map((item, index) => {
     if (index !== target.index) return item;
     if (typeof item === 'string') return text;

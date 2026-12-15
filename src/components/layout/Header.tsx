@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ChevronDown, LogOut, Menu, Moon, Plus, Sun, UserRound } from 'lucide-react';
+import { ChevronDown, KeyRound, ShieldCheck, LogOut, Menu, Moon, Plus, Sun, UserRound } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { authAppSignInUrl } from '@/modules/auth/api';
 import { useTheme } from '@/context/useTheme';
@@ -19,7 +19,7 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
   const createRef = useRef<HTMLDivElement>(null);
 
   const current = moduleForPath(pathname);
-  const quickCreates = MODULES.filter((m) => m.quickCreate && can(m.quickCreate.permission));
+  const quickCreates = MODULES.filter((m) => m.quickCreate && can(m.permission) && can(m.quickCreate.permission));
 
   /* Click outside / Escape closes either menu. */
   useEffect(() => {
@@ -58,11 +58,14 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
         <img src={logo} alt="" width={154} height={74} />
       </Link>
       <div className={styles.where}>
-        {current && current.group !== current.label ? <span className={styles.section}>{current.group}</span> : null}
         {current ? <span className={styles.module}>{current.label}</span> : null}
+        {current?.key === 'dashboard'
+          ? <div className={styles.section} id="dashboard-subtitle" />
+          : current && current.group !== current.label ? <span className={styles.section}>{current.group}</span> : null}
       </div>
 
       <div className={styles.spacer} />
+      {current?.key === 'dashboard' ? <div className={styles.toolbar} id="dashboard-toolbar" /> : null}
 
       {quickCreates.length ? (
         <div className={styles.menuWrap} ref={createRef}>
@@ -106,7 +109,7 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
         <button
           type="button"
           className={styles.userButton}
-          aria-label={`Account menu for ${user?.name ?? 'Admin'}`}
+          aria-label={`Account menu for ${user?.avatar ?? '?'} ${user?.name ?? 'Admin'} ${user?.role.name ?? ''}`.trim()}
           onClick={() => setUserOpen((open) => !open)}
           aria-haspopup="menu"
           aria-expanded={userOpen}
@@ -127,6 +130,18 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
                 <UserRound size={16} aria-hidden="true" /> My profile
               </Link>
             </li>
+            {can('admins.view') && <>
+              <li role="none">
+                <Link role="menuitem" to="/admins" className={styles.menuItem} onClick={() => setUserOpen(false)}>
+                  <ShieldCheck size={16} aria-hidden="true" /> Admin users
+                </Link>
+              </li>
+              <li role="none">
+                <Link role="menuitem" to="/roles" className={styles.menuItem} onClick={() => setUserOpen(false)}>
+                  <KeyRound size={16} aria-hidden="true" /> Roles and permissions
+                </Link>
+              </li>
+            </>}
             <li role="none">
               <button role="menuitem" type="button" className={styles.menuItem} onClick={handleSignOut}>
                 <LogOut size={16} aria-hidden="true" /> Sign out

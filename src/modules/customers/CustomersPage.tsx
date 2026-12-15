@@ -1,36 +1,42 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Eye, Power, X } from 'lucide-react';
-import type { ColumnDef, FilterDef, Id, RowActionDef } from '@/types';
-import { Badge, Button, Card, PageHead } from '@/components/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Eye, Info, Pencil, Power, Trash2, X } from 'lucide-react';
+import type { FilterDef, Id, RowActionDef } from '@/types';
+import { Button, Card } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { RowLegend } from '@/components/common/RowLegend';
-import { SearchInput } from '@/components/common/SearchInput';
+import { Timestamp } from '@/components/common/Timestamp';
+import { Modal } from '@/components/common/Modal';
+import { DeleteCustomerDialog } from './DeleteCustomerDialog';
+import { useBookingPreview } from './useBookingPreview';
+import { QuickFilters, UserMetrics, UserSort } from './UserDirectory';
+import { userStates, directoryColumns, userFilterChips, userName as fullName, userState } from './directoryColumns';
+import css from './UserDirectory.module.css';
 import { useServerTable } from '@/hooks/useServerTable';
 import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/useAuth';
 import { messageOf, saveFile } from '@/lib/http';
 import { formatNumber } from '@/lib/format';
 import { STATE_OPTIONS } from '@/modules/dashboard/api';
-import { CUSTOMER_STATUS, customerKeys, customersApi, customerStatus, unreadableText } from './api';
-import type { BulkAction, CustomerRow } from './api';
+import { customerKeys, customersApi } from './api';
+import type { BulkAction, UserOverviewRow as CustomerRow } from './api';
 import styles from './Customers.module.css';
 
 const TABLE = {
-  sortable: ['id', 'firstname', 'created_date', 'last_login_time', 'account_label', 'sign_in', 'verified', 'active'] as const,
+  sortable: ['id', 'firstname', 'created_date', 'last_login_time', 'account_label', 'sign_in', 'verified', 'active', 'user_status', 'guest_bookings', 'space_bookings', 'guest_wallet', 'host_wallet', 'dog_ids', 'space_id', 'space_status'] as const,
   defaultSort: 'id',
   defaultOrder: 'desc' as const,
-  filterKeys: ['status', 'verified', 'account_type', 'user_type', 'sign_in', 'two_fa', 'newsletter', 'state', 'joined', 'login', 'never_signed_in'] as const,
+  filterKeys: ['status', 'verified', 'account_type', 'user_type', 'sign_in', 'two_fa', 'newsletter', 'state', 'joined', 'login', 'never_signed_in', 'space_status', 'user_status'] as const,
 };
 
 const FILTERS: FilterDef[] = [
-  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'deactivated', label: 'Deactivated' }, { value: 'deleted', label: 'Deleted (pending removal)' }], placeholder: 'All statuses' },
+  { key: 'status', label: 'Account access', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'deactivated', label: 'Suspended' }, { value: 'deleted', label: 'Deleted (pending removal)' }], placeholder: 'All statuses' },
   { key: 'verified', label: 'Verification', type: 'select', options: [{ value: '1', label: 'Fully verified' }, { value: '0', label: 'Not fully verified' }] },
-  { key: 'account_type', label: 'Account', type: 'multiselect', options: [{ value: 'dog', label: 'Dog owner' }, { value: 'space', label: 'Host' }, { value: 'both', label: 'Both' }, { value: 'none', label: 'Not set' }] },
+  { key: 'account_type', label: 'Roles', type: 'multiselect', options: [{ value: 'dog', label: 'Guest only' }, { value: 'space', label: 'Host only' }, { value: 'both', label: 'Guest + Host' }, { value: 'none', label: 'Not set' }] },
   { key: 'user_type', label: 'Kind', type: 'select', options: [{ value: '2', label: 'Personal' }, { value: '1', label: 'Business' }] },
   { key: 'sign_in', label: 'Signs in with', type: 'multiselect', options: [{ value: '0', label: 'Email code' }, { value: '1', label: 'Google' }, { value: '2', label: 'Facebook' }, { value: '3', label: 'Apple' }] },
   { key: 'two_fa', label: 'Email code at sign-in', type: 'select', options: [{ value: '1', label: 'On' }, { value: '0', label: 'Off' }] },
@@ -40,11 +46,6 @@ const FILTERS: FilterDef[] = [
   { key: 'login', label: 'Last sign-in', type: 'daterange' },
   { key: 'never_signed_in', label: 'Sign-in history', type: 'select', options: [{ value: '1', label: 'Never signed in' }] },
 ];
-
-const fullName = (c: CustomerRow) => [c.firstname, c.lastname].filter(Boolean).join(' ') || `Customer ${c.id}`;
-
-/** Each row carries its status colour (owner, 3 Dec 2026) - the same colour as its Status badge. */
-const rowTone = (c: CustomerRow) => customerStatus(c).tone;
 
 const BULK_MAX = 100;
 const BULK_TEXT: Record<BulkAction, { label: string; done: string; title: string; message: (n: string) => string; tone: 'default' | 'danger' }> = {
@@ -64,6 +65,12 @@ export default function CustomersPage() {
   const queryClient = useQueryClient();
   const canExport = can('customers.export');
   const table = useServerTable(TABLE);
+  const canDelete = can('customers.delete');
+  const finance = can('finance.view');
+  const spaces = can('spaces.view');
+  const dogs = can('dogs.view');
+  const { count, popup, close } = useBookingPreview(can('bookings.view'));
+  const [selectedDialog, setSelectedDialog] = useState<{ id: Id; kind: 'info' | 'delete' } | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());
   const [bulkAction, setBulkAction] = useState<BulkAction | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -71,16 +78,18 @@ export default function CustomersPage() {
   /* A new search, filter, sort or page starts a new selection: what is ticked is always on screen. */
   useEffect(() => {
     setSelected(new Set());
-  }, [table.key]);
+    setSelectedDialog(null);
+    close();
+  }, [close, table.key]);
 
   useEffect(() => {
-    document.title = 'Customers · SniffSpace Admin';
+    document.title = 'Users · SniffSpace Admin';
   }, []);
 
   const list = useQuery({
-    queryKey: customerKeys.list(table.key),
+    queryKey: [...customerKeys.list(table.key), finance, spaces, dogs, canEdit],
     queryFn: ({ signal }) => customersApi.list(table.queryParams, signal),
-    placeholderData: keepPreviousData,
+    retry: false,
   });
 
   const act = useMutation({ mutationFn: (run: () => Promise<unknown>) => run(), onSuccess: () => void queryClient.invalidateQueries({ queryKey: customerKeys.all }) });
@@ -150,49 +159,18 @@ export default function CustomersPage() {
       return next;
     });
 
-  const columns: ColumnDef<CustomerRow>[] = [
-    { key: 'id', label: 'ID', sortable: true, width: '90px' },
-    {
-      key: 'firstname',
-      label: 'Customer',
-      sortable: true,
-      render: (c) => (
-        <Link to={`/customers/${c.id}`} className={styles.person}>
-          <span className={styles.personName}>{fullName(c)}</span>
-          <span className={styles.personSub}>{c.email === null ? unreadableText(c.identity) : c.email || 'No email recorded'}</span>
-        </Link>
-      ),
-    },
-    {
-      key: 'mobile',
-      label: 'Mobile',
-      render: (c) => (c.mobile === null ? <span className="text-muted">{unreadableText(c.identity)}</span> : c.mobile || <span className="text-muted">—</span>),
-    },
-    { key: 'account_label', label: 'Account', sortable: true, render: (c) => <span>{c.account_label}</span> },
-    { key: 'sign_in', label: 'Signs in with', sortable: true },
-    {
-      key: 'verified',
-      label: 'Verified',
-      sortable: true,
-      render: (c) => (c.verified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Not fully</Badge>),
-    },
-    {
-      key: 'active',
-      label: 'Status',
-      sortable: true,
-      render: (c) => {
-        const status = customerStatus(c);
-        return <Badge tone={status.tone} dot>{status.label}</Badge>;
-      },
-    },
-    { key: 'created_date', label: 'Joined', type: 'datetime', sortable: true },
-    { key: 'last_login_time', label: 'Last sign-in', type: 'datetime', sortable: true },
-  ];
-
+  const columns = directoryColumns({ finance, dogs, spaces, count });
+  const dialogUser = list.data?.rows.find(row => row.id === selectedDialog?.id);
+  const quickChips = userFilterChips(table.params.filters, spaces);
   const rowActions: RowActionDef<CustomerRow>[] = [
     { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (c) => `/customers/${c.id}` },
+    { key: 'info', label: 'User info', icon: <Info size={16} />, onSelect: row => setSelectedDialog({ id: row.id, kind: 'info' }) },
     ...(canEdit
       ? ([
+          {
+            key: 'edit', label: 'Edit user', icon: <Pencil size={16} />,
+            show: (c: CustomerRow) => !c.deleted, to: (c: CustomerRow) => `/customers/${c.id}/edit`,
+          },
           {
             key: 'deactivate',
             label: 'Deactivate',
@@ -211,25 +189,23 @@ export default function CustomersPage() {
           },
         ] satisfies RowActionDef<CustomerRow>[])
       : []),
+    { key: 'delete', label: 'Delete user', icon: <Trash2 size={16} />, tone: 'danger', permission: 'customers.delete',
+      show: row => !row.deleted, onSelect: row => setSelectedDialog({ id: row.id, kind: 'delete' }) },
   ];
 
   return (
     <>
-      <PageHead
-        title="Customers"
-        subtitle="Everyone with a SniffSpace account: dog owners and hosts."
-        crumbs={[{ label: 'People' }, { label: 'Customers' }]}
-        actions={
-          canExport ? (
-            <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
-              Export CSV{list.data ? ` (${formatNumber(list.data.total)})` : ''}
-            </Button>
-          ) : undefined
-        }
-      />
+      <h1 className="visually-hidden">Users</h1>
+      {(list.isPending || list.data?.summary) && <UserMetrics summary={list.data?.summary} finance={finance} />}
       <IdentityAccessBar />
-      <div className={styles.filters}>
-        <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Name, email, mobile or ID" label="Search customers" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(CUSTOMER_STATUS)} />} />
+      <div className={css.filters}>
+        <FilterPanel
+          search={<QuickFilters table={table} registration={list.data?.registration_url} showSpaces={spaces} canEdit={canEdit}
+            onExport={canExport ? () => void exportCsv() : undefined} exporting={exporting} />}
+          filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters}
+          activeCount={table.activeFilterCount} extraChips={quickChips} aside={<RowLegend items={Object.values(userStates)} />}>
+          <UserSort sort={table.params.sort} order={table.params.order} onSort={table.sort} />
+        </FilterPanel>
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">
@@ -251,6 +227,7 @@ export default function CustomersPage() {
           </Button>
         </div>
       ) : null}
+      <div className={css.directory}>
       <Card flush>
         <ServerTable<CustomerRow>
           selectable={canEdit}
@@ -269,16 +246,35 @@ export default function CustomersPage() {
           onPage={table.setPage}
           onPerPage={table.setPerPage}
           rowActions={rowActions}
-          rowTone={rowTone}
+          rowTone={row => userState(row).tone}
+          rowTools={row => (
+            <span className={css.rowTools}>
+              <Link to={`/customers/${row.id}`} title="View profile" aria-label={`View profile for ${fullName(row)}`}><Eye size={14} /></Link>
+              {canEdit && !row.deleted && <Link to={`/customers/${row.id}/edit`} title="Edit user" aria-label={`Edit user ${fullName(row)}`}><Pencil size={14} /></Link>}
+            </span>
+          )}
           zone="UTC"
-          emptyTitle="No customers yet"
+          emptyTitle="No users yet"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}
-          onClearFilters={() => {
-            table.clearFilters();
-            table.setSearch('');
-          }}
+          onClearFilters={table.resetFilters}
         />
       </Card>
+      </div>
+      {popup}
+      {canDelete && dialogUser && selectedDialog?.kind === 'delete' && (
+        <DeleteCustomerDialog open customerId={dialogUser.id} name={fullName(dialogUser)} onClose={() => setSelectedDialog(null)}
+          onDeleted={() => { setSelected(new Set()); setSelectedDialog(null); }} />
+      )}
+      {dialogUser && selectedDialog?.kind === 'info' && (
+        <Modal open size="sm" title="User info" onClose={() => setSelectedDialog(null)}>
+          <div className={css.registration}>
+            <strong>{fullName(dialogUser)} · {dialogUser.id}</strong>
+            <p>{dialogUser.account_label} · {dialogUser.sign_in} · {dialogUser.verified ? 'Verified' : 'Unverified'}</p>
+            <p>Last sign-in {dialogUser.last_login_time ? <Timestamp value={dialogUser.last_login_time} zone="UTC" /> : '—'}</p>
+            <Link to={`/customers/${dialogUser.id}`}>View profile</Link>
+          </div>
+        </Modal>
+      )}
       <p className={styles.footnote}>
         Times are Sydney time.{' '}
         {list.data?.identity_revealed

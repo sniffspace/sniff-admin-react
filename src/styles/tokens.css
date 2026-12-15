@@ -187,9 +187,39 @@
   --dur-normal: 200ms;
 
   /* ---- layout ---- */
-  --sidebar-width: 264px;
-  --sidebar-width-collapsed: 72px;
-  --header-height: 64px;
+  --admin-bank: #085041;
+  --admin-stripe: #635bff;
+  --admin-paypal: #003087;
+  --admin-grey: #5f5e5a;
+  --admin-rule: #d3d1c7;
+  --admin-control-edge: #7a7c77;
+  --admin-host-cell: #f5fcf9;
+  --admin-blue-bg: #e6f1fb;
+  --admin-blue-text: #0c447c;
+  --admin-green-bg: #e1f5ee;
+  --admin-green-text: #085041;
+  --admin-violet-bg: #eeedfe;
+  --admin-violet-text: #3c3489;
+  --admin-amber-bg: #faeeda;
+  --admin-amber-text: #633806;
+  --admin-red-bg: #fcebeb;
+  --admin-red-text: #791f1f;
+  --admin-grey-bg: #f1efe8;
+  --admin-mint: #1d9e75;
+  --admin-loss: #e24b4a;
+  --admin-credit-text: #36765f;
+  --admin-debit-text: #b04e4a;
+  --admin-sky: #378add;
+  --admin-purple: #7f77dd;
+  --admin-gold: #ef9f27;
+  --admin-canvas: #f5f4f0;
+  --admin-border: #e8e6df;
+  --admin-tint: #e1f5ee;
+  --admin-accent: #0f6e56;
+  --admin-font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --sidebar-width: 200px;
+  --sidebar-width-collapsed: 56px;
+  --header-height: 52px;
   --content-max-width: none; /* the content fills the width beside the sidebar (owner, 26 Nov 2026: no blank space left and right) */
   --table-row-height: 48px;
 
@@ -210,6 +240,29 @@
 }
 
 :root[data-theme='dark'] {
+  --admin-canvas: var(--color-bg-app);
+  --admin-stripe: var(--color-chart-4);
+  --admin-credit-text: #8cc5ac;
+  --admin-debit-text: #dda6a2;
+  --admin-paypal: var(--color-chart-2);
+  --admin-grey: var(--color-text-secondary);
+  --admin-rule: var(--color-border-strong);
+  --admin-control-edge: #849198;
+  --admin-host-cell: var(--color-bg-sidebar-active);
+  --admin-blue-bg: color-mix(in srgb, var(--admin-sky) 16%, var(--color-bg-surface));
+  --admin-blue-text: var(--badge-text-info);
+  --admin-green-bg: var(--color-bg-sidebar-active);
+  --admin-green-text: var(--badge-text-success);
+  --admin-violet-bg: color-mix(in srgb, var(--admin-purple) 20%, var(--color-bg-surface));
+  --admin-violet-text: var(--badge-text-violet);
+  --admin-amber-bg: color-mix(in srgb, var(--admin-gold) 15%, var(--color-bg-surface));
+  --admin-amber-text: var(--badge-text-warning);
+  --admin-red-bg: color-mix(in srgb, var(--color-danger-600) 18%, var(--color-bg-surface));
+  --admin-red-text: var(--badge-text-danger);
+  --admin-grey-bg: var(--color-bg-hover);
+  --admin-border: var(--color-border);
+  --admin-tint: var(--color-bg-sidebar-active);
+  --admin-accent: var(--badge-text-success);
   --color-bg-app: #0e1116;
   --color-bg-surface: #171b21;
   --color-bg-surface-raised: #1c2128;
@@ -302,4 +355,34 @@
   --color-brand-600: #166534;
   --color-brand-500: #15803d;
   color-scheme: dark;
+}
+
+/* Dialogs and menus use the same root tokens because they render outside the shell. */
+:root:not([data-theme='dark']) {
+  --color-bg-app: var(--admin-canvas);
+  --color-bg-sidebar-active: var(--admin-tint);
+  --color-bg-hover: #faf9f6;
+  --color-bg-selected: var(--admin-tint);
+  --color-bg-subtle: var(--admin-canvas);
+  --color-border-subtle: var(--admin-border);
+  --color-border: var(--admin-rule);
+  --color-border-strong: var(--admin-rule);
+  --color-text-primary: #1a1a18;
+  --color-text-heading: #1a1a18;
+  --color-text-secondary: var(--admin-grey);
+  --color-text-muted: var(--admin-grey);
+  --color-text-placeholder: var(--admin-grey);
+  --color-brand-500: var(--admin-accent);
+  --color-brand-600: var(--admin-bank);
+  --color-brand-700: var(--admin-accent);
+  --color-text-link: var(--admin-accent);
+  --color-focus-ring: rgb(29 158 117 / 25%);
+}
+:root {
+  --font-body: var(--admin-font);
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-2xl: 10px;
+  --radius-sm: 6px;
+  --table-row-height: 46px;
 }

@@ -127,6 +127,78 @@ export interface LedgerList extends ListResult<LedgerRow> {
   notice: string | null;
 }
 
+/* ---------------- SS Bank ---------------- */
+
+interface BankSales {
+  bookings: number;
+  gross_cents: number;
+  host_cents: number;
+  commission_cents: number;
+  processing_cents: number;
+}
+
+interface BankProvider extends BankSales {
+  synced: number;
+  fee_status?: 'empty' | 'setup' | 'complete' | 'partial' | 'pending' | 'skipped' | 'retry' | 'review';
+  paid_cents: number | null;
+  fee_cents: number | null;
+  net_cents: number | null;
+}
+
+export interface BankPeriod extends BankSales {
+  month: number;
+  stripe: BankProvider;
+  paypal: BankProvider;
+  other: BankSales;
+  gateway_bookings: number;
+  synced: number;
+  paid_cents: number | null;
+  fee_cents: number | null;
+  provider_net_cents: number | null;
+  stripe_share: number | null;
+  stripe_fees_cents: number | null;
+  paypal_fees_cents: number | null;
+  refunds: number;
+  refunds_cents: number;
+  admin_credits: number;
+  admin_credits_cents: number;
+  credits_cents: number;
+  debits_cents: number;
+  net_cents: number;
+  balance_cents: number;
+  standard_rates: boolean;
+}
+
+export interface BankLedger {
+  year: number;
+  months: BankPeriod[];
+  ytd: BankPeriod;
+  sync_available: boolean;
+  sync_limit: number;
+  sync_background?: boolean;
+  sync_job?: BankJob | null;
+}
+
+export interface BankSyncResult {
+  examined: number;
+  synced: number;
+  retry: number;
+  review: number;
+  skipped: number;
+  stale: number;
+  has_more: boolean;
+}
+
+export interface BankJob extends Omit<BankSyncResult, 'has_more'> {
+  job_id: string | null;
+  state: 'idle' | 'running' | 'external' | 'stopping' | 'paused' | 'complete' | 'failed';
+  reason?: 'changed' | 'provider' | 'interrupted' | null;
+}
+
+export type FilteredPeriod = Omit<BankPeriod, 'net_cents' | 'balance_cents' | 'debits_cents' | 'refunds' | 'refunds_cents' | 'admin_credits' | 'admin_credits_cents'> & {
+  completed: number;
+};
+
 /* ---------------- SniffBank ---------------- */
 
 export interface WalletPerson {
@@ -226,6 +298,11 @@ const stripPaging = (params: Params) => {
 };
 
 export const financeApi = {
+  ssBank: (signal?: AbortSignal) => http.get<BankLedger>('/transactions/ss-bank', { signal }),
+  bankSyncStatus: (signal?: AbortSignal) => http.get<BankJob>('/transactions/ss-bank/sync/status', { signal }),
+  startBankSync: () => http.post<BankJob>('/transactions/ss-bank/sync/start', {}),
+  stopBankSync: (id: string) => http.post<BankJob>('/transactions/ss-bank/sync/stop', { job_id: id }),
+  syncBank: () => http.post<BankSyncResult>('/transactions/ss-bank/sync', {}, { timeoutMs: 60_000 }),
   bankingTrace: (bookingId: Id, checkProvider: boolean, signal?: AbortSignal) => http.get<BankingTrace>(`/sniffbank/banking/bookings/${bookingId}`, { params: checkProvider ? { check_provider: 'true' } : {}, signal }),
   payouts: (params: Params, signal?: AbortSignal) => http.get<PayoutList>('/payouts', { params, signal }),
   payout: (hostId: Id, month: number, year: number, signal?: AbortSignal) => http.get<PayoutDetail>(`/payouts/${hostId}`, { params: { month, year }, signal }),
@@ -259,6 +336,7 @@ export const financeApi = {
 
 export const financeKeys = {
   all: ['finance'] as const,
+  ssBank: ['finance', 'ss-bank'] as const,
   payouts: (key: string) => ['finance', 'payouts', key] as const,
   payout: (hostId: Id, month: number, year: number) => ['finance', 'payout', hostId, month, year] as const,
   transactions: (key: string) => ['finance', 'transactions', key] as const,

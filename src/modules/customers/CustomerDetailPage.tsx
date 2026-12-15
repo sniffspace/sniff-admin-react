@@ -67,7 +67,7 @@ export default function CustomerDetailPage() {
   const c = record.data?.customer;
   const name = c ? [c.firstname, c.lastname].filter(Boolean).join(' ') || `Customer ${c.id}` : 'Customer';
   useEffect(() => {
-    document.title = `${name} · Customers · SniffSpace Admin`;
+    document.title = `${name} · Users · SniffSpace Admin`;
   }, [name]);
 
   const done = () => {
@@ -105,7 +105,7 @@ export default function CustomerDetailPage() {
     <>
       <PageHead
         title={name}
-        crumbs={[{ label: 'People' }, { label: 'Customers', to: '/customers' }, { label: name }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Users', to: '/customers' }, { label: name }]}
         subtitle={`Customer ${c.id} · ${c.account_label} · signs in with ${c.sign_in}`}
         aside={
           <span className={styles.headBadges}>

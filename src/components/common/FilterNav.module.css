@@ -1,101 +1,102 @@
-/* The ONE tab look of the admin (owner, 3 Dec 2026: the grey track looked like the old design, and the tab
-   colour must be the same everywhere): the customer app's segmented control - a white group with a hairline border, the chosen
-   tab filled with the green of the primary button and written in white (5.0:1). No grey track. Every
-   tab row and segmented choice composes `group`; the space under it is the composing class's own. */
+/* Individual pills keep the active section recognisable when the row wraps. */
 .group {
   display: flex;
   align-items: stretch;
   flex-wrap: wrap;
+  gap: var(--space-2);
   width: fit-content;
+  min-width: 0;
   max-width: 100%;
-  gap: var(--space-1);
-  padding: 3px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-xs);
 }
+
 .group > :is(button, a) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  max-width: 100%;
+  min-width: 0;
   min-height: 36px;
-  padding: 0 var(--space-4);
-  border: 0;
+  padding: 5px 13px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--admin-control-edge);
   border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: 0.8125rem;
+  line-height: 1.35;
   font-weight: var(--fw-medium);
-  line-height: var(--lh-tight);
-  white-space: nowrap;
+  text-align: center;
   text-decoration: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  scroll-margin: 6px;
+  scroll-margin-block-start: calc(var(--header-height) + 6px);
   cursor: pointer;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
 .group > :is(button, a):hover {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
+  background: var(--admin-tint);
+  border-color: var(--admin-accent);
+  color: var(--admin-green-text);
   text-decoration: none;
 }
-.group > :is([aria-checked='true'], [aria-current='page'], [aria-selected='true']),
-.group > :is([aria-checked='true'], [aria-current='page'], [aria-selected='true']):hover {
-  background: var(--color-brand-500);
+.group > :is(button, a):is([aria-checked='true'], [aria-current='page'], [aria-selected='true'], [aria-pressed='true']) {
+  background: var(--admin-bank);
+  border-color: var(--admin-accent);
   color: var(--color-text-on-brand);
   font-weight: var(--fw-semibold);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand-500) 40%, transparent);
 }
 .group > :is(button, a):focus-visible {
-  outline: 2px solid var(--color-brand-500);
+  outline: 2px solid var(--admin-accent);
   outline-offset: 2px;
 }
-/* A count beside the words: a quiet pill, white on the chosen tab. */
+.group > button:disabled { cursor: not-allowed; }
+
+/* Long totals must stay within their own button even at high text zoom. */
 .group > :is(button, a) > span {
-  flex: none;
-  white-space: nowrap;
-  min-width: 20px;
-  padding: 1px 7px;
+  max-width: 100%;
+  min-width: min(20px, 100%);
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: var(--color-bg-subtle);
+  background: var(--admin-grey-bg);
   color: var(--color-text-secondary);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  text-align: center;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-.group > :is([aria-checked='true'], [aria-current='page'], [aria-selected='true']) > span {
-  background: rgb(0 0 0 / 0.15);
-  color: var(--color-text-on-brand);
+.group > :is([aria-checked='true'], [aria-current='page'], [aria-selected='true'], [aria-pressed='true']) > span {
+  background: var(--admin-green-bg);
+  color: var(--admin-green-text);
 }
-/* A finger needs a bigger target than a mouse. */
-@media (pointer: coarse) {
-  .group > :is(button, a) {
-    min-height: 44px;
-  }
+
+/* Match the two columns across rows, even with counts of different lengths. */
+@media (pointer: coarse), (max-width: 700px) {
+  .group > :is(button, a) { min-height: 44px; }
 }
-/* A phone: every tab stays in sight, two to a row, instead of hiding behind a scrollbar. */
 @media (max-width: 640px) {
   .group {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
-    border-radius: var(--radius-lg);
   }
   .group > :is(button, a) {
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-md);
-    text-align: start;
-    white-space: normal;
-    overflow-wrap: break-word;
+    padding: 5px 7px;
+    gap: 3px 5px;
+    text-wrap: balance;
   }
+  .group > :is(button, a):last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .group > :is(button, a) {
-    transition: none;
+  .group > :is(button, a) { transition: none; }
+}
+@media (forced-colors: active) {
+  .group > :is([aria-checked='true'], [aria-current='page'], [aria-selected='true'], [aria-pressed='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
   }
+  .group > :is(button, a):focus-visible { outline-color: CanvasText; }
 }

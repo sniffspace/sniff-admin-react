@@ -2,6 +2,7 @@ import type { Permission } from './auth';
 
 export type ModuleGroup =
   | 'Overview'
+  | 'Operations'
   | 'People'
   | 'Listings'
   | 'Bookings'

@@ -74,7 +74,7 @@ function Month({ year, month, from, to, hover, today, onPick, onHover }: { year:
               onMouseEnter={() => onHover(d)}
               onFocus={() => onHover(d)}
             >
-              {Number(d.slice(8))}
+              {d.slice(8)}
             </button>
           ) : (
             <span key={`blank-${i}`} />
@@ -91,6 +91,10 @@ export interface DateRangePickerProps {
   onChange: (value: DateRange | undefined) => void;
   /** What the button says while nothing is chosen (a filter: "Any time"). */
   emptyText?: string;
+  /** Put the label inside the button when it is the only visible date control. */
+  compact?: boolean;
+  /** Include the visible date range when it supplies the control name. */
+  announceRange?: boolean;
   /** For choosing days to come (a calendar block): open on this month and the next, not last month and this one. */
   ahead?: boolean;
 }
@@ -100,7 +104,7 @@ export interface DateRangePickerProps {
  * day, then the last (a single day is clicked twice, or Apply after one click).
  * Apply sets the filter; Escape or Cancel leaves it as it was.
  */
-export function DateRangePicker({ label: title, value, onChange, emptyText = 'Any time', ahead = false }: DateRangePickerProps) {
+export function DateRangePicker({ label: title, value, onChange, emptyText = 'Any time', compact = false, announceRange = false, ahead = false }: DateRangePickerProps) {
   const today = siteToday();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange>({});
@@ -195,10 +199,11 @@ export function DateRangePicker({ label: title, value, onChange, emptyText = 'An
     ? (value.from === value.to ? label(value.from) : `${label(value.from)} – ${label(value.to)}`)
     : value?.from ? `From ${label(value.from)}` : value?.to ? `Until ${label(value.to)}` : emptyText;
   const hasValue = Boolean(value?.from || value?.to);
+  const summaryNamesControl = announceRange && !hasValue;
 
   return (
     <div className={styles.control}>
-      <span className={styles.title} id={uid}>
+      <span className={compact ? 'visually-hidden' : styles.title} id={uid}>
         {title}
       </span>
       <div className={styles.triggerRow}>
@@ -208,8 +213,8 @@ export function DateRangePicker({ label: title, value, onChange, emptyText = 'An
           className={`${styles.trigger} ${hasValue ? styles.triggerSet : ''}`}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-labelledby={uid}
-          aria-describedby={`${uid}-value`}
+          aria-labelledby={summaryNamesControl ? `${uid}-value` : (compact || announceRange) && hasValue ? `${uid} ${uid}-value` : uid}
+          aria-describedby={compact || announceRange ? undefined : `${uid}-value`}
           onClick={() => (open ? setOpen(false) : openPicker())}
         >
           <CalendarDays size={16} aria-hidden="true" />

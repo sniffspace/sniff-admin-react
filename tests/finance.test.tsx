@@ -284,7 +284,7 @@ describe('Host completed payments (owner, 3 Dec 2026)', () => {
   it('asks for the paid months only, with no To pay tab, no ticks and no Mark as paid', async () => {
     handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok(PAID_MONTHS) : undefined);
     mount('/finance/payouts/completed?month=9&year=2026');
-    expect(await screen.findByRole('heading', { name: 'Host completed payments' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Host payments' })).toBeInTheDocument();
     expect(await screen.findByText("Sarah O'Brien")).toBeInTheDocument();
     const asked = calls.filter((c) => c.path.startsWith('/payouts?'));
     expect(asked.length).toBeGreaterThan(0);
@@ -340,7 +340,7 @@ describe('Host completed payments (owner, 3 Dec 2026)', () => {
     handler = () => undefined;
     await userEvent.click(screen.getByRole('link', { name: /Sarah O'Brien/ }));
     expect(await screen.findByRole('heading', { name: "Sarah O'Brien · September 2026" })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Host completed payments' })).toHaveAttribute('href', '/finance/payouts/completed?month=9&year=2026');
+    expect(screen.getByRole('link', { name: 'Host payments' })).toHaveAttribute('href', '/finance/payouts/completed?month=9&year=2026');
   });
 });
 

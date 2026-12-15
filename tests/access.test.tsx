@@ -25,7 +25,7 @@ const me = (permissions: Permission[] = ALL) => ({
   avatar: 'AO',
 });
 
-const CATALOGUE = ALL.map((key) => ({ key, assignable: !['bookings.refund', 'chat.view'].includes(key), myadmin_actions: key === 'spaces.view' ? ['mod_adminspace/space_list'] : [] }));
+const CATALOGUE = ALL.map((key) => ({ key, assignable: !['bookings.refund', 'chat.view'].includes(key), full_access_only: ['bookings.refund', 'chat.view'].includes(key) }));
 const ROLES = [
   { id: 1, name: 'Administrator', access_level: 'all', access_type: 'all', full_access: true, permissions: ALL, users: 2, updated_date: null },
   { id: 7, name: 'Operator', access_level: 'admin', access_type: 'selected', full_access: false, permissions: ['spaces.view', 'bookings.view'], users: 1, updated_date: null },
@@ -172,7 +172,8 @@ describe('Roles', () => {
     expect(spacesView).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Refund a booking/ })).toBeDisabled();
     expect(screen.getAllByText(/Full-access roles only/).length).toBeGreaterThan(0);
-    expect(screen.getByText('Old admin: space_list')).toBeInTheDocument();
+    expect(screen.queryByText(/old admin|space_list/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Find a permission' })).toBeVisible();
 
     await userEvent.click(screen.getByRole('checkbox', { name: /See dogs/ }));
     await userEvent.click(spacesView);

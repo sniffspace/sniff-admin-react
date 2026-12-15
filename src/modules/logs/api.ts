@@ -95,7 +95,7 @@ export interface LogListResult {
 export interface LogFact {
   label: string;
   value: string;
-  tone?: 'success' | 'danger';
+  tone?: 'success' | 'danger' | 'neutral';
   /** A value to show in the fixed-width face: an address, a code. */
   code?: boolean;
 }
@@ -132,6 +132,7 @@ export interface LogSection {
   groups: LogValueGroup[];
   compare?: LogCompareRow[];
   changed_count?: number;
+  cut?: boolean;
   empty?: string;
 }
 
@@ -141,7 +142,7 @@ export interface LogCall {
   path: string;
   status: string;
   outcome: string;
-  tone: 'success' | 'danger';
+  tone: 'success' | 'danger' | 'neutral';
   took: string;
 }
 
@@ -157,6 +158,8 @@ export interface LogEntry extends Omit<LogRow, 'who'> {
   /** What happened, in one line. */
   title?: string;
   call?: LogCall | null;
+  /** Only this server-built report may be placed on the clipboard. */
+  diagnosis?: { explanation: string; report: string };
   sections?: LogSection[];
   raw?: LogRawCopy[];
   /** Why the laid-out view is missing, in Node's words. */

@@ -22,7 +22,7 @@ it('selects and clears a half-star minimum using the active pill', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
   await userEvent.click(screen.getByRole('radio', { name: '3.5 stars' }));
   expect(params().get('rating_min')).toBe('3.5');
-  const pill = within(screen.getByRole('list', { name: 'Active filters' })).getByRole('button', { name: 'Remove filter Minimum rating' });
+  const pill = within(screen.getByRole('list', { name: 'Active filters' })).getByRole('button', { name: 'Remove filter Minimum rating 3.5 stars or more' });
   expect(pill).toHaveTextContent('3.5 stars or more');
   await userEvent.click(pill);
   expect(params().has('rating_min')).toBe(false);
@@ -38,5 +38,5 @@ it('matches an exact review rating and restores both ends of a saved range', asy
   await userEvent.click(screen.getByRole('button', { name: 'Use exact rating' }));
   await userEvent.click(screen.getByRole('radio', { name: '2 stars' }));
   expect([params().get('rating_min'), params().get('rating_max')]).toEqual(['2', '2']);
-  expect(screen.getByRole('button', { name: 'Remove filter Rating' })).toHaveTextContent('2 stars');
+  expect(screen.getByRole('button', { name: 'Remove filter Rating 2 stars' })).toHaveTextContent('2 stars');
 });

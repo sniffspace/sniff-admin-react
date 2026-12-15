@@ -182,7 +182,7 @@ export default function BookingCalendarPage() {
               </div>
             </div>
             <div className={styles.dateFilters}>
-              <DateRangePicker label="Visit dates" emptyText="All visit dates" ahead value={from || to ? { from, to } : undefined}
+              <DateRangePicker label="Visit dates" emptyText="All visit dates" announceRange ahead value={from || to ? { from, to } : undefined}
                 onChange={range => set({ date_from: range?.from || '', date_to: range?.to || '', day: '', page: '', ...(range?.from ? { month: range.from.slice(0, 7) } : {}) })} />
               <label className={styles.stateField}><span>State</span><select className={selectClassName} value={state} onChange={e => set({ state: e.target.value, page: '' })}>
                 <option value="">Every state</option>{STATES.map(s => <option key={s}>{s}</option>)}
@@ -222,8 +222,8 @@ export default function BookingCalendarPage() {
               const key = cell.date;
               const label = cell.label;
               return (
+                <div key={key} className={styles.daySlot} role="presentation">
                 <button
-                  key={key}
                   type="button"
                   role="gridcell"
                   aria-label={label}
@@ -243,11 +243,12 @@ export default function BookingCalendarPage() {
                   className={[styles.cell, today && key < today ? styles.cellPast : '', key === today ? styles.cellToday : '', !rangeView && key === day ? styles.cellChosen : ''].filter(Boolean).join(' ')}
                   onClick={() => set({ day: key })}
                 >
-                  <span className={styles.num}>{cell.number}</span>
-                  {cell.counts.length > 0 && <span className={styles.chips} aria-hidden="true">
-                    {cell.counts.map(item => <span key={item.key} className={`${styles.chip} ${styles[item.key]}`}>{formatNumber(item.count)}</span>)}
-                  </span>}
+                  <span className={styles.num}>{String(cell.number).padStart(2, '0')}</span>
                 </button>
+                {cell.counts.length > 0 && <span className={styles.chips} aria-hidden="true">
+                    {cell.counts.map(item => <span key={item.key} className={`${styles.chip} ${styles[item.key]}`}>{formatNumber(item.count)}</span>)}
+                </span>}
+                </div>
               );
             })}</div>)}
           </div> : !monthQuery.error ? <ContentSkeleton shape="calendar" label="Loading calendar…" /> : null}

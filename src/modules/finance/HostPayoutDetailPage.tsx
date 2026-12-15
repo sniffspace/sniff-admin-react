@@ -95,7 +95,7 @@ export default function HostPayoutDetailPage() {
         crumbs={[
           { label: 'Finance' },
           fromCompleted
-            ? { label: 'Host completed payments', to: `/finance/payouts/completed?month=${month}&year=${year}` }
+            ? { label: 'Host payments', to: `/finance/payouts/completed?month=${month}&year=${year}` }
             : { label: 'Host payouts', to: `/finance/payouts?month=${month}&year=${year}` },
           { label: d.host.name },
         ]}

@@ -24,13 +24,52 @@ export function MoreActions({name,open}:{name:string;open:(x:number,y:number)=>v
 /** Positions a keyboard-operable context menu inside the visible viewport. */
 export function LayerActions({point,actions,close}:{point:MenuPoint;actions:LayerAction[];close:()=>void}){
   const ref=useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const [pos,setPos]=useState({x:point.x,y:point.y});
-  useLayoutEffect(()=>{const el=ref.current;if(!el)return;setPos({x:Math.max(4,Math.min(point.x,window.innerWidth-el.offsetWidth-4)),y:Math.max(4,Math.min(point.y,window.innerHeight-el.offsetHeight-4))});el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();},[point]);
-  useEffect(()=>{const dismiss=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))close();};document.addEventListener('pointerdown',dismiss);return()=>document.removeEventListener('pointerdown',dismiss);},[close]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const current = document.activeElement;
+    if (current instanceof HTMLElement && !el.contains(current)) trigger.current = current;
+    const edge = 8;
+    setPos({
+      x: Math.max(edge, Math.min(point.x, window.innerWidth - el.offsetWidth - edge)),
+      y: Math.max(edge, Math.min(point.y, window.innerHeight - el.offsetHeight - edge)),
+    });
+    el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+  }, [point]);
+  useEffect(() => {
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && ref.current?.contains(event.target)) return;
+      close();
+    };
+    document.addEventListener('pointerdown', dismiss);
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('resize', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('resize', dismiss);
+    };
+  }, [close]);
+  /**
+   * Gives keyboard focus back to the control that opened this menu.
+   *
+   * @returns Nothing.
+   */
+  function finish() {
+    if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
+    close();
+  }
   return createPortal(<div ref={ref} className={styles.actionsMenu} role="menu" tabIndex={-1} aria-label="Layer actions" style={{left:pos.x,top:pos.y}} onKeyDown={e=>{
-    if(e.key==='Escape'||e.key==='Tab'){close();return;}
+    if(e.key==='Escape'||e.key==='Tab'){
+      if (e.key === 'Escape') e.preventDefault();
+      e.stopPropagation();
+      finish();
+      return;
+    }
     if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
     e.preventDefault();const buttons=Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')??[]);if(!buttons.length)return;
     const current=buttons.indexOf(document.activeElement as HTMLButtonElement);const index=e.key==='Home'?0:e.key==='End'?buttons.length-1:(current+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[index]?.focus();
-  }}>{actions.map(action=><button type="button" role="menuitem" key={action.name} disabled={action.disabled} data-danger={action.danger} onClick={()=>{close();action.run();}}>{action.name}</button>)}</div>,document.body);
+  }}>{actions.map(action=><button type="button" role="menuitem" key={action.name} disabled={action.disabled} data-danger={action.danger} onClick={()=>{finish();action.run();}}>{action.name}</button>)}</div>,document.body);
 }

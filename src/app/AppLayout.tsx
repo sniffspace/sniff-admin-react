@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useState } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import Sidebar from '@/components/layout/Sidebar';
 import { PageCue } from '@/components/common/PageCue';
 import Header from '@/components/layout/Header';
@@ -16,6 +16,7 @@ function readCollapsed(): boolean {
 }
 
 export default function AppLayout() {
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobileMenu = useCallback(() => setMobileOpen(false), []);
@@ -41,7 +42,7 @@ export default function AppLayout() {
         <Header onMenuClick={() => setMobileOpen(true)} menuOpen={mobileOpen} />
         <main className="app-main" id="main">
           {/* Each module is its own chunk; the paw shows while one loads. */}
-          <Suspense fallback={<ScreenLoader visible label="Opening the page" />}>
+          <Suspense key={pathname} fallback={<ScreenLoader visible label="Opening the page" />}>
             <Outlet />
           </Suspense>
         </main>

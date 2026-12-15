@@ -24,7 +24,8 @@ import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { formatNumber } from '@/lib/format';
 import { messageOf } from '@/lib/http';
-import { APP_PAGE_STATUS, appPageKeys, appPagesApi, wallTime } from './api';
+import { Timestamp } from '@/components/common/Timestamp';
+import { APP_PAGE_STATUS, appPageKeys, appPagesApi } from './api';
 import { cleanHtml } from './richHtml';
 import { PageCanvas } from './PageCanvas';
 import { AppFrame } from './AppFrame';
@@ -364,7 +365,7 @@ export default function AppPageDetailPage() {
             </strong>
             <span>
               {page.live
-                ? `Published ${wallTime(page.live.published_date) || '—'} by ${page.live.published_by_name || 'an admin'}`
+                ? <>Published <Timestamp wall value={page.live.published_date} /> by {page.live.published_by_name || 'an admin'}</>
                 : 'As the app was released'}
             </span>
           </dd>
@@ -377,7 +378,7 @@ export default function AppPageDetailPage() {
             </strong>
             <span>
               {page.draft
-                ? `Saved ${wallTime(page.draft.updated_date) || '—'} by ${page.draft.updated_by_name || 'an admin'}${page.draft.note ? ` · “${page.draft.note}”` : ''}`
+                ? <>Saved <Timestamp wall value={page.draft.updated_date} /> by {page.draft.updated_by_name || 'an admin'}{page.draft.note ? ' · “' + page.draft.note + '”' : ''}</>
                 : canChange
                   ? 'Choose Edit page to start one. Nothing changes in the app until you publish.'
                   : 'Nothing is waiting to be published.'}
@@ -446,7 +447,7 @@ export default function AppPageDetailPage() {
                 </div>
               </div>
               <span className={styles.previewHint}>
-                {appSrc
+                {page.wording_only ? 'Only the displayed text is editable here. Forms and live results keep their existing behaviour.' : appSrc
                   ? withDraft
                     ? 'The app’s own page with the saved draft. Only the Page manager can open it until you publish.'
                     : 'The app’s own page, exactly as it shows it today.'
@@ -500,7 +501,7 @@ export default function AppPageDetailPage() {
                       {row.state === 'published' ? <Badge tone="success">Live now</Badge> : null}
                     </strong>
                     <span>
-                      {wallTime(row.published_date) || '—'} · {row.published_by_name || 'An admin'}{' '}
+                      <Timestamp wall value={row.published_date} /> · {row.published_by_name || 'An admin'}{' '}
                       · {changesWord(row.edit_count)}
                       {row.note ? ` · ${row.note}` : ''}
                     </span>

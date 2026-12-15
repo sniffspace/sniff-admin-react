@@ -2,8 +2,11 @@ import type { CellChange } from './tableCells';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { builderApi } from './api';
+import { useCanvasFrame } from './useCanvasFrame';
 import type { BuilderContent } from './layers';
 import styles from './Builder.module.css';
+import { ContentBlock } from './ContentBlock';
+import { SiteContentSummary } from './SiteContentSummary';
 
 const deviceWidths = { desktop: 1280, tablet: 768, phone: 390 } as const;
 export type CanvasDevice = keyof typeof deviceWidths;
@@ -39,8 +42,6 @@ function visitorOrigin(address: string) {
  */
 export function VisualCanvas({ src, device, content, selected, preview, onSelect, onInsert, pageKey, pageName, sharedPart, previewSignedIn, onText, onCell,onCanvasInsert,onAction,reveal,history }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const holder = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(0);
   const [ready, setReady] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -48,16 +49,7 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
   const savedKeys = [...new Set(content.sections.filter(n=>n.type==='saved_section').map(n=>n.props?.key).filter((key): key is string => typeof key==='string' && /^[a-z0-9_-]{1,100}$/.test(key)))].slice(0,50).sort().join(',');
   const references = useQuery({queryKey:['builder-canvas-parts',pageKey,savedKeys],queryFn:({signal})=>builderApi.parts(pageKey,savedKeys,signal),enabled:Boolean(origin),staleTime:30000});
   const width = deviceWidths[device];
-  const scale = room ? Math.min(1, room / width) : 1;
-  useEffect(() => {
-    const el = holder.current;
-    if (!el) return;
-    const resize = () => setRoom(el.clientWidth);
-    resize();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
-    observer?.observe(el);
-    return () => observer?.disconnect();
-  }, []);
+  const { holder, scale, frameHeight } = useCanvasFrame(width, 640, true);
   useEffect(() => {
     if (!origin) return;
     const receive = (event: MessageEvent) => {
@@ -76,20 +68,28 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
   }, [origin, onSelect, onInsert, onText, preview,onCell,onCanvasInsert,onAction,scale]);
   useEffect(() => {
     if (!ready || !origin) return;
-    frame.current?.contentWindow?.postMessage({ type: 'sniff:builder-document', sections: content.sections, selected, preview, device, name:pageName, parts:references.data, sharedPart, navigation:content.navigation, notice:content.notice, brand:content.brand, social:content.social, phoneMenus:content.phone_menus, previewSignedIn, history }, origin);
-  }, [origin, ready, content.sections, selected, preview, device, pageName, references.data, sharedPart, content.navigation, content.notice, content.brand, content.social, content.phone_menus, previewSignedIn, history]);
+    frame.current?.contentWindow?.postMessage({ type: 'sniff:builder-document', sections: content.sections, selected, preview, device, name:pageName, parts:references.data, sharedPart, navigation:content.navigation, notice:content.notice, brand:content.brand, social:content.social, footerSettings:content.footer_settings, phoneMenus:content.phone_menus, previewSignedIn, history }, origin);
+  }, [origin, ready, content.sections, selected, preview, device, pageName, references.data, sharedPart, content.navigation, content.notice, content.brand, content.social, content.footer_settings, content.phone_menus, previewSignedIn, history]);
   useEffect(() => {
     if (ready || !origin) return;
     const timer = window.setTimeout(() => setTimedOut(true), 10000);
     return () => window.clearTimeout(timer);
   }, [ready, origin, attempt]);
   useEffect(()=>{if(!reveal||!ready)return;const timer=setTimeout(()=>frame.current?.contentWindow?.postMessage({type:'sniff:reveal-layer',id:reveal},origin),160);return()=>clearTimeout(timer);},[origin,ready,reveal]);
+  const offline = <div className={styles.canvasStatus}>
+    <p role="status">Content preview · Connect the visitor app to see the live layout.</p>
+    {sharedPart && <SiteContentSummary part={sharedPart} document={content} member={previewSignedIn} phone={device === 'phone'}
+      edit={preview || history ? undefined : () => onSelect('@site-content')} />}
+    {content.sections.map((block, index) => <ContentBlock key={block.id} block={block} index={index}
+      select={preview || history ? undefined : onSelect} />)}
+  </div>;
   return <div className={styles.canvasRoom} ref={holder}>
     {references.error && <p role="alert">Shared page content could not be loaded. <button type="button" onClick={()=>void references.refetch()}>Try again</button></p>}
-    {!origin ? <p role="status">Set the visitor app address to open the page canvas.</p> : <>
+    {!origin ? offline : <>
       {!ready && <div role="status" className={styles.canvasStatus}>{timedOut ? <>The visitor app has not connected. <button type="button" onClick={() => { setTimedOut(false); setAttempt(attempt + 1); }}>Try again</button></> : 'Opening page canvas…'}</div>}
-      <div className={styles.frameWindow} style={{ width: width * scale }}>
-        <iframe key={attempt} ref={frame} width={width} height={Math.ceil(640 / scale)} title="Page canvas" src={src}
+      {!ready && timedOut && offline}
+      <div hidden={!ready && timedOut} className={styles.frameWindow} style={{ width: width * scale, height: Math.floor(frameHeight * scale) }}>
+        <iframe key={attempt} ref={frame} width={width} height={frameHeight} title="Page canvas" src={src}
           referrerPolicy="origin" style={{ transform: `scale(${scale})` }}
           onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'sniff:builder-hello' }, origin)} />
       </div>

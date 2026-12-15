@@ -7,6 +7,36 @@ import styles from './PageCue.module.css';
 const SLACK = 3;
 
 /**
+ * Locates a sticky or fixed action bar beneath the centre of the page control.
+ *
+ * @param x - Horizontal centre of the control before adjustment.
+ * @param y - Vertical centre of the control before adjustment.
+ * @returns The overlapping form bar, if one is pinned to the bottom edge.
+ */
+function pinnedActions(x: number, y: number) {
+  for (const element of document.elementsFromPoint?.(x, y) ?? []) {
+    if (!element.closest('main')) continue;
+    const style = getComputedStyle(element);
+    if ((style.position === 'sticky' || style.position === 'fixed') && style.bottom !== 'auto'
+      && element.querySelector('button, a[href], input[type="submit"]')) return element;
+  }
+  return null;
+}
+
+/**
+ * Checks the centre and both ends of the raised arrow for an underlying form control.
+ *
+ * @param x - Horizontal centre of the page arrow.
+ * @param top - Top edge after allowing for pinned actions.
+ * @param height - Arrow target height in CSS pixels.
+ * @returns Whether the arrow would intercept a tap on a form control.
+ */
+function coversControl(x: number, top: number, height: number) {
+  return [height / 2, 4, height - 4].some(offset => document.elementsFromPoint?.(x, top + offset)
+    .some(element => element.matches('main :is(button, a[href], input, select, textarea, [contenteditable="true"])')));
+}
+
+/**
  * The page's own scroll control (owner, 4 Dec 2026: the same smart cue on every
  * screen, the dashboard and the record pages included). One arrow: it points down
  * while there is more of the page below, and turns into "back to the top" once the
@@ -21,6 +51,7 @@ export function PageCue() {
 
   useEffect(() => {
     const page = document.documentElement;
+    let observedBar: Element | null = null;
     const measure = () => {
       const overflow = page.scrollHeight - page.clientHeight;
       const ownsScroll = document.querySelector('main [data-scroll-scope], main [data-scroll-surface]:not([data-secondary-scroll])');
@@ -30,22 +61,32 @@ export function PageCue() {
       const edge = document.querySelector('main [data-map-credits]')?.getBoundingClientRect();
       const centre = baseline.left + baseline.width / 2;
       // The provider keeps its attribution along the lower edge of the map.
-      const lift = edge && centre > edge.left && centre < edge.right && edge.bottom > baseline.top - 4
+      const mapLift = edge && centre > edge.left && centre < edge.right && edge.bottom > baseline.top - 4
         ? Math.max(0, baseline.bottom - edge.bottom + 32) : 0;
-      dock.current.style.setProperty('--credit-clearance', -lift + 'px');
+      const bar = pinnedActions(centre, baseline.top + baseline.height / 2);
+      /* A validation message or a longer action label can wrap without resizing the page. */
+      if (bar !== observedBar) {
+        if (observedBar) observer?.unobserve?.(observedBar);
+        if (bar) observer?.observe(bar);
+        observedBar = bar;
+      }
+      const lift = Math.max(mapLift, bar ? baseline.bottom - bar.getBoundingClientRect().top + 8 : 0);
       const overlapsList = Array.from(document.querySelectorAll('main [data-secondary-scroll]')).some(surface => {
         const area = surface.getBoundingClientRect();
         const radius = baseline.height / 2;
         return centre + radius > area.left && centre - radius < area.right
           && baseline.bottom - lift > area.top && baseline.top - lift < area.bottom;
       });
-      dock.current.toggleAttribute('data-surface-overlap', overlapsList);
+      // Moving fields may pass underneath a raised arrow. Preserve the user's keyboard focus.
+      const obscuresField = bar && !dock.current.contains(document.activeElement)
+        && coversControl(centre, baseline.top - lift, baseline.height);
+      dock.current.style.setProperty('--credit-clearance', -lift + 'px');
+      dock.current.toggleAttribute('data-surface-overlap', overlapsList || Boolean(obscuresField || (bar && baseline.top - lift < 4)));
     };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     measure();
     window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
-    /* The page grows and shrinks as data arrives, so the control is measured again when it does. */
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(document.body);
     return () => {
       window.removeEventListener('scroll', measure);

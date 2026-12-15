@@ -25,7 +25,7 @@ describe('List filters on a busy or narrow screen', () => {
     );
     const view = render(panel({ state: 'NSW', paid: 'Yes' }));
     await userEvent.click(screen.getByRole('button', { name: 'Filters, 2 applied' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Remove filter State' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter State NSW' }));
     expect(handlers.onChange).toHaveBeenCalledWith('state', undefined);
     view.rerender(panel({ paid: 'Yes' }));
     expect(screen.getByRole('button', { name: 'Filters, 1 applied' })).toHaveAttribute('aria-expanded', 'false');

@@ -29,13 +29,16 @@
 .select,
 .textarea {
   width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  font-family: var(--admin-font);
+  border: 1px solid var(--admin-control-edge, var(--color-text-muted));
+  border-radius: var(--radius-sm);
   background: var(--color-bg-input);
   color: var(--color-text-primary);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   transition:
     border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
@@ -51,13 +54,14 @@
   color: var(--color-text-placeholder);
 }
 .input:hover:not(:disabled):not(:focus), .select:hover:not(:disabled):not(:focus), .textarea:hover:not(:disabled):not(:focus) {
-  border-color: var(--color-border-strong);
+  border-color: var(--admin-accent);
 }
 .input:focus,
 .select:focus,
 .textarea:focus {
-  outline: none;
-  border-color: var(--color-brand-500);
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 1px;
+  border-color: var(--admin-accent);
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 .input[aria-invalid='true'],
@@ -68,8 +72,8 @@
 .input:disabled,
 .select:disabled,
 .textarea:disabled {
-  background: var(--color-ink-50);
-  color: var(--color-text-disabled);
+  background: var(--admin-grey-bg);
+  color: var(--admin-grey);
   cursor: not-allowed;
 }
 .select {
@@ -78,4 +82,7 @@
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f726e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
   background-repeat: no-repeat;
   background-position: right 12px center;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .input, .select, .textarea { min-height: 44px; font-size: max(16px, var(--fs-sm)); }
 }

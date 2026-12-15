@@ -76,17 +76,76 @@
 
 .layout {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
+
+.destination {
+  min-width: 0;
+  scroll-margin-block-start: 5rem;
+}
+.destination:focus-visible { outline: 2px solid var(--admin-accent); border-radius: var(--radius-md); }
+.scopeLoading {
+  height: 1.25rem;
+  width: min(16rem, 60%);
+  margin-block-end: var(--space-3);
+  background: var(--admin-border);
+  border-radius: var(--radius-sm);
+}
+.window span {
+  margin-inline-start: var(--space-2);
+  font-size: var(--fs-xs);
+}
+.diagnosis {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid currentColor;
+  border-radius: var(--radius-sm);
+  background: var(--admin-blue-bg);
+  color: var(--admin-blue-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.diagnosis[data-tone='danger'] { color: var(--admin-red-text); background: var(--admin-red-bg); }
+.diagnosis[data-tone='success'] { color: var(--admin-green-text); background: var(--admin-green-bg); }
+.diagnosis[data-tone='warning'] { color: var(--admin-amber-text); background: var(--admin-amber-bg); }
+.jump {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--admin-border);
+  padding-block-start: var(--space-2);
+}
+.jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--admin-accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.jump a:hover { color: var(--admin-green-text); background: var(--admin-green-bg); }
+.entryLoading {
+  display: grid;
+  gap: var(--space-3);
+}
+.entryLoading [data-skeleton='page'] > div:not(:first-child) { grid-template-columns: minmax(0, 1fr); }
+.entryLoading [data-skeleton='page'] > div:nth-child(n + 3) { display: none; }
+.entryLoading [data-skeleton-card]:nth-child(2) { min-height: 0; }
+.entryLoading [data-skeleton-card]:nth-child(2) span:nth-child(n + 3) { display: none; }
 
 /* Labelled facts: as many columns as fit, each a quiet tile so the eye lands on the value. */
 /* No box around each fact: a card full of small boxes reads as a form to fill in. A label over
    its value, in columns of one width, kept apart by space alone. */
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: var(--space-5) var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: var(--space-3) var(--space-4);
   margin: 0;
 }
 
@@ -161,7 +220,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-bg-app);
@@ -192,7 +251,7 @@
 
 .sectionBody {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -289,6 +348,7 @@
 .compare {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: var(--fs-sm);
 }
 
@@ -317,7 +377,14 @@
 }
 
 .compare tr[data-changed='true'] {
-  background: var(--color-warning-50);
+  background: var(--admin-amber-bg);
+}
+.compare tr[data-changed='true'] td:last-child {
+  background: var(--admin-green-bg);
+}
+.compare tr[data-changed='true'] td:last-child .value {
+  color: var(--admin-green-text);
+  font-weight: var(--fw-semibold);
 }
 
 .changedMark {
@@ -325,8 +392,8 @@
   margin-left: var(--space-2);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--color-warning-700);
-  color: var(--color-text-on-brand);
+  background: var(--color-bg-surface);
+  color: var(--admin-amber-text);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
 }
@@ -387,8 +454,9 @@
 .copyBody {
   display: grid;
   gap: var(--space-2);
-  justify-items: start;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-3);
   border-top: 1px solid var(--color-border-subtle);
 }
 
@@ -411,12 +479,12 @@
 .related a {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--admin-control-edge, var(--color-text-muted));
+  border-radius: var(--radius-sm);
   background: var(--color-bg-surface);
-  color: var(--color-text-heading);
+  color: var(--admin-accent);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   text-decoration: none;
@@ -433,9 +501,26 @@
     gap: 2px;
   }
 
-  .compare tbody th {
-    width: auto;
+  .compare thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
   }
+  .compare, .compare tbody, .compare tr, .compare tbody th { display: block; width: 100%; }
+  .compare td {
+    display: grid;
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .compare td::before {
+    content: attr(data-column);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-medium);
+    color: var(--color-text-secondary);
+  }
+  .compare td, .compare th, .values > div { padding: var(--space-2) var(--space-3); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -460,6 +545,8 @@
   font-size: var(--fs-xs);
   line-height: var(--lh-normal);
   overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* How far a search that no index can settle has looked, and the way to carry on. */

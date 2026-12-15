@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Pencil, Power, ShieldOff, UserPlus } from 'lucide-react';
 import type { ColumnDef, FilterDef, Flag, Id, RowActionDef } from '@/types';
-import { PageHead, Badge, Button, Card, Field, inputClassName, selectClassName } from '@/components/ui';
+import { PageHead, Badge, Button, LinkButton, Card, Field, inputClassName, selectClassName } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
@@ -44,6 +44,9 @@ export default function AdminUsersPage() {
   });
 
   const roleOptions = useMemo(() => (roles.data?.rows ?? []).map((r) => ({ value: String(r.id), label: r.name })), [roles.data]);
+  const manageable = (roles.data?.rows ?? []).filter(role => role.permissions.every(key => can(key)));
+  const assignableRoles = manageable.map(role => ({ value: String(role.id), label: role.name }));
+  const canManage = (u: AdminUser) => manageable.some(role => String(role.id) === String(u.role?.id));
   const filters: FilterDef[] = useMemo(
     () => [
       { key: 'role_id', label: 'Role', type: 'select', options: roleOptions },
@@ -106,13 +109,13 @@ export default function AdminUsersPage() {
   const isSelf = (u: AdminUser) => u.id === me?.id;
   const rowActions: RowActionDef<AdminUser>[] = canEdit
     ? [
-        { key: 'edit', label: 'Edit', icon: <Pencil size={16} aria-hidden="true" />, onSelect: (u) => setEditing(u) },
+        { key: 'edit', label: 'Edit', show: canManage, icon: <Pencil size={16} aria-hidden="true" />, onSelect: (u) => setEditing(u) },
         {
           key: 'deactivate',
           label: 'Deactivate',
           icon: <Power size={16} aria-hidden="true" />,
           tone: 'danger',
-          show: (u) => u.active === '1' && !isSelf(u),
+          show: (u) => canManage(u) && u.active === '1' && !isSelf(u),
           confirm: (u) => ({
             title: 'Deactivate this admin?',
             message: `${fullName(u)} will be signed out of the admin panel at once and will not be able to sign in again until reactivated.`,
@@ -124,11 +127,12 @@ export default function AdminUsersPage() {
           key: 'activate',
           label: 'Activate',
           icon: <Power size={16} aria-hidden="true" />,
-          show: (u) => u.active === '0',
+          show: (u) => canManage(u) && u.active === '0',
           onSelect: (u) => runAction(() => accessApi.updateAdmin(u.id, { active: '1' }), `${fullName(u)} has been activated.`),
         },
         {
           key: 'signout',
+          show: canManage,
           label: 'Sign out everywhere',
           icon: <LogOut size={16} aria-hidden="true" />,
           confirm: (u) => ({
@@ -151,7 +155,7 @@ export default function AdminUsersPage() {
           label: 'Remove admin access',
           icon: <ShieldOff size={16} aria-hidden="true" />,
           tone: 'danger',
-          show: (u) => !isSelf(u),
+          show: (u) => canManage(u) && !isSelf(u),
           confirm: (u) => ({
             title: 'Remove admin access?',
             message: `${fullName(u)} becomes a customer account again and is signed out of the admin panel. Their account, bookings and listings are not touched.`,
@@ -169,14 +173,19 @@ export default function AdminUsersPage() {
         subtitle="People who can sign in to this admin panel, their role and their sign-in settings."
         crumbs={[{ label: 'System' }, { label: 'Admin users' }]}
         actions={
-          canEdit ? (
+          <>
+          <LinkButton to="/roles">Roles and permissions</LinkButton>
+          {canEdit && assignableRoles.length > 0 && (
             <Button variant="primary" icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => setGranting(true)}>
               Give admin access
             </Button>
-          ) : undefined
+          )}
+          </>
         }
       />
       <IdentityAccessBar />
+      {roles.error && <p className={styles.formError} role="alert">Roles could not be loaded. <Button onClick={() => void roles.refetch()}>Try again</Button></p>}
+      {canEdit && roles.data && !manageable.length && <p className={styles.note}>No roles are available to assign with your level of access.</p>}
       <div className={styles.filters}>
         <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Search by name, role or ID" label="Search admin users" />}
           filters={filters}
@@ -215,7 +224,7 @@ export default function AdminUsersPage() {
         <EditAdminModal
           admin={editing}
           isSelf={isSelf(editing)}
-          roleOptions={roleOptions}
+          roleOptions={assignableRoles}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
@@ -226,7 +235,7 @@ export default function AdminUsersPage() {
       ) : null}
       {granting ? (
         <GrantAdminModal
-          roleOptions={roleOptions}
+          roleOptions={assignableRoles}
           onClose={() => setGranting(false)}
           onGranted={(message) => {
             setGranting(false);
@@ -258,7 +267,9 @@ function EditAdminModal({
   const [error, setError] = useState('');
   const save = useMutation({ mutationFn: (body: { roll_id?: Id; active?: Flag; is_2fa_enable?: Flag }) => accessApi.updateAdmin(admin.id, body) });
 
+  const submitting = useRef(false);
   const submit = async () => {
+    if (submitting.current) return;
     const body: { roll_id?: Id; active?: Flag; is_2fa_enable?: Flag } = {};
     if (roleId && Number(roleId) !== admin.role?.id) body.roll_id = Number(roleId);
     if (active !== admin.active) body.active = active;
@@ -268,10 +279,13 @@ function EditAdminModal({
       return;
     }
     setError('');
+    submitting.current = true;
     try {
       onSaved(await save.mutateAsync(body));
     } catch (cause) {
       setError(messageOf(cause));
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -343,14 +357,18 @@ function GrantAdminModal({
   const [errors, setErrors] = useState<{ user_id?: string; roll_id?: string; form?: string }>({});
   const grant = useMutation({ mutationFn: (body: { user_id: Id; roll_id: Id }) => accessApi.grantAdmin(body) });
 
+  const submitting = useRef(false);
   const submit = async () => {
+    if (submitting.current) return;
     const next: typeof errors = {};
     const id = Number(userId);
     if (!userId.trim()) next.user_id = 'Enter the account ID.';
     else if (!Number.isInteger(id) || id < 1) next.user_id = 'The account ID is a whole number.';
-    if (!roleId) next.roll_id = 'Choose a role.';
+    else if (id > 2_147_483_647) next.user_id = 'The account ID cannot exceed 2,147,483,647.';
+    if (!roleOptions.some(option => option.value === roleId)) next.roll_id = 'Choose a role.';
     setErrors(next);
     if (Object.keys(next).length) return;
+    submitting.current = true;
     try {
       await grant.mutateAsync({ user_id: id, roll_id: Number(roleId) });
       const roleName = roleOptions.find((o) => o.value === roleId)?.label ?? 'an admin';
@@ -358,6 +376,8 @@ function GrantAdminModal({
     } catch (cause) {
       const field = cause instanceof ApiError ? (cause.body as { data?: { field?: string } } | undefined)?.data?.field : undefined;
       setErrors(field === 'user_id' || field === 'roll_id' ? { [field]: messageOf(cause) } : { form: messageOf(cause) });
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -391,6 +411,7 @@ function GrantAdminModal({
             id={id}
             className={inputClassName}
             inputMode="numeric"
+            maxLength={10}
             value={userId}
             onChange={(e) => setUserId(e.target.value.replace(/\D/g, '').slice(0, 10))}
             aria-describedby={describedBy}

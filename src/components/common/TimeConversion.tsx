@@ -1,3 +1,4 @@
+import { Clock3 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { http } from '@/lib/http';
@@ -28,13 +29,16 @@ function Conversions({ instant, spaceZone }: { instant: Date; spaceZone?: string
   });
   return (
     <>
-      <p className={styles.title}>Time conversion</p>
-      {data?.rows ? <table className={styles.table} aria-label="Time conversion">
+      <p className={styles.title}><Clock3 size={16} aria-hidden="true" />Time conversion</p>
+      {data?.rows?.length ? <table className={styles.table} aria-label="Time conversion">
+        <thead><tr><th scope="col">Location</th><th scope="col">Time</th><th scope="col">Date</th></tr></thead>
         <tbody>
           {data.rows.map(row => (
             <tr
               key={`${row.kind}-${row.code}`}
-              className={[row.kind === 'computer' ? styles.here : '', row.kind === 'utc' ? styles.divider : ''].filter(Boolean).join(' ') || undefined}
+              data-clock={row.kind}
+              data-site={row.code === 'NSW' || undefined}
+              data-space={row.kind === 'space' || row.note?.includes('this space') || undefined}
             >
               <th scope="row" className={styles.clock}>
                 <span className={styles.clockLabel}>
@@ -43,11 +47,14 @@ function Conversions({ instant, spaceZone }: { instant: Date; spaceZone?: string
                 </span>
               </th>
               <td className={styles.time}>{row.time}</td>
-              <td className={styles.date}>{row.date}</td>
+              <td className={styles.date} data-shifted={row.date !== data.rows[0]?.date || undefined}>
+                {row.date !== data.rows[0]?.date && <span className="visually-hidden">Different day from your computer. </span>}
+                <span>{row.date}</span>
+              </td>
             </tr>
           ))}
         </tbody>
-      </table> : <p role="status">{isError ? 'Time conversion is unavailable.' : 'Loading time conversion…'}</p>}
+      </table> : <p className={styles.status} role="status">{isError || data ? 'Time conversion is unavailable.' : 'Loading time conversion…'}</p>}
     </>
   );
 }

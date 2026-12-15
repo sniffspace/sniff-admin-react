@@ -64,12 +64,16 @@
   .down::after { display: none; }
 }
 .summary {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .right {
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
@@ -130,7 +134,7 @@
   inset: 5px 3px;
   z-index: -1;
   border-radius: var(--radius-sm);
-  background: var(--color-brand-500);
+  background: var(--admin-bank);
 }
 @media (prefers-reduced-motion: reduce) {
   .pageButton {
@@ -149,17 +153,23 @@
   .mobileTotal { display: inline; }
   .pages { gap: 0; }
   .desktopNumber { display: none; }
-  .currentSlot button { min-width: 54px; }
+  .currentSlot button { min-width: 44px; padding-inline: var(--space-2); }
+  .pages { min-width: 0; max-width: 100%; }
+  .currentSlot { min-width: 0; }
+  .mobileTotal { white-space: normal; overflow-wrap: anywhere; }
   .perPage { font-size: var(--fs-xs); }
 }
 @media (max-width: 520px) {
   .summaryGroup { flex: 1 0 100%; justify-content: flex-start; padding: 4px 2px 2px; }
   .bar { font-size: var(--fs-xs); }
-  .right { width: 100%; justify-content: space-between; }
-  .perPage span { display: inline !important; }
+  .perPage select { padding-inline: 6px 26px; background-position: right 5px center; font-size: var(--fs-sm); }
+  .right { width: 100%; justify-content: space-between; flex-wrap: nowrap; }
 }
 @media (max-width: 640px) {
   .perPage span {
     display: none;
   }
+}
+@media (max-height: 420px) {
+  .bar { position: static; }
 }

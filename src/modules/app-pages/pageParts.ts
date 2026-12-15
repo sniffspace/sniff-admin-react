@@ -1,4 +1,5 @@
 import type { AppPage, AppPageAnyField, AppPageEdit, AppPageField, AppPageListField, AppPageListKey, AppPageSection } from './api';
+import { destinationProblem, youtubeId } from './editorUrls';
 import { withIds, withoutIds } from './listOps';
 import type { LocalBlock, LocalEntry, LocalList } from './listOps';
 import { ALLOWED_URI, isEmptyHtml } from './richHtml';
@@ -141,7 +142,11 @@ function keyProblem(spec: AppPageListKey, raw: unknown, one: string): string {
     return parts.length > (spec.max ?? 20) ? `There can be up to ${spec.max ?? 20} paragraphs.` : '';
   }
   const value = typeof raw === 'string' ? raw : '';
-  if (spec.kind === 'link') return linkProblem(value) || (spec.key === 'route' && value.trim() && !value.trim().startsWith('/') ? 'Enter a page address on this site starting with /.' : '') || (spec.required && !value.trim() ? missing : '');
+  if (spec.kind === 'link') {
+    if (!value.trim() && spec.required) return missing;
+    if (spec.key === 'youtube_url') return youtubeId(value) ? '' : 'Enter a valid YouTube video URL.';
+    return spec.key === 'route' ? destinationProblem(value) : linkProblem(value);
+  }
   if (spec.kind !== 'text') return '';
   const max = spec.max ?? 20000;
   if (spec.format === 'html') {
@@ -217,11 +222,24 @@ export function problemsOf(page: AppPage, values: Values): Problems {
     }
     if (typeof value !== 'string' || value === field.value) continue;
     if (field.kind === 'link') {
-      const problem = linkProblem(value);
+      const problem = field.required && !value.trim() ? 'Please enter a destination.'
+        : /\/(?:route|button_url)$/.test(field.path) ? destinationProblem(value) : linkProblem(value);
       if (problem) found[field.path] = problem;
       continue;
     }
     if (field.kind !== 'text') continue;
+    if (page.wording_only) {
+      const pattern = /\{\{?[^{}]+\}\}?/g;
+      const expected = (String(field.value).match(pattern) ?? []).sort().join(' ');
+      if (expected !== (value.match(pattern) ?? []).sort().join(' ') || /[{}]/.test(value.replace(pattern, ''))) {
+        found[field.path] = expected ? 'Keep the original placeholders ' + expected + '.' : 'Remove the extra brackets.';
+        continue;
+      }
+      if (/[<>]/.test(value) || (!field.allow_line_breaks && /[\r\n]/.test(value))) {
+        found[field.path] = 'Check the line breaks and remove any angle brackets.';
+        continue;
+      }
+    }
     // A word of the page itself has no section to switch off.
     const missing = section ? `Please enter ${theLabel(field.label)}. To hide it, switch its section off instead.` : `Please enter ${theLabel(field.label)}.`;
     const max = field.max ?? 20000;
@@ -249,7 +267,7 @@ export function problemsOf(page: AppPage, values: Values): Problems {
  */
 export function selectionOfPath(page: AppPage, values: Values, path: string): Selection | null {
   if (path === 'note' || path === 'page/builder_layout') return { kind: 'page' };
-  if (path.startsWith('page/')) {
+  if (page.wording_only || path.startsWith('page/')) {
     return page.page_fields?.some(field => field.path === path) ? { kind: 'field', section: '', path } : null;
   }
   for (const section of page.sections) {
@@ -280,8 +298,8 @@ const DRAWN = new Set([
   'final_title', 'final_description', 'button_label', 'link_label', 'image', 'final_image',
 ]);
 export const BACKGROUNDS: Record<Device, string[]> = {
-  computer: ['desktop_background_image', 'web_background_image', 'mobile_background_image'],
-  phone: ['mobile_background_image', 'desktop_background_image', 'web_background_image'],
+  computer: ['web_background_image', 'desktop_background_image', 'background_image', 'mobile_background_image'],
+  phone: ['mobile_background_image', 'background_image', 'desktop_background_image', 'web_background_image'],
 };
 
 /**

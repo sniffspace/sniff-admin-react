@@ -1,10 +1,4 @@
-// Owner, 5 Dec 2026: the Activity logs menu is back ("logs menu missing hai"), so System is shown
-// with that one item while its other modules stay out of the menu.
-// Owner, 26 Nov 2026: the System, Marketing, Communication and Finance menus are hidden for now
-// ("abhi zaroorat nhi", "Finance menu bhi hide kardo"), and the Refunds screen is gone ("nikal
-// do"; refunds are done by hand on live). The hidden groups' pages stay registered, so a link
-// from another screen and the breadcrumbs still work, and a menu comes back by taking its group
-// off HIDDEN_GROUPS.
+// System includes role management for authorised admins. Unreleased modules stay hidden.
 import { describe, expect, it } from 'vitest';
 import { buildNav } from '@/data/nav';
 import { HIDDEN_GROUPS, MODULES, moduleForPath } from '@/data/modules';
@@ -15,16 +9,16 @@ const everything = () => true;
 describe('hidden menus', () => {
   it('the sidebar shows every group, even with every permission', () => {
     const groups = buildNav(everything).map((s) => s.group);
-    expect(new Set(groups)).toEqual(new Set(['Overview', 'People', 'Listings', 'Bookings', 'Finance', 'Reports', 'Communication', 'Marketing', 'System']));
+    expect(new Set(groups)).toEqual(new Set(['Overview', 'Operations', 'Listings', 'Bookings', 'Finance', 'Reports', 'Communication', 'Marketing', 'System']));
     /* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu. Owner, 8 Dec 2026:
        the Page manager joins them as "Pages", the words and pictures of the app's 21 pages. */
     expect(buildNav(everything).find((s) => s.group === 'Marketing')?.items.map((i) => i.key)).toEqual(['discounts', 'giftCards', 'alerts', 'media', 'pages']);
   });
 
-  it('System shows Activity logs only: the rest stays out of the menu (owner, 26 Nov and 5 Dec)', () => {
+  it('System shows admin access management and logs while configuration stays hidden', () => {
     const system = buildNav(everything).find((s) => s.group === 'System');
-    expect(system?.items.map((i) => i.key)).toEqual(['logs']);
-    expect(system?.items.map((i) => i.label)).toEqual(['Activity logs']);
+    expect(system?.items.map((i) => i.key)).toEqual(['admins', 'roles', 'logs']);
+    expect(system?.items.map((i) => i.label)).toEqual(['Admin users', 'Roles and permissions', 'Activity logs']);
     for (const path of ['/admins', '/roles', '/system/settings', '/system/lookups']) {
       expect(moduleForPath(path), path + ' stays registered').toBeDefined();
     }
@@ -36,10 +30,10 @@ describe('hidden menus', () => {
     expect(moduleForPath('/communication/messages'), 'its page stays registered').toBeDefined();
   });
 
-  it('Finance shows Transactions and Host completed payments; paying hosts (Host payouts) stays out of the menu (owner, 27 Nov and 3 Dec)', () => {
+  it('Finance shows Transactions, Host payments and SS Bank. Paying hosts (Host payouts) stays out of the menu (owner, 27 Nov and 3 Dec)', () => {
     const finance = buildNav(everything).find((s) => s.group === 'Finance');
-    expect(finance?.items.map((i) => i.key)).toEqual(['transactions', 'payoutsCompleted']);
-    expect(finance?.items.map((i) => i.label)).toEqual(['Transactions', 'Host completed payments']);
+    expect(finance?.items.map((i) => i.key)).toEqual(['transactions', 'payoutsCompleted', 'ssBank']);
+    expect(finance?.items.map((i) => i.label)).toEqual(['Transactions', 'Host payments', 'SS Bank']);
     expect(moduleForPath('/finance/payouts'), 'its page stays registered').toBeDefined();
     expect(moduleForPath('/finance/payouts/completed')?.key).toBe('payoutsCompleted');
     expect(moduleForPath('/finance/payouts/completed/501')?.key, 'a host month opened from the paid list belongs to it').toBe('payoutsCompleted');
@@ -54,7 +48,7 @@ describe('hidden menus', () => {
   });
 
   it('the Refunds screen is gone: no module and no page at /finance/refunds', () => {
-    expect(MODULES.filter((m) => m.group === 'Finance').map((m) => m.key)).toEqual(['transactions', 'payouts', 'payoutsCompleted']);
+    expect(MODULES.filter((m) => m.group === 'Finance').map((m) => m.key)).toEqual(['transactions', 'payouts', 'payoutsCompleted', 'ssBank']);
     expect(MODULES.some((m) => m.path === '/finance/refunds')).toBe(false);
     expect(MODULE_ROUTES.some((r) => r.path === 'finance/refunds'), 'no page behind the old address either').toBe(false);
   });

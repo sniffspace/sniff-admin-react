@@ -47,9 +47,9 @@ export function Pagination({ pagination, onPage, onPerPage }: PaginationProps) {
                   className={`${styles.pageButton} ${item === page ? styles.current : ''}`}
                   onClick={() => onPage(item)}
                   aria-current={item === page ? 'page' : undefined}
-                  aria-label={`Page ${item}`}
+                  aria-label={`Page ${item === page ? pagination.compact_label || item : item}`}
                 >
-                  {item === page ? <><span className={styles.desktopNumber}>{item}</span><span className={styles.mobileTotal}>{pagination.compact_label}</span></> : item}
+                  {item === page ? <><span className={styles.desktopNumber}>{item.toLocaleString('en-AU')}</span><span className={styles.mobileTotal}>{pagination.compact_label || item}</span></> : item}
                 </button>
               </li>
             ),

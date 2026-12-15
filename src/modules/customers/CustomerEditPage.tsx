@@ -98,7 +98,7 @@ export default function CustomerEditPage() {
   }, [ready]);
   const name = c ? [c.firstname, c.lastname].filter(Boolean).join(' ') || `Customer ${c.id}` : 'Customer';
   useEffect(() => {
-    document.title = `Edit ${name} · Customers · SniffSpace Admin`;
+    document.title = `Edit ${name} · Users · SniffSpace Admin`;
   }, [name]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
@@ -174,7 +174,7 @@ export default function CustomerEditPage() {
     <>
       <PageHead
         title={`Edit ${name}`}
-        crumbs={[{ label: 'People' }, { label: 'Customers', to: '/customers' }, { label: name, to: `/customers/${id}` }, { label: 'Edit' }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Users', to: '/customers' }, { label: name, to: `/customers/${id}` }, { label: 'Edit' }]}
         subtitle={`Customer ${c.id}. Saving takes you back to the customer’s page.`}
       />
 

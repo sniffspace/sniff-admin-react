@@ -19,7 +19,7 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--color-danger-50);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-weight: var(--fw-medium);
 }
 .note {
@@ -27,13 +27,13 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--color-info-50);
-  color: var(--color-info-700);
+  color: var(--badge-text-info, var(--color-info-700));
 }
 
 /* roles list */
 .roleGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -65,6 +65,8 @@
   flex-wrap: wrap;
 }
 .roleName {
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-size: var(--fs-base);
   color: var(--color-text-heading);
 }
@@ -111,20 +113,52 @@
   accent-color: var(--color-brand-500);
   flex-shrink: 0;
 }
+.permissionTools {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.35fr) repeat(2, minmax(10rem, 1fr)) auto;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-top: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+.permissionTools label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-sm);
+}
+.permissionTools :is(input, select, button), .matrix button, .stickyFooter button {
+  min-height: 44px;
+}
+.permissionTools :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  font-weight: normal;
+}
+.results {
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
 .matrix {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  margin: var(--space-4) 0 96px;
+  align-items: start;
 }
-@media (max-width: 640px) {
-  .matrix {
-    grid-template-columns: 1fr;
-  }
-}
+.matrix > section { min-width: 0; }
+.matrix header { gap: var(--space-2); flex-wrap: wrap; }
+.matrix header > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
+.matrix header p { margin: 0; }
+.matrix header h2 { overflow-wrap: anywhere; }
 .permList {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -133,26 +167,28 @@
 .perm {
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
+  min-height: 44px;
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   cursor: pointer;
+  line-height: 1.45;
 }
-.perm:hover {
-  background: var(--color-bg-hover);
+.perm[data-checked="true"] {
+  background: var(--admin-tint);
 }
-.permLocked {
-  cursor: default;
+.perm[data-locked="false"]:hover,
+.perm:focus-within {
+  border-color: var(--color-text-link);
 }
-.permLocked:hover {
-  background: none;
-}
+.perm[data-locked="true"] { cursor: default; }
 .permText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  gap: var(--space-1);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.permLabel {
+.permLabel, .permOnly {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -161,42 +197,42 @@
   color: var(--color-text-primary);
 }
 .permOnly {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-}
-.permActions {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
+  color: var(--color-text-secondary);
 }
 .stickyFooter {
-  position: fixed;
-  right: 0;
+  position: sticky;
   bottom: 0;
-  left: var(--sidebar-width);
-  z-index: 700;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
   background: var(--color-bg-surface);
-  border-top: 1px solid var(--color-border);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.06);
 }
 .stickyFooter > span {
   margin-right: auto;
   font-size: var(--fs-sm);
 }
-:global(.app-body--sidebar-sm) .stickyFooter {
-  left: var(--sidebar-width-collapsed);
+.perm, .permissionTools :is(input, select) { scroll-margin-block: 90px 135px; }
+@media (max-width: 1120px) {
+  .permissionTools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 900px) {
-  .stickyFooter {
-    left: 0;
-    padding: var(--space-3) var(--space-4);
-  }
+@media (max-width: 620px) {
+  .permissionTools { gap: var(--space-2); padding: var(--space-3); }
+  .permissionTools label:first-child, .permissionTools button { grid-column: 1 / -1; }
+  .permissionTools :is(input, select) { font-size: 16px; }
+  .permissionTools select { text-overflow: ellipsis; }
+  .stickyFooter { padding-inline: var(--space-2); }
+  .stickyFooter > span { flex-basis: 100%; text-align: center; }
+  .stickyFooter { gap: var(--space-1); }
+  .stickyFooter:has(:focus-visible) { scroll-margin-bottom: var(--space-4); }
+  .stickyFooter button { flex: 1 1 auto; }
+  .perm { padding-inline: var(--space-2); }
 }

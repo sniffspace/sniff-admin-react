@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useQuery,useQueryClient } from '@tanstack/react-query';
-import { Eye, Pencil,Trash2,RotateCcw } from 'lucide-react';
+import { Eye, Pencil, Plus, Trash2, RotateCcw } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Card, LinkButton, PageHead } from '@/components/ui';
-import { DateTimeStack } from '@/components/common/DateTimeStack';
+import { Timestamp } from '@/components/common/Timestamp';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
@@ -14,7 +14,7 @@ import { useAuth } from '@/context/useAuth';
 import {builderApi} from '../builder/api';
 import {toast} from '@/hooks/useToast';
 import { formatNumber } from '@/lib/format';
-import { APP_PAGE_STATUS, appPageKeys, appPagesApi, wallTime } from './api';
+import { APP_PAGE_STATUS, appPageKeys, appPagesApi } from './api';
 import type { AppPageRow } from './api';
 import styles from './AppPages.module.css';
 
@@ -35,10 +35,14 @@ export default function AppPagesPage() {
   const cache=useQueryClient();
   const table = useServerTable(TABLE);
   const list = useQuery({ queryKey: appPageKeys.list(table.key), queryFn: ({ signal }) => appPagesApi.list(table.queryParams, signal), placeholderData: keepPreviousData });
-  const open = (page: AppPageRow) => `/marketing/pages/${page.key}`;
+  const mayView = (page: AppPageRow) => !page.in_bin && (page.editor !== 'blocks' || can('builder.view'));
+  const mayEdit = (page: AppPageRow) => mayView(page) && list.data?.table_ready !== false
+    && (page.editor === 'blocks' ? can('builder.edit') : canEdit && list.data?.content_ready !== false);
+  const edit = (page: AppPageRow) => open(page) + '/edit';
+  const open = (page: AppPageRow) => `/marketing/pages/${encodeURIComponent(page.key)}`;
 
   const columns: ColumnDef<AppPageRow>[] = [
-    { key: 'name', label: 'Page', sortable: true, render: (page) => <span className={styles.pageCell}>{page.in_bin?page.name:<Link to={open(page)}>{page.name}</Link>}</span> },
+    { key: 'name', label: 'Page', sortable: true, render: (page) => <span className={styles.pageCell}>{!mayView(page) ? page.name : <Link to={open(page)}>{page.name}</Link>}</span> },
     { key: 'path', label: 'Address', sortable: true, width: '220px', render: (page) => <span className="text-muted">{page.path}</span> },
     { key: 'group', label: 'Group', sortable: true, width: '170px' },
     { key: 'status', label: 'Status', sortable: true, width: '190px', render: (page) => <Badge tone={page.in_bin?'neutral':APP_PAGE_STATUS[page.status].tone} dot>{page.in_bin?'In bin':APP_PAGE_STATUS[page.status].label}</Badge> },
@@ -51,7 +55,7 @@ export default function AppPagesPage() {
       render: (page) =>
         page.live ? (
           <span className={styles.stamp}>
-            <DateTimeStack text={wallTime(page.live.published_date)} />
+            <Timestamp wall stack value={page.live.published_date} />
             <span className={styles.muted}>Version {formatNumber(page.live.version)} · {page.live.published_by_name || 'An admin'}</span>
           </span>
         ) : (
@@ -67,7 +71,7 @@ export default function AppPagesPage() {
       render: (page) =>
         page.draft ? (
           <span className={styles.stamp}>
-            <DateTimeStack text={wallTime(page.draft.updated_date)} />
+            <Timestamp wall stack value={page.draft.updated_date} />
             <span className={styles.muted}>
               {page.editor==='blocks' ? 'Version '+page.draft.version : formatNumber(page.draft.edit_count)+' '+(page.draft.edit_count===1?'change':'changes')} · {page.draft.updated_by_name || 'An admin'}
             </span>
@@ -83,16 +87,21 @@ export default function AppPagesPage() {
     toast.success(inBin?'Page moved to bin':'Page restored');
   };
   const actions: RowActionDef<AppPageRow>[] = [
-    { key: 'view', label: 'Open', show:page=>!page.in_bin, icon: <Eye size={16} aria-hidden="true" />, to: open },
+    { key: 'view', label: 'View page', show: mayView, icon: <Eye size={16} aria-hidden="true" />, to: open },
     {key:'bin',label:'Delete page',tone:'danger',permission:'builder.publish',show:page=>page.editor==='blocks'&&!page.in_bin,icon:<Trash2 size={16}/>,confirm:page=>({title:'Move '+page.name+' to the bin?',message:'Its address will stop serving this page. You can restore the page and its versions from the bin.',confirmLabel:'Move to bin'}),onSelect:page=>location(page,true)},
     {key:'restore',label:'Restore page',permission:'builder.publish',show:page=>Boolean(page.in_bin),icon:<RotateCcw size={16}/>,onSelect:page=>location(page,false)},
-    // Nothing can be changed until the pages can be read and the table exists: no offer that would only fail.
-    ...((canEdit || can('builder.edit')) && list.data?.table_ready !== false ? [{ key: 'edit', show: (page:AppPageRow)=>!page.in_bin && (page.editor==='blocks'?can('builder.edit'):canEdit && list.data?.content_ready!==false), label: 'Edit page', icon: <Pencil size={16} aria-hidden="true" />, to: (page: AppPageRow) => `${open(page)}/edit` }] : []),
+    { key: 'edit', label: 'Edit page', show: mayEdit, icon: <Pencil size={16} aria-hidden="true" />, to: edit },
   ];
 
   return (
     <>
-      <PageHead title="Pages" actions={can('builder.view') && <><LinkButton to="/marketing/pages/site/header">Header</LinkButton> <LinkButton to="/marketing/pages/site/footer">Footer</LinkButton> {can('builder.edit') && <LinkButton to="/marketing/pages/new">New page</LinkButton>}</>} crumbs={[{ label: 'Marketing' }, { label: 'Pages' }]} />
+      <PageHead title="Pages" crumbs={[{ label: 'Marketing' }, { label: 'Pages' }]}
+        actions={can('builder.view') && <>
+          <LinkButton to="/marketing/pages/site/header">Header</LinkButton>
+          <LinkButton to="/marketing/pages/site/footer">Footer</LinkButton>
+          {can('builder.edit') && list.data?.table_ready !== false && <LinkButton to="/marketing/pages/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>New page</LinkButton>}
+        </>}
+      />
       {list.data && !list.data.content_ready ? (
         <p className={styles.notice} role="status">
           The Page manager can’t read the app’s pages yet. Ask a developer to set LIVE_BACKEND_BASE_URL to the app server’s address.
@@ -127,6 +136,14 @@ export default function AppPagesPage() {
           onSort={table.sort}
           onPage={table.setPage}
           onPerPage={table.setPerPage}
+          rowTools={(page) => mayView(page) && <>
+            <Link to={open(page)} aria-label={'View ' + page.name} title="View page">
+              <Eye size={16} aria-hidden="true" />
+            </Link>
+            {mayEdit(page) && <Link to={edit(page)} aria-label={'Edit ' + page.name} title="Edit page">
+              <Pencil size={16} aria-hidden="true" />
+            </Link>}
+          </>}
           rowActions={actions}
           rowTone={(page) => APP_PAGE_STATUS[page.status].tone}
           emptyTitle="No pages match"

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router';
 import type { DateRange, FilterValue, ListParams, NumberRange, SortOrder } from '@/types';
 import { PER_PAGE_OPTIONS } from '@/types';
 
 const SEARCH_DEBOUNCE_MS = 350;
 const DEFAULT_PER_PAGE = 25;
+const MAX_PAGE = 100_000;
 
 export interface ServerTableOptions {
   /** Columns the API accepts in `sort=`; anything else is ignored. */
@@ -13,6 +14,8 @@ export interface ServerTableOptions {
   defaultOrder?: SortOrder;
   defaultPerPage?: number;
   cursorParam?: string;
+  /** Some indexed lists accept deeper numbered links than the shared validator. */
+  maxPage?: number;
   /** Filter keys this screen owns (so unrelated URL params are left alone). */
   filterKeys: readonly string[];
 }
@@ -30,6 +33,7 @@ export interface ServerTableApi {
   setFilter: (key: string, value: FilterValue | undefined) => void;
   setFilters: (values: Record<string, FilterValue | undefined>) => void;
   clearFilters: () => void;
+  resetFilters: () => void;
   hasActiveFilters: boolean;
   activeFilterCount: number;
   /** Sent to the API as flat query params. */
@@ -66,7 +70,10 @@ function readFilter(search: URLSearchParams, key: string): FilterValue | undefin
   const min = search.get(`${key}_min`);
   const max = search.get(`${key}_max`);
   if (min !== null || max !== null) {
-    return { min: min !== null ? Number(min) : undefined, max: max !== null ? Number(max) : undefined };
+    return {
+      min: min?.trim() && Number.isFinite(Number(min)) ? Number(min) : undefined,
+      max: max?.trim() && Number.isFinite(Number(max)) ? Number(max) : undefined,
+    };
   }
   const single = search.get(key);
   if (single === null) return undefined;
@@ -116,11 +123,13 @@ export function toQueryParams(params: ListParams): Record<string, string | numbe
  * but the page resets to page 1.
  */
 export function useServerTable(options: ServerTableOptions): ServerTableApi {
-  const { sortable, defaultSort, defaultOrder = 'desc', defaultPerPage = DEFAULT_PER_PAGE, filterKeys, cursorParam } = options;
+  const { sortable, defaultSort, defaultOrder = 'desc', defaultPerPage = DEFAULT_PER_PAGE, filterKeys, cursorParam, maxPage = MAX_PAGE } = options;
   const [searchParams, setSearchParams] = useSearchParams();
 
   /* Search is typed locally and debounced into the URL. */
-  const urlSearch = searchParams.get('q') ?? '';
+  const location = useLocation();
+  const navigation = useNavigationType();
+  const urlSearch = searchParams.get('q')?.trim() ?? '';
   const [search, setSearchState] = useState(urlSearch);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /* BUG-2828 - the URL holds the TRIMMED search, so when our own debounce has just
@@ -128,6 +137,13 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
      The URL only overwrites the box when it says something different from what is
      typed - the back button, a link, or the clear button. */
   useEffect(() => {
+    if (navigation === 'POP') {
+      clearTimeout(debounceRef.current);
+      setSearchState(urlSearch);
+    }
+  }, [location.key, navigation, urlSearch]);
+  useEffect(() => {
+    clearTimeout(debounceRef.current);
     setSearchState((current) => (current.trim() === urlSearch ? current : urlSearch));
   }, [urlSearch]);
   useEffect(() => () => clearTimeout(debounceRef.current), []);
@@ -158,6 +174,7 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
     (value: string) => {
       setSearchState(value);
       clearTimeout(debounceRef.current);
+      if (value.trim() === urlSearch) return;
       debounceRef.current = setTimeout(() => {
         latestUpdate.current((next) => {
           if (value.trim()) next.set('q', value.trim());
@@ -165,12 +182,12 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
         });
       }, SEARCH_DEBOUNCE_MS);
     },
-    [],
+    [urlSearch],
   );
 
   const params = useMemo<ListParams>(() => {
     const pageRaw = Number(searchParams.get('page'));
-    const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+    const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? Math.min(pageRaw, maxPage) : 1;
     const perRaw = Number(searchParams.get('per_page'));
     const per_page = (PER_PAGE_OPTIONS as readonly number[]).includes(perRaw) ? perRaw : defaultPerPage;
     const sortRaw = searchParams.get('sort') ?? '';
@@ -182,8 +199,8 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
       const value = readFilter(searchParams, key);
       if (!isEmptyFilter(value) && value !== undefined) filters[key] = value;
     }
-    return { page, per_page, sort, order, search: searchParams.get('q') ?? undefined, filters };
-  }, [searchParams, sortable, defaultSort, defaultOrder, defaultPerPage, filterKeys]);
+    return { page, per_page, sort, order, search: searchParams.get('q')?.trim() || undefined, filters };
+  }, [searchParams, sortable, defaultSort, defaultOrder, defaultPerPage, filterKeys, maxPage]);
 
   const sort = useCallback(
     (column: string) => {
@@ -239,6 +256,15 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
     [update, filterKeys],
   );
 
+  const resetFilters = useCallback(() => {
+    clearTimeout(debounceRef.current);
+    setSearchState('');
+    update(next => {
+      next.delete('q');
+      for (const key of filterKeys) writeFilter(next, key, undefined);
+    });
+  }, [update, filterKeys]);
+
   const activeFilterCount = Object.keys(params.filters).length;
   const queryParams = useMemo(() => toQueryParams(params), [params]);
   const key = useMemo(() => JSON.stringify(queryParams), [queryParams]);
@@ -255,6 +281,7 @@ export function useServerTable(options: ServerTableOptions): ServerTableApi {
     setFilter,
     setFilters,
     clearFilters,
+    resetFilters,
     hasActiveFilters: activeFilterCount > 0,
     activeFilterCount,
     queryParams,

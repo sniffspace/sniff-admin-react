@@ -24,7 +24,7 @@ export interface FilterPanelProps {
   activeCount: number;
   onOpenChange?: (open: boolean) => void;
   embedded?: boolean;
-  extraChips?: { key: string; label: string; value: number }[];
+  extraChips?: { key: string; label: string; value: number | string }[];
   children?: ReactNode;
   /** The list's search box, shown on the same toolbar row as the Filters button. */
   search?: ReactNode;
@@ -223,9 +223,9 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
         <fieldset className={styles.control}>
           <legend>{def.label}</legend>
           <div className={styles.range}>
-            <input className={inputClassName} type="number" inputMode="decimal" aria-label={`${def.label} minimum`} placeholder="Min" value={range.min ?? ''} onChange={(e) => set({ min: num(e.target.value) })} />
+            <input className={inputClassName} type="number" inputMode="decimal" min={def.min} max={def.max} step={def.step} aria-label={`${def.label} minimum`} placeholder="Min" value={range.min ?? ''} onChange={(e) => set({ min: num(e.target.value) })} />
             <span aria-hidden="true">–</span>
-            <input className={inputClassName} type="number" inputMode="decimal" aria-label={`${def.label} maximum`} placeholder="Max" value={range.max ?? ''} onChange={(e) => set({ max: num(e.target.value) })} />
+            <input className={inputClassName} type="number" inputMode="decimal" min={def.min} max={def.max} step={def.step} aria-label={`${def.label} maximum`} placeholder="Max" value={range.max ?? ''} onChange={(e) => set({ max: num(e.target.value) })} />
           </div>
         </fieldset>
       );
@@ -274,10 +274,10 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
           aria-controls={open ? controlsId : undefined}
           aria-label={activeCount ? `Filters, ${activeCount} applied` : 'Filters'}
         >
-          Filters
+          {activeCount ? 'Filters, ' : 'Filters'}
           {activeCount ? (
             <span className={styles.count} aria-hidden="true">
-              {activeCount}
+              {activeCount} applied
             </span>
           ) : null}
         </Button>
@@ -285,7 +285,9 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
       </div>
       {activeCount ? (
           <ul className={styles.chips} aria-label="Active filters">
-            {extraChips?.map(chip => <li key={chip.key}><button type="button" className={styles.chip} aria-label={`Remove filter ${chip.label}`} onClick={() => onChange(chip.key, undefined)}>{chip.label} #{chip.value}<X size={14} aria-hidden="true" /></button></li>)}
+            {extraChips?.map(chip => <li key={chip.key} className={styles.chipItem}><button type="button" className={styles.chip} aria-label={`Remove filter ${chip.label} ${typeof chip.value === 'number' ? '#' : ''}${chip.value}`} onClick={() => onChange(chip.key, undefined)}>
+              <span className={styles.chipLabel}>{chip.label}</span>{' '}
+              <span className={styles.chipValue}>{typeof chip.value === 'number' ? '#' : ''}{chip.value}</span><X size={14} aria-hidden="true" /></button></li>)}
             {filters
               .filter((def) => !isEmptyFilter(values[def.key]))
               .map((def) => (
@@ -314,8 +316,8 @@ function ActiveChip({ def, value, onRemove }: { def: FilterDef; value: FilterVal
   const text = def.type === 'picker' ? picked : labelFor(def, value, options);
   return (
     <li className={styles.chipItem}>
-      <button type="button" className={styles.chip} onClick={onRemove} aria-label={`Remove filter ${def.label}`} title={`${def.label}: ${text}`}>
-        <span className={styles.chipLabel}>{def.label}</span>
+      <button type="button" className={styles.chip} onClick={onRemove} aria-label={`Remove filter ${def.label} ${text}`} title={`${def.label}: ${text}`}>
+        <span className={styles.chipLabel}>{def.label}</span>{' '}
         <span className={styles.chipValue}>{text}</span>
         <X size={14} aria-hidden="true" />
       </button>

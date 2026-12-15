@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useCanvasFrame } from '../builder/useCanvasFrame';
 import type { Ref } from 'react';
 import { ExternalLink, RotateCw } from 'lucide-react';
 import type { Device } from './pageParts';
@@ -9,7 +10,7 @@ import styles from './AppFrame.module.css';
    down to fit, so the app lays the page out as it does on a computer, not as it would in a narrow box. */
 
 /** The window the app is given on each device: a common laptop and a common phone. */
-export const APP_WINDOW: Record<Device, { width: number; height: number }> = {
+const APP_WINDOW: Record<Device, { width: number; height: number }> = {
   computer: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },
 };
@@ -60,39 +61,18 @@ function shownAddress(src: string): { host: string; path: string } {
  * @returns {JSX.Element} The framed page.
  */
 export function AppFrame({ src, device, title, tag, frameRef, onLoad, liveEdit = false }: { src: string; device: Device; title: string; tag?: string; liveEdit?: boolean; frameRef?: Ref<HTMLIFrameElement>; onLoad?: () => void }) {
-  const holder = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(0);
-  const [height, setHeight] = useState(600);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const size = APP_WINDOW[device];
 
-  useEffect(() => {
-    const element = holder.current;
-    if (!element) return undefined;
-    const measure = () => {
-      setRoom(element.clientWidth);
-      setHeight(Math.max(360, window.innerHeight - element.getBoundingClientRect().top - 90));
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    window.addEventListener('resize', measure);
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
-
-  // Never wider than the space, never larger than the window itself; unknown space (a test) shows it as it is.
-  // The window's border takes two pixels of the space.
-  const scale = room > 2 ? Math.min(1, (room - 2) / size.width) : 1;
-  const frameHeight = liveEdit && device === 'computer' ? Math.max(size.height, Math.floor(height / scale)) : size.height;
+  const { holder, scale, frameHeight } = useCanvasFrame(size.width, size.height, liveEdit, 2);
   const frameKey = `${src}#${reloads}`;
   const loading = loadedSrc !== frameKey;
   const address = shownAddress(src);
 
   return (
     <div className={styles.frame} ref={holder}>
-      <div className={styles.window} data-device={device}>
+      <div className={styles.window} data-device={device} data-live={liveEdit} style={{ width: Math.round(size.width * scale) + 2 }}>
         <div className={styles.bar}>
           <span className={styles.dots} aria-hidden="true">
             <span />
@@ -113,7 +93,7 @@ export function AppFrame({ src, device, title, tag, frameRef, onLoad, liveEdit =
             <span className={styles.srOnly}> (opens a new tab)</span>
           </a>
         </div>
-        <div className={styles.viewport} style={{ width: Math.round(size.width * scale), height: Math.round(frameHeight * scale) }}>
+        <div className={styles.viewport} style={{ width: Math.round(size.width * scale), height: Math.floor(frameHeight * scale) }}>
           <iframe
             key={frameKey}
             ref={frameRef}

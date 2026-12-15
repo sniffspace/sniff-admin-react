@@ -184,6 +184,7 @@ export interface AppPageHistoryRow {
   published_date: string | null;
 }
 export interface AppPage {
+  wording_only?: boolean;
   builder_layout?: {current: string; start: string};
   picture_sizes?: Record<string, { width: number; height: number }>;
   key: string;

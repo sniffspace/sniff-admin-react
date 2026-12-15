@@ -31,6 +31,7 @@ function write(key: string, value: string | null): void {
   }
 }
 function notify(): void {
+  void session.generation;
   listeners.forEach((listener) => listener());
 }
 
@@ -38,6 +39,10 @@ function notify(): void {
    identity, so parsing fresh JSON on every read would re-render forever. */
 let cachedUserRaw: string | null = null;
 let cachedUser: SessionUser | null = null;
+let previousToken: string | null = null;
+let previousAccess = '';
+let currentAccess = '';
+let generation = 0;
 
 export const session = {
   get token(): string | null {
@@ -51,12 +56,26 @@ export const session = {
     if (raw !== cachedUserRaw) {
       cachedUserRaw = raw;
       try {
-        cachedUser = raw ? (JSON.parse(raw) as SessionUser) : null;
+        const saved = raw ? (JSON.parse(raw) as SessionUser & { user?: SessionUser }) : null;
+        const value = saved?.user ? { ...saved.user, permissions: saved.permissions } : saved;
+        cachedUser = value?.role && Array.isArray(value.permissions) && value.permissions.every(key => typeof key === 'string') ? value : null;
       } catch {
         cachedUser = null;
       }
+      currentAccess = cachedUser ? JSON.stringify([cachedUser.id, cachedUser.role.id, [...cachedUser.permissions].sort()]) : '';
     }
     return cachedUser;
+  },
+  /** A non-secret cache boundary that changes only when account access changes. */
+  get generation(): number {
+    const token = session.token;
+    void session.user;
+    if (token !== previousToken || currentAccess !== previousAccess) {
+      previousToken = token;
+      previousAccess = currentAccess;
+      generation++;
+    }
+    return generation;
   },
   set(token: string, user: SessionUser): void {
     write(TOKEN_KEY, token);

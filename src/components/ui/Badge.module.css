@@ -1,51 +1,46 @@
-/* A status pill: a soft fill of its own colour with its words in the deeper shade, no outline (owner,
-   3 Dec 2026: "tables old type"). The fill is the tone mixed into the card (--badge-fill: 12-14% light,
-   24% dark), a clear step stronger than a list row's 5% / 10% tint of the same colour, so a badge never
-   fades into its row. Every pair is 4.5:1 or more (measured in both themes). */
+/* Use the same status colours in table rows, record headers and dialogs. */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: 0;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 22px;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
+  font-family: var(--admin-font);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 .dot {
   width: 6px;
   height: 6px;
+  flex: none;
   border-radius: 50%;
   background: currentColor;
 }
 .neutral {
-  background: color-mix(in srgb, var(--color-row-neutral) var(--badge-fill), var(--color-bg-surface));
-  color: var(--color-text-secondary);
+  background: var(--admin-grey-bg);
+  color: var(--admin-grey);
 }
-.brand {
-  background: color-mix(in srgb, var(--color-brand-500) var(--badge-fill), var(--color-bg-surface));
-  color: var(--badge-text-brand, var(--color-brand-700));
-}
-.success {
-  background: color-mix(in srgb, var(--color-row-success) var(--badge-fill), var(--color-bg-surface));
-  color: var(--badge-text-success, var(--color-success-700));
+.brand, .success {
+  background: var(--admin-green-bg);
+  color: var(--admin-green-text);
 }
 .danger {
-  background: color-mix(in srgb, var(--color-row-danger) var(--badge-fill), var(--color-bg-surface));
-  color: var(--badge-text-danger, var(--color-danger-700));
+  background: var(--admin-red-bg);
+  color: var(--admin-red-text);
 }
 .warning {
-  background: color-mix(in srgb, var(--color-row-warning) var(--badge-fill-warning), var(--color-bg-surface));
-  color: var(--badge-text-warning, var(--color-warning-700));
+  background: var(--admin-amber-bg);
+  color: var(--admin-amber-text);
 }
 .info {
-  background: color-mix(in srgb, var(--color-row-info) var(--badge-fill), var(--color-bg-surface));
-  color: var(--badge-text-info, var(--color-info-700));
+  background: var(--admin-blue-bg);
+  color: var(--admin-blue-text);
 }
 .violet {
-  background: color-mix(in srgb, var(--color-row-violet) var(--badge-fill), var(--color-bg-surface));
-  color: var(--badge-text-violet);
+  background: var(--admin-violet-bg);
+  color: var(--admin-violet-text);
 }

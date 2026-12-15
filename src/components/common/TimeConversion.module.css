@@ -1,43 +1,62 @@
-/* The time and full date keep their own columns at every viewport width. */
-.card {
+.card.card {
   box-sizing: border-box;
-  width: min(29rem, calc(100% - 16px));
-  max-width: calc(100% - 16px);
-  padding: var(--space-3);
+  width: min(29rem, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  border: 1px solid var(--admin-rule);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: 400 .75rem/1.35 var(--admin-font);
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
 }
 .title {
-  margin: 0 0 var(--space-2);
-  padding: 0 var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-border-subtle);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: .875rem;
+  font-weight: 650;
   color: var(--color-text-heading);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
 }
-.table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+.title svg { color: var(--admin-accent); }
+.status { margin: 0; padding: 10px 14px 14px; color: var(--color-text-secondary); }
+.table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.table :is(th, td) { padding: 7px 9px; vertical-align: middle; text-align: right; }
+.table tr > :first-child { text-align: left; padding-left: 14px; }
+.table tr > :last-child { padding-right: 14px; }
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--admin-canvas);
+  color: var(--color-text-secondary);
+  font-size: .6875rem;
+  font-weight: 600;
 }
-.table :is(th, td) {
-  padding: 5px var(--space-1);
-  vertical-align: middle;
-}
-.clock { width: 100%; text-align: start; font-weight: var(--fw-regular); }
-.clockLabel { display: grid; grid-template-columns: 4.9rem minmax(0, 1fr); align-items: baseline; gap: 0 5px; }
-.code { color: var(--color-text-heading); font-weight: var(--fw-semibold); white-space: nowrap; }
-.note { color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.time, .date { text-align: end; white-space: nowrap; }
-.time { color: var(--color-text-primary); }
-.date { color: var(--color-text-secondary); }
-.here > * { background: var(--color-bg-sidebar-active); }
-.here .clock { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-.here .date { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.divider > * { border-top: 1px solid var(--color-border-subtle); }
+.table tbody tr > * { border-top: 1px solid var(--admin-border); }
+.clock { text-align: left; font-weight: 400; }
+.clockLabel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.code { min-width: 32px; font-weight: 650; white-space: nowrap; }
+.note { overflow-wrap: anywhere; color: var(--color-text-secondary); font-size: .6875rem; }
+.time { font-weight: 550; white-space: nowrap; }
+.date { color: var(--color-text-secondary); white-space: nowrap; }
+.table [data-clock="computer"] > * { color: var(--admin-green-text); background: var(--admin-green-bg); }
+.table [data-site] > .clock { box-shadow: inset 3px 0 var(--admin-sky); }
+.table [data-space] > * { color: var(--admin-blue-text); background: var(--admin-blue-bg); }
+.table :is([data-clock="computer"],[data-site],[data-space]) .note { color: inherit; font-weight: 550; }
+.table [data-clock="utc"] > * { background: var(--admin-canvas); }
+.date[data-shifted] span:last-child { color: var(--admin-amber-text); background: var(--admin-amber-bg); font-weight: 600; padding: 2px 4px; border-radius: 4px; }
 @media (max-width: 28rem) {
-  .card { padding: var(--space-2); }
-  .clockLabel { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .table :is(th, td) { padding-block: 4px; }
+  .table :is(th,td) { padding: 5px 4px; }
+  .table tr > :first-child { padding-left: 9px; }
+  .table tr > :last-child { padding-right: 9px; }
+  .clockLabel { display: grid; gap: 1px; }
+}
+@media (max-width: 21rem) {
+  .table { font-size: .6875rem; }
+  .note { font-size: inherit; }
+  .date { white-space: normal; }
 }

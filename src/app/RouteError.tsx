@@ -36,13 +36,13 @@ export function NotFound() {
   );
 }
 
-export function Forbidden() {
+export function Forbidden({ back }: { back?: { path: string; label: string } }) {
   return (
     <Status
       icon={<ShieldAlert size={40} />}
       title="You do not have access to this screen"
       message="Your role does not include this permission. Ask an administrator if you need it."
-      action={<Link to="/">Back to the dashboard</Link>}
+      action={back && back.path !== '/' ? <Link to={back.path}>Go to {back.label}</Link> : <Link to="/">Back to the dashboard</Link>}
     />
   );
 }

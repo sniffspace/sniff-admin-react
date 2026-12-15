@@ -1,0 +1,64 @@
+.report {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  font: var(--fs-xs)/1.45 var(--admin-font);
+}
+.payments { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.explanation { margin: 0; color: var(--color-text-secondary); }
+.title, .tools, .totalLabel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.title { padding-block-start: var(--space-3); }
+.title h2 { font-weight: var(--fw-semibold); margin: 0; }
+.title p { color: var(--color-text-secondary); margin: 0 auto 0 0; }
+.tools { gap: 8px; }
+.tools > div { flex: 1 1 auto; }
+.tools button { min-height: 44px; }
+.totals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-radius: 10px;
+  border: 1px solid var(--admin-border);
+  overflow: hidden;
+  background: var(--color-bg-surface);
+  font-variant-numeric: tabular-nums;
+}
+.totals > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 14px;
+  font-size: .75rem;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.totals > span + span { border-inline-start: 1px solid var(--admin-border); }
+.totals b { color: var(--color-text-primary); font-size: .9375rem; font-weight: var(--fw-semibold); }
+.totals > span:last-child { background: color-mix(in srgb, var(--admin-tint) 42%, var(--color-bg-surface)); }
+.totals > span:last-child b { color: var(--admin-accent); }
+.totals .partial, .totalLabel .partial {
+  background: var(--admin-amber-bg);
+  color: var(--admin-amber-text);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-weight: var(--fw-medium);
+  width: fit-content;
+}
+.totalLabel { position: sticky; left: 12px; width: fit-content; max-width: min(100%, calc(100cqi - 90px)); gap: 4px 10px; }
+.totalLabel b { font-weight: var(--fw-semibold); }
+.totalLabel > span { font-size: .75rem; font-weight: var(--fw-regular); }
+.payments tfoot td[data-column="net_cents"] { font-weight: var(--fw-semibold); color: var(--admin-accent); }
+.problem { color: var(--badge-text-danger); margin: 0; font-size: .8125rem; }
+@container (max-width: 840px) {
+  .totals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .totals > span:first-child { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .totals > span + span { border-top: 1px solid var(--admin-border); }
+  .totals > span:nth-child(even) { border-inline-start: none; }
+  .totals > span { padding: 10px; }
+  .totals b { font-size: .9375rem; }
+  .totalLabel { white-space: normal; }
+}
+.receipt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); font-size: var(--fs-sm); }
+.receipt dt { color: var(--color-text-secondary); }
+.receipt dd { overflow-wrap: anywhere; margin: 0; text-align: end; font-weight: var(--fw-medium); }

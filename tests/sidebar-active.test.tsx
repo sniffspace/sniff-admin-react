@@ -62,19 +62,19 @@ describe('Sidebar: one lit item', () => {
   });
   it('a nested page lights its own list; the dashboard only at the root', async () => {
     mount('/customers/501');
-    expect(await lit()).toEqual(['Customers']);
+    expect(await lit()).toEqual(['Users']);
   });
   it('a page whose menu item is hidden (Host payouts, owner 27 Nov) lights nothing', async () => {
     mount('/finance/payouts/501');
     expect(await lit()).toEqual([]);
   });
-  it('Host completed payments is lit on its list and on a host month opened from it (owner, 3 Dec 2026)', async () => {
+  it('Host payments is lit on its list and on a host month opened from it (owner, 3 Dec 2026)', async () => {
     mount('/finance/payouts/completed?month=9&year=2026');
-    expect(await lit()).toEqual(['Host completed payments']);
+    expect(await lit()).toEqual(['Host payments']);
   });
-  it('a host month opened from Host completed payments keeps that item lit', async () => {
+  it('a host month opened from Host payments keeps that item lit', async () => {
     mount('/finance/payouts/completed/501?month=9&year=2026');
-    expect(await lit()).toEqual(['Host completed payments']);
+    expect(await lit()).toEqual(['Host payments']);
   });
   it('the dashboard is lit at "/" and nowhere else', async () => {
     mount('/');

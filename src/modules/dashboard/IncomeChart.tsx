@@ -1,8 +1,42 @@
-import type { ChartRow, MonthPoint } from './api';
+import type { ChartRow, MonthPoint, MonthlyIncome } from './api';
 import { Area, AreaChart, Cell, Pie, PieChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatMoney, formatNumber } from '@/lib/format';
 import styles from './Dashboard.module.css';
 import { axisMoney, axisTick, crosshair, grid, hoverBand, tooltipCard, tooltipItem, tooltipLabel } from './chartTheme';
+import overviewStyles from './Overview.module.css';
+
+const compactDollars = new Intl.NumberFormat('en-AU', { notation: 'compact', style: 'currency', currency: 'AUD', maximumFractionDigits: 1 });
+
+/**
+ * Charts the server's monthly figures with dollars on the left and bookings on the right.
+ *
+ * @param props - The year and one point for each server-provided month.
+ * @returns A grouped bar chart with an accessible summary of every value.
+ */
+export function OverviewIncomeChart({ rows, year }: { rows: MonthlyIncome[]; year: number }) {
+  const description = rows.map(row => [
+    row.label, 'gross income ' + formatMoney(row.sales_cents), 'SS fee ' + formatMoney(row.commission_cents),
+    'processing fee ' + formatMoney(row.processing_cents), formatNumber(row.bookings) + ' bookings',
+  ].join(', ')).join('. ');
+  return <div className={overviewStyles.plot} role="img" aria-label={`Monthly income, ${year}. ${description}`}>
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={rows} margin={{ left: 0, top: 8, right: 0, bottom: 0 }} barCategoryGap="14%" barGap={1}>
+        <CartesianGrid {...grid} />
+        <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} interval="equidistantPreserveStart" minTickGap={4} />
+        <YAxis yAxisId="dollars" tick={axisTick} tickLine={false} axisLine={false} width={52}
+          tickFormatter={cents => compactDollars.format(Number(cents) / 100)} />
+        <YAxis yAxisId="bookings" orientation="right" allowDecimals={false} tickLine={false} width={40}
+          tick={axisTick} axisLine={false} tickFormatter={formatNumber} />
+        <Tooltip cursor={hoverBand} contentStyle={tooltipCard} labelStyle={tooltipLabel} itemStyle={tooltipItem}
+          formatter={(value, name) => name === 'Bookings' ? formatNumber(Number(value)) : formatMoney(Number(value))} />
+        <Bar yAxisId="dollars" dataKey="sales_cents" name="Gross income" fill="var(--color-chart-1)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        <Bar yAxisId="dollars" dataKey="commission_cents" name="SS fee" fill="var(--color-chart-2)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        <Bar yAxisId="dollars" dataKey="processing_cents" name="Processing fee" fill="var(--color-chart-3)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        <Bar yAxisId="bookings" dataKey="bookings" name="Bookings" fill="var(--color-chart-4)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+      </BarChart>
+    </ResponsiveContainer>
+  </div>;
+}
 
 /** Commission and sales per month (dollars on the axis, exact money in the tooltip). */
 export default function IncomeChart({ data, year }: { data: MonthPoint[]; year: number | string }) {

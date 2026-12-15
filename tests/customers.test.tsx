@@ -131,13 +131,14 @@ describe('Customers list', () => {
     expect(await screen.findByText("Sarah O'Brien")).toBeInTheDocument();
     expect(screen.getByText('sarah.obrien@gmail.com')).toBeInTheDocument();
     expect(screen.getByText('0412345678')).toBeInTheDocument();
-    expect(screen.getAllByText('Dog owner and host')).toHaveLength(2);
-    expect(screen.getAllByText('Not fully').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Guest + Host', { selector: 'td span' })).toHaveLength(2);
+    expect(screen.getByText('Unverified', { selector: 'td span' })).toBeVisible();
+    expect(screen.getByText('Suspended', { selector: 'td span' })).toBeVisible();
     /* the time sits under the date on its own line (ERP density, 26 Nov 2026) */
     expect(screen.getAllByText('02/09/2026').length).toBeGreaterThan(0);
     expect(screen.getAllByText('10:00 am').length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain('***');
-    for (const name of ['ID', 'Customer', 'Account', 'Signs in with', 'Verified', 'Status', 'Joined', 'Last sign-in']) {
+    for (const name of ['Account ID', 'User', 'Role', 'Status', 'Joined']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument(); // sortable header
     }
     expect(screen.queryByRole('button', { name: 'Mobile' })).toBeNull(); // encrypted: no order in the database

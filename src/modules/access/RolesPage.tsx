@@ -22,14 +22,17 @@ export default function RolesPage() {
     <>
       <PageHead
         title="Roles"
-        subtitle="What each kind of admin may see and do. The same roles are used by the old admin, so a change here applies there too."
+        subtitle="Choose a role to see what its members can view and change."
         crumbs={[{ label: 'System' }, { label: 'Roles' }]}
         actions={
-          can('roles.edit') ? (
+          <>
+          <LinkButton to="/admins">Admin users</LinkButton>
+          {can('roles.edit') && (
             <LinkButton to="/roles/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>
               New role
             </LinkButton>
-          ) : undefined
+          )}
+          </>
         }
       />
       {roles.error ? (
@@ -49,14 +52,14 @@ export default function RolesPage() {
                   <ShieldCheck size={20} aria-hidden="true" />
                   <h2 className={styles.roleName}>{role.name}</h2>
                   {role.full_access ? <Badge tone="brand">Full access</Badge> : null}
-                  {role.access_type === 'exclude' ? <Badge tone="warning">Exclude list</Badge> : null}
+                  {role.access_type === 'exclude' ? <Badge tone="warning">View only</Badge> : null}
                 </div>
                 <p className={styles.roleMeta}>
                   {pluralise(role.users, 'person', 'people')} ·{' '}
                   {role.full_access ? 'every permission' : `${role.permissions.length} of ${PERMISSIONS.length} permissions`}
                 </p>
                 <span className={styles.roleOpen}>
-                  {can('roles.edit') ? 'Edit' : 'View'} <ChevronRight size={16} aria-hidden="true" />
+                  {can('roles.edit') && role.access_type !== 'exclude' && role.permissions.every(key => can(key)) ? 'Edit permissions' : 'View permissions'} <ChevronRight size={16} aria-hidden="true" />
                 </span>
               </Link>
             </li>

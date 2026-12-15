@@ -4,17 +4,24 @@ import { ApiError, messageOf } from '@/lib/http';
 import { Button } from '@/components/ui';
 import styles from './States.module.css';
 
-/** Reserves the heading and content columns of a record page while it loads. */
+/**
+ * Reserves the heading, page actions and content columns of a record while it loads.
+ *
+ * @returns A decorative placeholder for the surrounding loading status.
+ */
 export function PageSkeleton() {
   const lines = (card: number, count: number) =>
     Array.from({ length: count }).map((_, i) => <span key={i} className={styles.skeletonCell} style={{ width: `${58 + ((card * 17 + i * 23) % 38)}%` }} />);
   return (
     <div className={styles.pageSkeleton} data-skeleton="page" aria-hidden="true">
-      <span className={`${styles.skeletonCell} ${styles.skeletonTitle}`} />
-      <span className={`${styles.skeletonCell} ${styles.skeletonSubtitle}`} />
-      {/* A record is a column of cards two across, so the skeleton fills the screen the same way and
-          the page does not jump when the record arrives (owner, 30 Nov 2026: the old one drew two
-          short cards and left the rest of the screen blank). */}
+      <div className={styles.skeletonHeading}>
+        <div>
+          <span className={`${styles.skeletonCell} ${styles.skeletonSubtitle}`} />
+          <span className={`${styles.skeletonCell} ${styles.skeletonTitle}`} />
+          <span className={`${styles.skeletonCell} ${styles.skeletonSubtitle}`} />
+        </div>
+        <span className={`${styles.skeletonCell} ${styles.skeletonAction}`} data-skeleton="actions" />
+      </div>
       {[0, 1, 2].map((row) => (
         <div className={styles.skeletonGrid} key={row}>
           <div className={styles.skeletonCard} data-skeleton-card>
@@ -102,13 +109,29 @@ export function ContentSkeleton({ shape, label }: { shape: SkeletonShape; label?
   </div>;
 }
 
-/** Draws placeholders inside the real table so headers and cells share column widths. */
-export function TableSkeletonRows({ rows = 8, columns }: { rows?: number; columns: number }) {
+interface LoadingCell {
+  key: string;
+  group?: string;
+  shape?: string;
+}
+
+/**
+ * Reserves the same cells, groups and content shapes as the visible list.
+ * @param props - Visible columns or a count for standalone tables.
+ * @returns Decorative rows while the first result loads.
+ */
+export function TableSkeletonRows({ rows = 8, columns, cells }: { rows?: number; columns: number; cells?: LoadingCell[] }) {
   return Array.from({ length: rows }, (_, row) => (
     <tr key={row} aria-hidden="true" data-skeleton="row">
-      {Array.from({ length: columns }, (_, col) => (
-        <td key={col}><span className={styles.skeletonCell} style={{ width: `${55 + ((row * 7 + col * 13) % 40)}%` }} /></td>
-      ))}
+      {Array.from({ length: columns }, (_, col) => {
+        const cell = cells?.[col];
+        return (
+          <td key={col} data-column={cell?.key} data-group={cell?.group} data-placeholder={cell?.shape}>
+            <span className={styles.skeletonCell} style={{ width: `${55 + ((row * 7 + col * 13) % 40)}%` }} />
+            {cell?.shape === 'datetime' && <span className={styles.skeletonCell} style={{ width: '50%' }} />}
+          </td>
+        );
+      })}
     </tr>
   ));
 }

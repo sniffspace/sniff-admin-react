@@ -4,7 +4,11 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { identityApi, identityKeys } from './api';
 import type { AccessState } from './api';
 
-const lastRefresh = new WeakMap<QueryClient, AccessState>();
+const lastRefresh = new WeakMap<QueryClient, { access: AccessState; open: boolean }>();
+const personalQueries = new Set([
+  'admins', 'bookings', 'chat', 'coupons', 'customers', 'dashboard-map-records', 'dashboard-filter-options',
+  'dogs', 'finance', 'gift-cards', 'incidents', 'logs', 'options', 'provider-bookings', 'reviews', 'space-alerts', 'spaces',
+]);
 const CLOSED: AccessState = { status: 'closed', revealed: false, expires_in_seconds: 0, reveal_minutes: 30 };
 
 /** How often the screen re-asks the server, so a window it slid forward is picked up. */
@@ -51,16 +55,24 @@ export function useIdentityAccess() {
   /** Every screen that shows a person has to re-read once the window opens or closes. */
   const refreshEverything = useCallback(() => {
     const access = queryClient.getQueryData<AccessState>(identityKeys.access);
-    if (access && lastRefresh.get(queryClient) === access) return;
-    if (access) lastRefresh.set(queryClient, access);
+    const answered = queryClient.getQueryState(identityKeys.access)?.dataUpdatedAt ?? 0;
+    const open = Boolean(access?.revealed && Date.now() < answered + access.expires_in_seconds * 1000);
+    const previous = lastRefresh.get(queryClient);
+    if (access && previous?.access === access && previous.open === open) return;
+    if (access) lastRefresh.set(queryClient, { access, open });
     resetReadSharing();
-    void queryClient.invalidateQueries({ predicate: query => query.queryKey[0] !== identityKeys.access[0] });
+    // Invalidation alone leaves the last visible names on screen until a successful response.
+    const privateData = (key: readonly unknown[]) => personalQueries.has(String(key[0]));
+    if (!open) void queryClient.resetQueries({ predicate: query => privateData(query.queryKey) });
+    void queryClient.invalidateQueries({
+      predicate: query => query.queryKey[0] !== identityKeys.access[0] && (open || !privateData(query.queryKey)),
+    });
   }, [queryClient]);
 
   /* However the window ends - the clock running out, the server saying so on a
      later ask, or another tab closing it - the page must mask itself. */
   const revealed = current.revealed && Date.now() < answeredAt + current.expires_in_seconds * 1000;
-  const wasRevealed = useRef(revealed);
+  const wasRevealed = useRef(current.revealed);
   useEffect(() => {
     if (wasRevealed.current && !revealed) refreshEverything();
     wasRevealed.current = revealed;

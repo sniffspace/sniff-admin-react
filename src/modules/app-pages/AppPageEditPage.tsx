@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Eye, Layers, Monitor, Save, Send, Smartphone } from 'lucide-react';
+import { ArrowLeft, Eye, FolderOpen, Layers, Plus, Search, Grid2X2, Monitor, Save, Send, Smartphone } from 'lucide-react';
+import { CanvasBar } from '../builder/CanvasBar';
 import { Badge, Button, LinkButton, PageHead } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
@@ -9,7 +10,8 @@ import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { ApiError, messageOf } from '@/lib/http';
-import { APP_PAGE_STATUS, appPageKeys, appPagesApi, wallTime } from './api';
+import { Timestamp } from '@/components/common/Timestamp';
+import { APP_PAGE_STATUS, appPageKeys, appPagesApi } from './api';
 import type { AppPage, AppPageField } from './api';
 import type { EditorActions } from './EntryEditor';
 import { replaceTarget, type LiveTarget } from './liveTargets';
@@ -18,6 +20,7 @@ import { LiveScreenCanvas } from './LiveScreenCanvas';
 import { PageCanvas } from './PageCanvas';
 import { PropertiesPanel } from './SectionEditor';
 import type {LibraryMode} from '../builder/DesignLibrary';
+import {endOfPage, insertLayers, type Placement} from '../builder/layerInsertion';
 import {makeStructure} from '../builder/sectionStructures';
 import { HomeFaqPopup } from './HomeFaqPopup';
 import { HomeCardPopup } from './HomeCardPopup';
@@ -79,10 +82,10 @@ export default function AppPageEditPage() {
   const [uploaded, setUploaded] = useState<Record<string, string>>({});
   const [canvasSelected, setCanvasSelected] = useState(false);
   const [selection, setSelection] = useState<Selection>(PAGE);
-  const [device, setDevice] = useState<Device>('computer');
+  const [device, setDevice] = useState<Device>(() => window.innerWidth <= 760 ? 'phone' : 'computer');
   const [layersOpen, setLayersOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [requestedLibrary,setRequestedLibrary]=useState<{mode:LibraryMode;serial:number;append?:boolean;target?:string}|null>(null);
+  const [requestedLibrary,setRequestedLibrary]=useState<{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null>(null);
   const [leftTab,setLeftTab]=useState<'layers'|'settings'>('layers');
   const [popup,setPopup]=useState(false);
   const [seoOpen, setSeoOpen] = useState(false);
@@ -91,6 +94,7 @@ export default function AppPageEditPage() {
   const [trial,setTrial]=useState<{design:Design;name:string;id:string}|null>(null);
   const [canvasAction,setCanvasAction]=useState<CanvasAction>();
   const [choosing,setChoosing]=useState(false);
+  const [structurePosition, setStructurePosition] = useState<Placement>(endOfPage);
   const [insertedTable, setInsertedTable] = useState<string>();
   const [canvasBlock,setCanvasBlock]=useState('');
   const [asking, setAsking] = useState(false);
@@ -99,6 +103,8 @@ export default function AppPageEditPage() {
 
   const page = record.data;
   const pageRef = useRef<AppPage | undefined>(page);
+  const latest = useRef(values);
+  useEffect(() => { latest.current = values; }, [values]);
   useEffect(() => {
     pageRef.current = page;
   }, [page]);
@@ -177,13 +183,13 @@ export default function AppPageEditPage() {
     });
   }, []);
   const select = useCallback(
-    (next: Selection, fromCanvas = false) => {
+    (next: Selection, fromCanvas = false, keepLayers = false) => {
       setCanvasSelected(fromCanvas);
       setLeftTab('settings');
       if (!fromCanvas) keepFocus(document.activeElement);
       setSelection(next);
       setSheetOpen(true);
-      setLayersOpen(false);
+      if (!keepLayers) setLayersOpen(false);
     },
     [keepFocus],
   );
@@ -235,7 +241,10 @@ export default function AppPageEditPage() {
   const showProblems = (current: AppPage, found: Problems, first: string | undefined) => {
     setProblems(found);
     const where = first ? selectionOfPath(current, values, first) : null;
-    if (where) select(where);
+    if (where) {
+      if (current.builder_layout || current.wording_only) openPanel(where);
+      else select(where);
+    }
     const count = Object.keys(found).length;
     setFormError(`${count === 1 ? '1 part needs' : `${count} parts need`} fixing before the draft can be saved. ${count === 1 ? 'It is' : 'They are'} marked in red.`);
   };
@@ -356,29 +365,62 @@ export default function AppPageEditPage() {
       setAsking(false);
     }
   };
+  /**
+   * Keeps one editor open while preserving the page draft and selected layer.
+   *
+   * @param mode - The next library tool, or null to return to the current page.
+   * @param options - The insertion target selected on the canvas.
+   * @returns Nothing.
+   */
+  function switchPanel(mode: LibraryMode | null = null, options: { target?: string; append?: boolean } = {}) {
+    setPopup(false);
+    setSeoOpen(false);
+    setHomeCard(undefined);
+    setFaqId(null);
+    setSheetOpen(false);
+    setChoosing(false);
+    setRequestedLibrary({ mode, serial: performance.now(), ...options });
+  }
   const insertFromCanvas=(mode:string)=>{
     if(typeof mode!=='string'||trial)return;
     if(mode==='table'){
       const table=makeLayer('table');const section={...makeLayer('section'),blocks:[table]};
       const design=designOf(page,values[DESIGN_PATH]);change(DESIGN_PATH,JSON.stringify({...design,order:[...design.order,section.id],blocks:[...design.blocks,section]}));setInsertedTable(table.id);return;
     }
-    if(mode==='section'){setChoosing(true);return;}
-    if(mode.startsWith('block:')){setRequestedLibrary({mode:'blocks',target:mode.slice(6),serial:performance.now()});return;}
-    if(mode.startsWith('structure:')){const section=makeStructure(mode.slice(10));if(!section)return;const design=designOf(page,values[DESIGN_PATH]);change(DESIGN_PATH,JSON.stringify({...design,order:[...design.order,section.id],blocks:[...design.blocks,section]}));setChoosing(false);setLeftTab('layers');setSheetOpen(false);return;}
-    if(mode==='templates'||mode==='import')setRequestedLibrary({mode,serial:Date.now(),append:true});
+    if(mode==='section'){setStructurePosition(endOfPage);switchPanel();setLayersOpen(false);setChoosing(true);return;}
+    if(mode.startsWith('block:')){switchPanel('blocks', { target: mode.slice(6) });return;}
+    if (mode.startsWith('structure:')) {
+      const section = makeStructure(mode.slice(10));
+      if (!section || busy) return;
+      const design = designOf(page, values[DESIGN_PATH]);
+      change(DESIGN_PATH, JSON.stringify(insertLayers(design, [section], choosing ? structurePosition : endOfPage, true)));
+      setInsertedTable(section.id);
+      setChoosing(false);
+      setLeftTab('layers');
+      setSheetOpen(false);
+      return;
+    }
+    if(mode==='blocks'||mode==='templates'||mode==='import')switchPanel(mode, { append: true });
   };
-  const openPanel=(part:Selection)=>{select(part,true);setLeftTab('layers');setSheetOpen(false);setPopup(true);};
+  const openPanel=(part:Selection)=>{if(trial)return;switchPanel();select(part,true,true);setLeftTab('layers');setSheetOpen(false);setPopup(true);};
   const activeDesign=page.builder_layout?designOf(page,values[DESIGN_PATH]):undefined;
-  const propertyEditor=<PropertiesPanel setFieldVisibility={(path,shown)=>{if(activeDesign){const hidden=(activeDesign.hiddenFields??[]).filter(id=>id!==path);change(DESIGN_PATH,JSON.stringify({...activeDesign,hiddenFields:shown?hidden:[...hidden,path]}));}}} design={activeDesign} openBlock={id=>setCanvasBlock(id)} updateStyle={(id,style)=>{if(activeDesign)change(DESIGN_PATH,JSON.stringify({...activeDesign,styles:{...activeDesign.styles,[id]:style}}));}} onBack={page.builder_layout && !popup?()=>{closeSheet();setLayersOpen(true);}:undefined} page={page} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={select} onClose={closeSheet}/>;
+  const previewValues = trial ? { ...values, [DESIGN_PATH]: JSON.stringify(trial.design) } : values;
+  const contentPreview = <PageCanvas page={page} values={previewValues} device={device} compare={compare}
+    problems={problems} selection={selection} pictureUrl={pictureUrl}
+    onSelect={trial ? undefined : page.builder_layout || page.wording_only ? openPanel : select}
+    onBlock={trial ? undefined : id => { switchPanel(); setCanvasBlock(id); }} />;
+  const propertyEditor=<PropertiesPanel setFieldVisibility={(path,shown)=>{if(activeDesign){const hidden=(activeDesign.hiddenFields??[]).filter(id=>id!==path);change(DESIGN_PATH,JSON.stringify({...activeDesign,hiddenFields:shown?hidden:[...hidden,path]}));}}} design={activeDesign} openBlock={id=>{switchPanel();setCanvasBlock(id);}} updateStyle={(id,style)=>{if(activeDesign)change(DESIGN_PATH,JSON.stringify({...activeDesign,styles:{...activeDesign.styles,[id]:style}}));}} onBack={page.builder_layout && !popup?()=>{closeSheet();setLayersOpen(true);}:undefined} page={page} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={select} onClose={closeSheet}/>;
   const status = APP_PAGE_STATUS[page.status];
-  const savedAt = page.draft ? wallTime(page.draft.updated_date) : '';
-  const state = dirty ? 'You have unsaved changes.' : page.draft ? `Draft saved${savedAt ? ` ${savedAt}` : ''}.` : 'No draft yet. The page is as the app shows it now.';
+  const savedAt = page.draft?.updated_date;
+  const state = dirty ? 'You have unsaved changes.' : page.draft
+    ? <>Draft saved{savedAt && <> <Timestamp wall value={savedAt} /></>}.</>
+    : 'No draft yet. The page is as the app shows it now.';
 
   return (
     <>
       <div className={styles.builder} data-studio={Boolean(page.builder_layout)}>
         <div className={styles.topBar}>
-          <LinkButton to="/marketing/pages" variant="ghost" size="sm" icon={<ArrowLeft size={16} aria-hidden="true" />}>
+          <LinkButton to="/marketing/pages" variant="ghost" size="sm" className={styles.backLink} aria-label="Back to pages" icon={<ArrowLeft size={16} aria-hidden="true" />}>
             Back to pages
           </LinkButton>
           <div className={styles.topTitle}>
@@ -391,16 +433,16 @@ export default function AppPageEditPage() {
             {status.label}
           </Badge>
           <div className={styles.topActions}>
-            {page.builder_layout&&<><Button size="sm" variant="secondary" onClick={()=>insertFromCanvas('section')}>Add section</Button><Button size="sm" variant="secondary" onClick={()=>setRequestedLibrary({mode:"blocks",serial:Date.now()})}>Add block</Button><Button size="sm" variant="ghost" onClick={()=>setRequestedLibrary({mode:"templates",serial:Date.now()})}>Templates</Button></>}
-            <Button size="sm" className={styles.layersToggle} icon={<Layers size={16} aria-hidden="true" />} aria-expanded={layersOpen} onClick={() => {setLeftTab('layers');setLayersOpen((open) => !open);}}>
+            {page.builder_layout&&<><Button disabled={!!trial} size="sm" variant="secondary" icon={<Plus size={16} aria-hidden="true" />} onClick={()=>insertFromCanvas('section')}>Add section</Button><Button disabled={!!trial} size="sm" variant="secondary" icon={<Grid2X2 size={16} aria-hidden="true" />} aria-haspopup="dialog" onClick={() => switchPanel("blocks")}>Add block</Button><Button disabled={!!trial} size="sm" variant="ghost" icon={<FolderOpen size={16} aria-hidden="true" />} aria-haspopup="dialog" onClick={() => switchPanel("templates")}>Templates</Button></>}
+            {page.wording_only ? null : <Button size="sm" className={styles.layersToggle} icon={<Layers size={16} aria-hidden="true" />} aria-expanded={layersOpen} onClick={() => {setLeftTab('layers');setLayersOpen((open) => !open);}}>
               Layers
-            </Button>
+            </Button>}
             <div className={styles.device} role="group" aria-label="Draw the page for">
-              <button type="button" aria-pressed={device === 'computer'} onClick={() => setDevice('computer')}>
-                <Monitor size={16} aria-hidden="true" /> Computer
+              <button type="button" aria-label="Computer" title="Computer" aria-pressed={device === 'computer'} onClick={() => { setDevice('computer'); setLayersOpen(false); }}>
+                <Monitor size={16} aria-hidden="true" /><span>Computer</span>
               </button>
-              <button type="button" aria-pressed={device === 'phone'} onClick={() => setDevice('phone')}>
-                <Smartphone size={16} aria-hidden="true" /> Phone
+              <button type="button" aria-label="Phone" title="Phone" aria-pressed={device === 'phone'} onClick={() => { setDevice('phone'); setLayersOpen(false); }}>
+                <Smartphone size={16} aria-hidden="true" /><span>Phone</span>
               </button>
             </div>
             <Button variant="secondary" icon={<Eye size={16} aria-hidden="true" />} disabled={busy||Boolean(trial)} title="Saves the draft, then shows the page with it" onClick={() => void preview()}>
@@ -433,28 +475,42 @@ export default function AppPageEditPage() {
             The page file changed after this draft was saved, so {page.draft.stale_count === 1 ? '1 change no longer fits' : `${page.draft.stale_count} changes no longer fit`}. Each such part starts from the file’s content and shows what the draft said.
           </p>
         ) : null}
-        {page.builder_layout&&<div className={styles.sideTabs} role="group" aria-label="Editing panel"><button type="button" aria-pressed={leftTab==='layers'} onClick={()=>{setLeftTab('layers');setLayersOpen(true);setSheetOpen(false);}}>Layers</button><button type="button" aria-pressed={leftTab==='settings'} onClick={()=>{setLeftTab('layers');setSheetOpen(false);setPopup(true);}}>Settings</button><button type="button" aria-haspopup="dialog" onClick={() => setSeoOpen(true)}>SEO</button>{page.key==='home' && <button type="button" aria-haspopup="dialog" onClick={()=>setFaqId(0)}>FAQs</button>}</div>}
+        {page.builder_layout && <CanvasBar inline={Boolean(page.preview?.app_url)} edit={trial ? undefined : () => openPanel(selection)}
+          label={selection.kind === 'page' ? 'Edit page details' : 'Edit selection'}><div className={styles.sideTabs} role="group" aria-label="Editing panel">
+          <button type="button" className={styles.desktopLayers} aria-pressed={leftTab === 'layers'} onClick={() => { switchPanel(); setLeftTab('layers'); }}><Layers size={16} aria-hidden="true" />Layers</button>
+          <button type="button" className={styles.mobilePanel} aria-pressed={layersOpen} onClick={() => { switchPanel(); setLeftTab('layers'); setLayersOpen(true); }}>Layers</button>
+          <button type="button" className={styles.mobilePanel} aria-pressed={!layersOpen} onClick={() => { switchPanel(); setLayersOpen(false); }}>Canvas</button>
+          <button type="button" aria-haspopup="dialog" onClick={() => { switchPanel(); setSeoOpen(true); }}><Search size={16} aria-hidden="true" />SEO</button>
+          {page.key === 'home' && <button type="button" aria-haspopup="dialog" onClick={() => { switchPanel(); setFaqId(0); }}>FAQs</button>}
+        </div></CanvasBar>}
         {faqId!==null && page.key==='home' && <HomeFaqPopup initialId={faqId||undefined} close={()=>setFaqId(null)} refresh={()=>{const frame=stage.current?.querySelector('iframe');if(frame?.contentWindow && page.preview?.app_url)frame.contentWindow.postMessage({type:'sniff:refresh-faqs'},new URL(page.preview.app_url).origin);}}/>}
         <PageSeoPanel key={page.key} open={seoOpen} close={() => setSeoOpen(false)} pageKey={page.key} canSave={canEdit} structuredData={(page.page_fields ?? []).some(f => f.path.startsWith('page/managed_content/text/seo_')) ? <details><summary>Structured data wording</summary><p>Save these wording changes with the page draft.</p>{(page.page_fields ?? []).filter(f => f.path.startsWith('page/managed_content/text/seo_')).map(f => <FieldPanel key={f.path} field={f} value={String(values[f.path] ?? '')} problem={problems[f.path]} locked={f.locked} actions={actions} onChange={change} />)}</details> : undefined} />
-        <div data-studio={Boolean(page.builder_layout)} data-panel={leftTab} className={`${styles.workspace} ${layersOpen ? styles.layersOpen : ''} ${sheetOpen ? styles.propsOpen : ''}`}>
-          {page.builder_layout ? <NativeDesigner page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>setTrial({design,name,id})} onChooseStructure={()=>{setChoosing(true);setPopup(false);setSheetOpen(false);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/> : <LayersPanel page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={select} onToggle={toggleSection} />}
+        <div data-wording={page.wording_only} data-studio={Boolean(page.builder_layout)} data-panel={leftTab} className={`${styles.workspace} ${layersOpen ? styles.layersOpen : ''} ${sheetOpen ? styles.propsOpen : ''}`}>
+          {page.wording_only ? null : page.builder_layout ? <NativeDesigner previewing={Boolean(trial)} page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setLayersOpen(false);setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{setStructurePosition(point);setLayersOpen(false);setChoosing(true);setPopup(false);setSheetOpen(false);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/> : <LayersPanel page={page} values={values} problems={problems} selection={selection} busy={busy} onSelect={select} onToggle={toggleSection} />}
           <div data-builder-canvas="" ref={stage} className={styles.stage}>
-            {choosing&&<SectionLayoutPicker choose={id=>insertFromCanvas('structure:'+id)} close={()=>setChoosing(false)}/>}
+            {choosing&&<SectionLayoutPicker destination={activeDesign ? {tree:activeDesign, point:structurePosition, choose:setStructurePosition, originals:Object.fromEntries(page.sections.map(section=>[section.id,section.label]))} : undefined} choose={id=>insertFromCanvas('structure:'+id)} close={()=>setChoosing(false)}/>}
             {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{change(DESIGN_PATH,JSON.stringify(trial.design));setTrial(null);}}/>}
-            {page.preview?.app_url ? <LiveScreenCanvas key={page.key} src={page.preview.app_url} page={page} values={trial?{...values,[DESIGN_PATH]:JSON.stringify(trial.design)}:values} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)change(DESIGN_PATH,JSON.stringify({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections}));}} onHomeCard={setHomeCard} onAction={(path,action,x,y)=>setCanvasAction({path,action,x,y,serial:performance.now()})} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={path=>{if(trial)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/'))setCanvasBlock(path.slice(7));else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part);}}}}
-              onPicture={(target: LiveTarget, file: File) => { const entries=values[target.field];
+            {page.preview?.app_url ? <LiveScreenCanvas key={page.key} src={page.preview.app_url} page={page} values={previewValues} fallback={contentPreview} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)change(DESIGN_PATH,JSON.stringify({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections}));}} onHomeCard={card=>{if(trial)return;switchPanel();setHomeCard(card);}} onAction={(path,action,x,y)=>{if(!trial)setCanvasAction({path,action,x,y,serial:performance.now()});}} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={path=>{if(trial)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){switchPanel();setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/')){switchPanel();setCanvasBlock(path.slice(7));}else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part);}}}}
+              onPicture={(target: LiveTarget, file: File) => { if (trial || busy) return; const entries=values[target.field];
                 const row=Array.isArray(entries) && target.index !== undefined ? entries[target.index] : undefined;
                 const origin=row && typeof row === 'object' && 'origin' in row ? row.origin : undefined;
                 const path=typeof origin === 'number' ? `${target.field}/${origin}/${target.key}` : target.path;
-                void upload(path,target.path,file,name=>{const next=replaceTarget(values,target,name);if(next!==undefined)change(target.field,next);});
+                void upload(path,target.path,file,name=>{const next=replaceTarget(latest.current,target,name);if(next!==undefined)change(target.field,next);});
               }}
-              onSelect={(path) => { const part = selectionOfPath(page, values, path); if (part) select(part, true); }} />
-              : <><p>Set the visitor app address to enable live editing.</p><PageCanvas page={page} values={values} device={device} compare={compare} problems={problems} selection={selection} onSelect={select} pictureUrl={pictureUrl} /></>}
+              onSelect={(path) => { const part = selectionOfPath(page, values, path); if (part && !trial) {
+                if (page.builder_layout) {
+                  switchPanel();
+                  setLeftTab('layers');
+                  setSelection(part);
+                  setCanvasSelected(true);
+                } else select(part, true);
+              } }} />
+              : page.wording_only ? contentPreview : <><p>Content preview · Select a picture, heading or section to edit it.</p>{contentPreview}</>}
           </div>
           {homeCard && activeDesign && <HomeCardPopup card={homeCard} style={activeDesign.cards?.[homeCard.key] ?? {}} base={base} close={()=>setHomeCard(undefined)} change={next=>change(DESIGN_PATH,JSON.stringify({...activeDesign,cards:{...activeDesign.cards,[homeCard.key]:next}}))}/>}
-          <CanvasSelectionContext.Provider value={canvasSelected}>{popup?<Modal open title="Edit selected part" onClose={()=>setPopup(false)}><div className={styles.popupProperties}>{propertyEditor}
-          {activeDesign && Object.entries(activeDesign.cards ?? {}).some(([,card])=>card.enabled===false) && <fieldset><legend>Hidden homepage cards</legend>{Object.entries(activeDesign.cards ?? {}).filter(([,card])=>card.enabled===false).map(([key,card])=><Button key={key} onClick={()=>change(DESIGN_PATH,JSON.stringify({...activeDesign,cards:{...activeDesign.cards,[key]:{...card,enabled:true}}}))}>Show {card.title || key.split('.').at(-1)?.replaceAll('-',' ')}</Button>)}</fieldset>}
-          </div></Modal>:page.builder_layout?null:propertyEditor}</CanvasSelectionContext.Provider>
+          <CanvasSelectionContext.Provider value={canvasSelected}>{popup?<Modal open contentHeading title="Edit selected part" backLabel={layersOpen ? "Back to Layers" : "Back to canvas"} onClose={closeSheet}><div className={styles.popupProperties}>{propertyEditor}
+          {selection.kind === 'page' && activeDesign && Object.entries(activeDesign.cards ?? {}).some(([,card])=>card.enabled===false) && <fieldset><legend>Hidden homepage cards</legend>{Object.entries(activeDesign.cards ?? {}).filter(([,card])=>card.enabled===false).map(([key,card])=><Button key={key} onClick={()=>change(DESIGN_PATH,JSON.stringify({...activeDesign,cards:{...activeDesign.cards,[key]:{...card,enabled:true}}}))}>Show {card.title || key.split('.').at(-1)?.replaceAll('-',' ')}</Button>)}</fieldset>}
+          </div></Modal>:page.builder_layout || page.wording_only ? null : propertyEditor}</CanvasSelectionContext.Provider>
         </div>
       </div>
       <ConfirmDialog

@@ -1,3 +1,4 @@
+import { buttonFields } from './editorUrls';
 import { CanvasSelectionContext } from './selection-focus';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -124,7 +125,7 @@ export function FieldPanel({ field, value, problem, locked, actions, onChange }:
   return (
     <>
       {field.kind === 'link' ? (
-        <TextControl label={field.label} value={value} max={field.max ?? 500} error={problem} hint={LINK_HINT} placeholder="/faq" disabled={actions.busy} onChange={set} />
+        <TextControl label={field.label} value={value} max={field.max ?? 500} error={problem} hint={field.path.endsWith('/button_url') ? 'Leave blank for the original action. Use /about-us, https:// or a section such as #yard_section.' : field.path.endsWith('/route') ? 'Use /about-us, https:// or #section.' : LINK_HINT} placeholder="/about-us" disabled={actions.busy} onChange={set} />
       ) : isHtmlField(field) ? (
         <RichControl key={restarts} label={field.label} value={value} error={problem} hint={optional} disabled={actions.busy} onChange={set} />
       ) : (
@@ -187,6 +188,7 @@ function SectionPanel({ section, values, problems, actions, onChange, onSelect }
               onSelect({ kind: 'entry', section: section.id, path: field.path, id: made._id });
             };
             const first = list[0];
+            const showCards = field.of === 'object' && !field.fixed;
             return (
               <li key={field.path}>
                 <div className={styles.listHead}>
@@ -199,7 +201,16 @@ function SectionPanel({ section, values, problems, actions, onChange, onSelect }
                     </Button>
                   ) : null}
                 </div>
-                {first ? (
+                {showCards && list.length > 0 ? (
+                  <div className={styles.cardPicker}>
+                    {list.map((entry, index) => (
+                      <button key={entry._id} type="button" className={styles.partButton} onClick={() => onSelect({ kind: 'entry', section: section.id, path: field.path, id: entry._id })}>
+                        <span>{index + 1}. {entryName(field, entry, index, wordsOf)}</span>
+                        <span>Edit {oneOf(field)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : first ? (
                   <button type="button" className={styles.partButton} onClick={() => onSelect({ kind: 'entry', section: section.id, path: field.path, id: first._id })}>
                     <span>Open the {manyOf(field)}</span>
                     <span>{entryName(field, first, 0, wordsOf)}</span>
@@ -239,7 +250,7 @@ function PagePanel({ page, values, problems, note, actions, onNote, onChange }: 
   const noteId = useId();
   return (
     <>
-      <p className={styles.intro}>Choose any part of the page, on the page itself or in Layers, to change it. Your changes are kept as a draft; the app shows them only after you publish.</p>
+      <p className={styles.intro}>Save a draft to keep your changes. Publish when you’re ready to share them.</p>
       {(page.page_fields ?? []).filter(field => !field.path.startsWith('page/managed_content/text/seo_')).map((field) => (
         <FieldPanel key={field.path} field={field} value={String(values[field.path] ?? '')} problem={problems[field.path]} locked={field.locked} actions={actions} onChange={onChange} />
       ))}
@@ -316,7 +327,9 @@ export function PropertiesPanel({ page, values, problems, selection, note, actio
     if (field && !isList(field)) {
       title = field.label;
       where = section.label;
-      form = <FieldPanel key={field.path} field={field} value={String(values[field.path] ?? '')} problem={problems[field.path]} locked={section.locked || field.locked} actions={actions} onChange={onChange} />;
+      const related = buttonFields(section, field);
+      if (related.length > 1) title = 'Button and link';
+      form = related.map(item => <FieldPanel key={item.path} field={item} value={String(values[item.path] ?? '')} problem={problems[item.path]} locked={section.locked || item.locked} actions={actions} onChange={onChange} />);
     } else if (field && field.of === 'text' && Array.isArray(list)) {
       title = field.label;
       where = section.label;
@@ -345,7 +358,7 @@ export function PropertiesPanel({ page, values, problems, selection, note, actio
         where = `${section.label} · ${field.label}, ${index + 1} of ${entries.length}`;
         form = (
           <EntryPanel
-            field={selection.property && listField.keys?.some(key=>key.key===selection.property) ? {...listField,keys:listField.keys.filter(key=>key.key===selection.property)} : listField}
+            field={selection.property && !listField.keys?.some(key => key.kind === 'link') && !['checklist','interest_cards'].includes(section.type) && listField.keys?.some(key=>key.key===selection.property) ? {...listField,keys:listField.keys.filter(key=>key.key===selection.property)} : listField}
             list={entries}
             entry={entry}
             index={index}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './HoverCard.module.css';
 
@@ -62,17 +62,17 @@ export function HoverCard({ children, content, as = 'text', label, className, ca
   const card = useRef<HTMLDivElement>(null);
   const open = place !== null;
 
-  const cancelLeave = () => clearTimeout(leaveTimer.current);
+  const cancelLeave = useCallback(() => clearTimeout(leaveTimer.current), []);
   const show = () => {
     cancelLeave();
     const rect = anchor.current?.getBoundingClientRect();
     if (rect) setPlace(placeCard(rect, card.current?.getBoundingClientRect() ?? GUESS));
   };
-  const hide = () => {
+  const hide = useCallback(() => {
     cancelLeave();
     pinned.current = false;
     setPlace(null);
-  };
+  }, [cancelLeave]);
   const leave = () => {
     cancelLeave();
     if (!pinned.current) leaveTimer.current = setTimeout(hide, 180);
@@ -99,24 +99,33 @@ export function HoverCard({ children, content, as = 'text', label, className, ca
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hide();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        hide();
+      }
     };
     const onAway = (e: Event) => {
       if (!anchor.current?.contains(e.target as Node) && !card.current?.contains(e.target as Node)) hide();
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onAway);
     /* A page that scrolls under an open card would leave it stranded. */
-    const onScroll = (e: Event) => { if (!(e.target instanceof Node && card.current?.contains(e.target))) hide(); };
+    const origin = anchor.current?.getBoundingClientRect();
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && card.current?.contains(e.target)) return;
+      const current = anchor.current?.getBoundingClientRect();
+      if (origin && current && Math.abs(current.x - origin.x) < 1 && Math.abs(current.y - origin.y) < 1) return;
+      hide();
+    };
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', hide);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onAway);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', hide);
     };
-  }, [open]);
+  }, [open, hide]);
 
   const shared = {
     className: [styles.trigger, as === 'button' ? styles.iconTrigger : styles.textTrigger, className ?? ''].filter(Boolean).join(' '),

@@ -8,15 +8,15 @@ import type { ModuleDef, Permission } from '@/types';
 export const MODULES: readonly ModuleDef[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/', group: 'Overview', permission: 'dashboard.view', icon: 'LayoutDashboard' },
 
-  { key: 'customers', label: 'Customers', path: '/customers', group: 'People', permission: 'customers.view', icon: 'Users' },
-  { key: 'admins', label: 'Admin users', path: '/admins', group: 'System', permission: 'admins.view', icon: 'ShieldCheck', hideInNav: true },
-  { key: 'roles', label: 'Roles', path: '/roles', group: 'System', permission: 'admins.view', icon: 'KeyRound', hideInNav: true },
+  { key: 'customers', label: 'Users', path: '/customers', group: 'Operations', permission: 'customers.view', icon: 'Users' },
+  { key: 'admins', label: 'Admin users', path: '/admins', group: 'System', permission: 'admins.view', icon: 'ShieldCheck' },
+  { key: 'roles', label: 'Roles and permissions', path: '/roles', group: 'System', permission: 'admins.view', icon: 'KeyRound' },
 
   {
     key: 'spaces',
     label: 'Spaces',
     path: '/spaces',
-    group: 'Listings',
+    group: 'Operations',
     permission: 'spaces.view',
     icon: 'TreePine',
     quickCreate: { label: 'Space', path: '/spaces/new', permission: 'spaces.edit' },
@@ -25,7 +25,7 @@ export const MODULES: readonly ModuleDef[] = [
     key: 'dogs',
     label: 'Dogs',
     path: '/dogs',
-    group: 'Listings',
+    group: 'Operations',
     permission: 'dogs.view',
     icon: 'Dog',
     quickCreate: { label: 'Dog draft', path: '/dogs/new', permission: 'dogs.edit' },
@@ -36,7 +36,7 @@ export const MODULES: readonly ModuleDef[] = [
     key: 'bookings',
     label: 'Bookings',
     path: '/bookings',
-    group: 'Bookings',
+    group: 'Operations',
     permission: 'bookings.view',
     icon: 'CalendarCheck',
   },
@@ -49,7 +49,9 @@ export const MODULES: readonly ModuleDef[] = [
      with its page still registered so links and breadcrumbs keep working. */
   { key: 'payouts', label: 'Host payouts', path: '/finance/payouts', group: 'Finance', permission: 'finance.view', icon: 'Banknote', hideInNav: true },
   /* The old admin's "Host Completed Payment" menu item is back (owner, 3 Dec 2026): the months already paid. */
-  { key: 'payoutsCompleted', label: 'Host completed payments', path: '/finance/payouts/completed', group: 'Finance', permission: 'finance.view', icon: 'BadgeCheck' },
+  { key: 'payoutsCompleted', label: 'Host payments', path: '/finance/payouts/completed', group: 'Finance', permission: 'finance.view', icon: 'BadgeCheck' },
+
+  { key: 'ssBank', label: 'SS Bank', path: '/finance/ss-bank', group: 'Finance', permission: 'finance.view', icon: 'Landmark' },
 
   { key: 'incidents', label: 'Guest Injury Incident Reports', path: '/incident-reports', group: 'Reports', permission: 'incidents.list', icon: 'ClipboardPlus' },
 
@@ -67,7 +69,7 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'comms', label: 'Emails, SMS & push', path: '/communication/messages', group: 'Communication', permission: 'comms.view', icon: 'Send', hideInNav: true },
 
   { key: 'logs', label: 'Activity logs', path: '/system/logs', group: 'System', permission: 'logs.view', icon: 'ScrollText' },
-  { key: 'settings', label: 'General configuration', path: '/system/settings', group: 'System', permission: 'settings.view', icon: 'Settings2', hideInNav: true },
+  { key: 'settings', label: 'Config', path: '/system/settings', group: 'System', permission: 'settings.view', icon: 'Settings2', hideInNav: true },
   { key: 'lookups', label: 'Lookup tables', path: '/system/lookups', group: 'System', permission: 'lookups.view', icon: 'Table2', hideInNav: true },
 ] as const;
 
@@ -79,15 +81,7 @@ export function moduleByKey(key: ModuleKey): ModuleDef {
   return found;
 }
 
-/**
- * Menu groups switched off for now (owner, 26 Nov 2026: "abhi zaroorat nhi", then "Finance menu
- * hidden as well). Their pages and routes stay, so links from other screens and the breadcrumbs
- * keep working; take a group off this list to bring its menu back.
- */
-/* Owner, 30 Nov 2026: Coupons, Gift cards and Space alerts are back in the menu ("giftcard or coupon bhi", "space alerts bhi bana do"). */
-/* Owner, 5 Dec 2026: the Activity logs menu is back ("logs menu missing hai"). The rest of System
-   stays out of the menu as asked on 26 Nov, so the group is shown and its other modules carry
-   hideInNav; their pages stay registered, so links and breadcrumbs keep working. */
+/* Only released screens appear in the menu, subject to their own permissions. */
 export const HIDDEN_GROUPS: ReadonlySet<string> = new Set();
 
 /** Modules the session may open, in registry order. */
@@ -97,6 +91,7 @@ export function visibleModules(can: (...p: Permission[]) => boolean): ModuleDef[
 
 /** The longest module path that owns a pathname (`/bookings/calendar` beats `/bookings`). */
 export function moduleForPath(pathname: string): ModuleDef | undefined {
+  pathname = pathname.toLowerCase();
   return [...MODULES]
     .sort((a, b) => b.path.length - a.path.length)
     .find((m) => (m.path === '/' ? pathname === '/' : pathname === m.path || pathname.startsWith(`${m.path}/`)));

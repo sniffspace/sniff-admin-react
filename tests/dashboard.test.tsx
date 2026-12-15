@@ -1,11 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/context/AuthContext';
 import { session } from '@/lib/session';
 import DashboardPage from '@/modules/dashboard/DashboardPage';
+import DashboardReports from '@/modules/dashboard/DashboardReports';
+import type { DashboardSummary } from '@/modules/dashboard/api';
 
 /* Recharts measures its box; jsdom has none. */
 beforeAll(() => {
@@ -16,7 +18,9 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver;
 });
 
-const SUMMARY = {
+const SUMMARY: DashboardSummary = {
+  overview: { users_change: 1, bookings_change: 2, suspension_due: 4, missing_bank_hosts: null,
+    bank: null, flow: null, recent_bookings: null },
   filter_options: {"periods": [{"value": "this_month", "label": "This month"}, {"value": "last_month", "label": "Last month"}, {"value": "last_30_days", "label": "Last 30 days"}, {"value": "this_year", "label": "This year"}, {"value": "custom", "label": "Custom dates"}], "states": [{"value": "NSW", "label": "New South Wales"}, {"value": "VIC", "label": "Victoria"}]},
   filters: { period: 'this_month', from: '2026-10-01', to: '2026-10-09', state: null },
   compared_with: { from: '2026-09-01', to: '2026-09-09' },
@@ -57,7 +61,7 @@ const INCOME = {
 };
 
 let calls: string[];
-let summaryAnswer: () => unknown;
+let summaryAnswer: () => DashboardSummary;
 beforeEach(() => {
   calls = [];
   summaryAnswer = () => SUMMARY;
@@ -77,12 +81,20 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  session.clear();
+  act(() => session.clear());
 });
 
-function mount(url = '/') {
+/**
+ * Renders the live dashboard or the standalone historical reports against the same fixture.
+ *
+ * @param url - The initial address for the dashboard.
+ * @param reports - Whether to exercise the detached report components.
+ * @returns A rendered screen and its test controls.
+ */
+function mount(url = '/', reports = false) {
   session.set('tok', { id: 1, name: 'Admin Owner', email: 'o@x', role: { id: 1, name: 'Administrator' }, permissions: ['dashboard.view'], avatar: 'AO' });
-  const router = createMemoryRouter([{ path: '/', element: <DashboardPage /> }], { initialEntries: [url] });
+  const element = reports ? <DashboardReports dashboard={summaryAnswer()} income={INCOME} changeYear={vi.fn()} /> : <DashboardPage />;
+  const router = createMemoryRouter([{ path: '/', element }], { initialEntries: [url] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -95,13 +107,13 @@ function mount(url = '/') {
 
 describe('Dashboard', () => {
   it('shows every tile with Australian formatting, the period line and the comparison', async () => {
-    mount();
+    mount('/', true);
     const money = await screen.findByRole('region', { name: 'Money' });
     expect(within(money).getByText('$1,676.00')).toBeInTheDocument();
     expect(within(money).getByText('$8,386.00')).toBeInTheDocument();
     expect(within(money).getByText(/\+10% vs before/)).toBeInTheDocument();
     expect(within(money).getByText((_, el) => el?.tagName === 'SPAN' && el.textContent?.trim() === '0% vs before')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Customers' })).getByText('19,668')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Users' })).getByText('19,668')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Spaces' })).getByText('76')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Dogs' })).getByText('511')).toBeInTheDocument();
     expect(screen.getByText(/01\/10\/2026 – 09\/10\/2026/, { selector: "strong" })).toBeInTheDocument();
@@ -109,13 +121,13 @@ describe('Dashboard', () => {
   });
 
   it('warns about bookings whose date has passed but are still upcoming', async () => {
-    mount();
+    mount('/', true);
     const note = await screen.findByText(/still “upcoming” although the visit date has passed/);
     expect(note.closest('[role="status"]')).toHaveTextContent('9 bookings are');
   });
 
   it('shows period outcomes and ranked visits separately from annual visits and income', async () => {
-    mount();
+    mount('/', true);
     const breakdown = await screen.findByRole('list', { name: 'Booking status breakdown' });
     expect(within(breakdown).getByText('83%')).toBeInTheDocument();
     const ranking = screen.getByRole('heading', { name: 'Most visited spaces' }).closest('section')!;
@@ -125,25 +137,27 @@ describe('Dashboard', () => {
 
   it('shows explicit empty states for a period without visits', async () => {
     summaryAnswer = () => ({ ...SUMMARY, top_spaces: [], booking_outcomes: { total: 0, rows: [] } });
-    mount();
+    mount('/', true);
     expect(await screen.findByText('No completed visits in this period.')).toBeInTheDocument();
     expect(screen.getByText('No bookings in this period.')).toBeInTheDocument();
   });
 
   it('the filters come from the address bar and reach the server', async () => {
     mount('/?period=this_year&state=NSW&year=2025');
-    await screen.findByRole('region', { name: 'Money' });
-    expect(calls.find((c) => c.startsWith('/dashboard?'))).toBe('/dashboard?period=this_year&state=NSW');
-    expect(calls.find((c) => c.startsWith('/dashboard/income'))).toBe('/dashboard/income?year=2025&state=NSW');
+    await screen.findByRole('region', { name: 'Key figures' });
+    expect(calls.find((c) => c.startsWith('/dashboard?'))).toBe('/dashboard?period=this_year&state=NSW&overview=1');
+    expect(calls.find((c) => c.startsWith('/dashboard/income'))).toBe('/dashboard/income?year=2025&state=NSW&overview=1');
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     expect(screen.getByLabelText(/Period/)).toHaveValue('this_year');
-    expect(screen.getByText(/does not apply to customers and dogs/)).toBeInTheDocument();
+    expect(screen.getByText(/Users, dogs and bank figures cover all states/)).toBeInTheDocument();
   });
 
   it('changing the period asks the server again', async () => {
     mount();
-    await screen.findByRole('region', { name: 'Money' });
+    await screen.findByRole('region', { name: 'Key figures' });
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await userEvent.selectOptions(screen.getByLabelText(/Period/), 'last_month');
-    await waitFor(() => expect(calls).toContain('/dashboard?period=last_month'));
+    await waitFor(() => expect(calls).toContain('/dashboard?period=last_month&overview=1'));
   });
 
   it('custom dates: nothing is requested until chosen; the range picker sends both days in order', async () => {
@@ -158,7 +172,7 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: label(1) }));
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     const mm = String(m).padStart(2, '0');
-    await waitFor(() => expect(calls).toContain(`/dashboard?period=custom&from=${y}-${mm}-01&to=${y}-${mm}-10`));
+    await waitFor(() => expect(calls).toContain(`/dashboard?period=custom&from=${y}-${mm}-01&to=${y}-${mm}-10&overview=1`));
     // the clear button takes the dates away again: back to "choose", nothing new is asked for
     const asked = calls.length;
     await userEvent.click(screen.getByRole('button', { name: /^Clear Dates/ }));
@@ -168,14 +182,14 @@ describe('Dashboard', () => {
 
   it('a tile the server could not count shows its message; the others still show', async () => {
     summaryAnswer = () => ({ ...SUMMARY, tiles: { ...SUMMARY.tiles, dogs: null }, errors: { dogs: 'This number took too long to count. Try a shorter period.' } });
-    mount();
+    mount('/', true);
     const dogs = await screen.findByRole('region', { name: 'Dogs' });
     expect(within(dogs).getByText(/took too long to count/)).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Customers' })).getByText('19,668')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Users' })).getByText('19,668')).toBeInTheDocument();
   });
 
   it('the chart card shows the year totals and offers only years that have data (plus this year)', async () => {
-    mount();
+    mount('/', true);
     expect(await screen.findByText('Income 2026')).toBeInTheDocument();
     expect(within(screen.getByRole('heading', { name: 'Income 2026' }).closest('section')!).getByText('$20.00')).toBeInTheDocument();
     const picker = screen.getByLabelText('Show these four charts for');
@@ -190,7 +204,7 @@ describe('Dashboard', () => {
 
   it('an address carrying a period or a year the server does not know is read as the default, not sent', async () => {
     mount('/?period=everything&year=1800');
-    await screen.findByRole('region', { name: 'Money' });
+    await screen.findByRole('region', { name: 'Key figures' });
     const sent = calls.filter((c) => c.startsWith('/dashboard'));
     expect(sent.some((c) => c.includes('everything') || c.includes('1800'))).toBe(false);
     expect(sent.some((c) => c.includes('period=this_month'))).toBe(true);

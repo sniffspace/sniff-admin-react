@@ -50,7 +50,7 @@
   display: block;
   height: 12px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--color-ink-100) 25%, var(--color-ink-50) 50%, var(--color-ink-100) 75%);
+  background: linear-gradient(90deg, var(--color-bg-subtle) 25%, var(--color-border-subtle) 50%, var(--color-bg-subtle) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
@@ -76,6 +76,16 @@
   display: grid;
   gap: var(--space-2);
 }
+.skeletonHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.skeletonHeading > div { display: grid; gap: var(--space-2); min-width: 0; flex: 1 1 16rem; }
+.skeletonHeading .skeletonAction { width: 7.5rem; height: 40px; border-radius: var(--radius-sm); }
+.skeletonHeading .skeletonSubtitle:first-child { width: min(10rem, 42%); }
 .skeletonTitle {
   width: min(320px, 60%);
   height: 28px;
@@ -96,11 +106,10 @@
   gap: var(--space-3);
   min-width: 0;
   min-height: 220px;
-  padding: var(--space-5);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
+  padding: var(--space-4);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius-md);
   background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
 }
 .skeletonCardTitle {
   width: 40%;

@@ -1,11 +1,10 @@
-import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
-import { ErrorState } from '@/components/common/States';
-import { PawLoader } from '@/components/common/PawLoader';
+import { ContentSkeleton, ErrorState, PageSkeleton } from '@/components/common/States';
 import { Timestamp } from '@/components/common/Timestamp';
 import { knownStatus } from '@/lib/format';
 import { toast } from '@/hooks/useToast';
@@ -15,24 +14,29 @@ import type { LogCompareRow, LogFact, LogSection, LogValueGroup, LogValueRow } f
 import { AboutCell } from './AboutCell';
 import styles from './Logs.module.css';
 
-/** Puts text on the clipboard and says whether it worked. */
-async function copyText(text: string, what: string) {
+/**
+ * Copies only the server's restricted diagnostic report.
+ *
+ * @param text - Report without free text, identities or payloads.
+ * @returns A promise that resolves once the result has been announced.
+ */
+async function copyDiagnostic(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success('Copied', `${what} is on your clipboard.`);
+    toast.success('Diagnostic copied', 'The report excludes personal details and request values.');
   } catch {
-    toast.error('Could not copy', 'Select the text and copy it by hand.');
+    toast.error('Could not copy', 'Allow clipboard access in your browser and try again.');
   }
 }
 
-/** Shows stored text exactly as it is kept: laid-out JSON in the fixed-width face, anything else as prose. */
+/** Shows the screened copy as formatted JSON or text. */
 function Stored({ text, json, empty }: { text: string; json: boolean; empty?: string }) {
   if (!text) return <p className="text-muted">{empty || 'Nothing was recorded.'}</p>;
   if (!json) return <p className={styles.stored}>{text}</p>;
   try {
     return <pre className={styles.code}>{JSON.stringify(JSON.parse(text), null, 2)}</pre>;
   } catch {
-    /* The writer said JSON but it is not: show exactly what is stored, never a guess. */
+    /* A partial copy can end in the middle of a JSON value. */
     return <p className={styles.stored}>{text}</p>;
   }
 }
@@ -72,8 +76,8 @@ function Values({ group }: { group: LogValueGroup }) {
       </h3>
       {group.rows.length ? (
         <dl className={styles.values}>
-          {group.rows.map((row: LogValueRow) => (
-            <div key={row.name}>
+          {group.rows.map((row: LogValueRow, index) => (
+            <div key={row.name + index}>
               <dt><code>{row.name}</code></dt>
               <dd><Value value={row.value} state={row.state} /></dd>
             </div>
@@ -82,7 +86,7 @@ function Values({ group }: { group: LogValueGroup }) {
       ) : (
         <p className="text-muted">{group.empty || 'Nothing was recorded.'}</p>
       )}
-      {group.cut ? <p className={styles.cut}>Only the first {group.rows.length} values are laid out. The rest are in the copy as stored, below.</p> : null}
+      {group.cut ? <p className={styles.cut}>Only the first {group.rows.length} values are laid out. See the screened copy below for more context.</p> : null}
     </section>
   );
 }
@@ -92,7 +96,7 @@ function Compare({ rows, empty }: { rows: LogCompareRow[]; empty?: string }) {
   if (!rows.length) return <p className="text-muted">{empty || 'Nothing was recorded.'}</p>;
   return (
     <div className={styles.compareWrap}>
-      <table className={styles.compare}>
+      <table className={styles.compare} aria-label="Before and after values">
         <thead>
           <tr>
             <th scope="col">Field</th>
@@ -107,8 +111,8 @@ function Compare({ rows, empty }: { rows: LogCompareRow[]; empty?: string }) {
                 <code>{row.name}</code>
                 {row.changed ? <span className={styles.changedMark}>Changed</span> : null}
               </th>
-              <td><Value value={row.before} state={row.before_state} /></td>
-              <td><Value value={row.after} state={row.after_state} /></td>
+              <td data-column="Before"><Value value={row.before} state={row.before_state} /></td>
+              <td data-column="After"><Value value={row.after} state={row.after_state} /></td>
             </tr>
           ))}
         </tbody>
@@ -117,33 +121,51 @@ function Compare({ rows, empty }: { rows: LogCompareRow[]; empty?: string }) {
   );
 }
 
-/** One laid-out part of the entry: what was sent, what came back, where from, or what changed. */
+/**
+ * Renders a server section with a local display toggle for the supplied comparison rows.
+ *
+ * @param props - One authorised event section.
+ * @returns The section with its facts, groups and comparison, if supplied.
+ */
 function Section({ section }: { section: LogSection }) {
-  const description = section.compare && section.changed_count !== undefined
-    ? `${section.description} ${section.changed_count} of ${section.compare.length} changed.`
+  const [changesOnly, setChangesOnly] = useState(false);
+  const rows = section.compare;
+  const description = rows && section.changed_count !== undefined
+    ? `${section.description} ${section.changed_count} of ${rows.length} changed.`
     : section.description;
+  const canToggle = rows && rows.some(row => row.changed) && rows.some(row => !row.changed);
   return (
-    <Card title={section.title} description={description}>
-      <div className={styles.sectionBody}>
-        <Facts facts={section.facts} />
-        {section.groups.map((group) => <Values key={group.title} group={group} />)}
-        {section.compare ? <Compare rows={section.compare} empty={section.empty} /> : null}
-      </div>
-    </Card>
+    <div id={'log-' + section.key} className={styles.destination} tabIndex={-1}>
+      <Card title={section.title} description={description} actions={canToggle ? (
+        <Button size="sm" variant={changesOnly ? 'primary' : 'secondary'} aria-pressed={changesOnly}
+          onClick={() => setChangesOnly(current => !current)}>Changes only</Button>
+      ) : undefined}>
+        <div className={styles.sectionBody}>
+          <Facts facts={section.facts} />
+          {section.groups.map(group => <Values key={group.title} group={group} />)}
+          {section.cut && <p className={styles.cut}>Partial comparison. Showing {rows?.length} fields, with changes first.</p>}
+          {rows && <Compare rows={changesOnly ? rows.filter(row => row.changed) : rows} empty={section.empty} />}
+          {!rows && !section.facts.length && !section.groups.length && <p className="text-muted">No details were recorded.</p>}
+        </div>
+      </Card>
+    </div>
   );
 }
 
 /**
  * One log entry laid out for somebody investigating it: what happened and to what, then what was
  * sent, what came back, where it came from and what changed - and, last, every stored copy
- * exactly as it is kept. Node builds all of it; this page only renders.
+ * after server-side screening. The API provides the interpretation.
  *
  * @returns {JSX.Element} The entry, or the reason it cannot be shown.
  */
 export default function LogDetailPage() {
   const { id: raw } = useParams();
+  const location = useLocation();
+  const returnQuery = location.state?.logQuery;
+  const back = '/system/logs' + (typeof returnQuery === 'string' && returnQuery.startsWith('?') ? returnQuery : '');
   const id = Number(raw);
-  const valid = Number.isInteger(id) && id > 0;
+  const valid = /^\d+$/.test(raw ?? '') && Number.isSafeInteger(id) && id > 0 && id <= 2147483647;
   const [params, setParams] = useSearchParams();
   /* An address typed or shared by hand can carry anything; a section the server would refuse is read as the first. */
   const asked = Number(params.get('part'));
@@ -160,22 +182,31 @@ export default function LogDetailPage() {
 
   if (!valid) return <ErrorState error={new Error('That log entry does not exist.')} />;
   if (record.error) return <ErrorState error={record.error} onRetry={() => void record.refetch()} />;
-  if (record.isPending || !record.data) return <PawLoader layout="section" label="Opening the log entry…" />;
+  if (record.isPending || !record.data) return (
+    <div role="status" aria-busy="true" className={styles.entryLoading} data-skeleton="log-entry">
+      <span className="visually-hidden">Opening the log entry…</span>
+      <PageSkeleton />
+      <Card><ContentSkeleton shape="records" /></Card>
+    </div>
+  );
 
   const entry = record.data;
-  const status = knownStatus(entry.status, 'Recorded');
-  const sections = entry.sections ?? [];
-  const copies = entry.raw ?? [];
+  const unlocked = entry.identity_revealed === true;
+  const call = unlocked ? entry.call : undefined;
+  const status = call ? { label: call.outcome, tone: call.tone } : knownStatus(entry.status, 'Recorded');
+  const sections = unlocked ? entry.sections ?? [] : [];
+  const copies = unlocked ? entry.raw ?? [] : [];
   /* A long entry is read in sections and is not laid out: its stored text is shown as it is. */
-  const asStored = !sections.length && Boolean(entry.identity_revealed);
+  const asStored = unlocked && !sections.length && !copies.length;
   const who = entry.who;
+  const report = entry.diagnosis?.report;
   return (
     <>
       <PageHead
         title={entry.title || entry.kind || 'Log entry'}
         subtitle={`Entry #${entry.id}`}
         aside={<Badge tone={status.tone}>{status.label}</Badge>}
-        crumbs={[{ label: 'System' }, { label: 'Activity logs', to: '/system/logs' }, { label: `#${entry.id}` }]}
+        crumbs={[{ label: 'System' }, { label: 'Activity logs', to: back }, { label: `#${entry.id}` }]}
         actions={
           <>
             {entry.neighbours?.older ? (
@@ -184,7 +215,7 @@ export default function LogDetailPage() {
             {entry.neighbours?.newer ? (
               <LinkButton to={entry.neighbours.newer.href} variant="secondary" icon={<ChevronRight size={16} aria-hidden="true" />}>Newer entry</LinkButton>
             ) : null}
-            <LinkButton to="/system/logs" icon={<ArrowLeft size={16} aria-hidden="true" />}>Back to the log</LinkButton>
+            <LinkButton to={back} icon={<ArrowLeft size={16} aria-hidden="true" />}>Back to the log</LinkButton>
           </>
         }
       />
@@ -197,13 +228,19 @@ export default function LogDetailPage() {
         </nav>
       ) : null}
       <div className={styles.layout}>
-        <Card title="At a glance" description="When it happened, who did it and what it was about.">
-          {entry.call ? (
+        <Card title="At a glance" description="Sydney time, the person and the affected record." actions={report ? (
+          <Button variant="secondary" size="sm" icon={<Copy size={14} aria-hidden="true" />}
+            title="Excludes names, addresses and request values" onClick={() => void copyDiagnostic(report)}>
+            Copy diagnostic
+          </Button>
+        ) : undefined}>
+          {entry.diagnosis && <p className={styles.diagnosis} data-tone={status.tone}>{entry.diagnosis.explanation}</p>}
+          {call ? (
             <div className={styles.callLine} role="group" aria-label="The request and its result">
-              <span className={styles.method}>{entry.call.method}</span>
-              <code className={styles.path}>{entry.call.path}</code>
-              <Badge tone={entry.call.tone}>{[entry.call.status, entry.call.outcome].filter(Boolean).join(' · ')}</Badge>
-              {entry.call.took ? <span className={styles.took}>{entry.call.took}</span> : null}
+              {call.method && <span className={styles.method}>{call.method}</span>}
+              {call.path && <code className={styles.path}>{call.path}</code>}
+              <Badge tone={call.tone}>{[call.status, call.outcome].filter(Boolean).join(' · ')}</Badge>
+              {call.took ? <span className={styles.took}>{call.took}</span> : null}
             </div>
           ) : null}
           <dl className={styles.facts}>
@@ -236,7 +273,7 @@ export default function LogDetailPage() {
                 <small className={styles.sub}>{entry.family_label}</small>
               </dd>
             </div>
-            {who.sign_in ? (
+            {unlocked && who.sign_in ? (
               <div>
                 <dt>Signed in as</dt>
                 <dd>{who.sign_in}</dd>
@@ -255,20 +292,21 @@ export default function LogDetailPage() {
               </div>
             ) : null}
           </dl>
+          {sections.length > 0 && (
+            <nav className={styles.jump} aria-label="Event details">
+              {sections.map(section => <a href={'#log-' + section.key} key={section.key}>{section.title}</a>)}
+              {copies.length > 0 && <a href="#log-stored">As stored</a>}
+            </nav>
+          )}
         </Card>
 
-        <Card
-          title="What happened"
-          actions={entry.summary ? (
-            <Button variant="secondary" size="sm" icon={<Copy size={14} aria-hidden="true" />} onClick={() => void copyText(entry.summary, 'The description')}>Copy</Button>
-          ) : undefined}
-        >
+        <Card title="What happened">
           <Stored empty={entry.text_page?.empty} text={entry.summary} json={false} />
         </Card>
 
         {entry.stored_notice ? <p className={styles.notice} role="status">{entry.stored_notice}</p> : null}
 
-        {sections.map((section) => <Section key={section.key} section={section} />)}
+        {sections.map((section) => <Section key={entry.id + section.key} section={section} />)}
 
         {asStored ? (
           <>
@@ -287,7 +325,8 @@ export default function LogDetailPage() {
         ) : null}
 
         {copies.length ? (
-          <Card title="As stored" description="Each copy exactly as the log keeps it, for when the laid-out view is not enough.">
+          <div id="log-stored" className={styles.destination} tabIndex={-1}>
+          <Card title="As stored" description="Sensitive fields are hidden. Open a copy to inspect its structure.">
             <div className={styles.copies}>
               {copies.map((copy) => (
                 <details key={copy.key} className={styles.copy}>
@@ -297,13 +336,13 @@ export default function LogDetailPage() {
                     <small>{copy.json ? 'JSON' : 'Text'}</small>
                   </summary>
                   <div className={styles.copyBody}>
-                    <Button variant="secondary" size="sm" icon={<Copy size={14} aria-hidden="true" />} onClick={() => void copyText(copy.text, copy.title)}>Copy</Button>
                     {copy.json ? <pre className={styles.code}>{copy.text}</pre> : <p className={styles.stored}>{copy.text}</p>}
                   </div>
                 </details>
               ))}
             </div>
           </Card>
+          </div>
         ) : null}
 
         {entry.related?.length ? (

@@ -14,7 +14,19 @@ export type SiteBrand = Partial<Record<'logo' | 'share_image', string>>;
 export type SiteSocial = Partial<Record<'facebook' | 'instagram' | 'tiktok' | 'youtube', string>>;
 export interface SiteNotice { enabled: boolean; text: string; link_text: string; url: string }
 export interface MenuGroup { slot: string; title: string; links: MenuLink[] }
-export interface BuilderContent { sections: Layer[]; old_app?: unknown; navigation?: MenuGroup[]; notice?: SiteNotice; brand?: SiteBrand; social?: SiteSocial; phone_menus?: boolean }
+export interface FooterSettings {
+  show_footer?: boolean;
+  tab_explore?: string; tab_host?: string; tab_bookings?: string;
+  tab_chats?: string; tab_profile?: string; tab_login?: string;
+  show_logo?: boolean; show_columns?: boolean; show_copyright?: boolean; show_legal?: boolean;
+  show_store?: boolean; show_google?: boolean; show_apple?: boolean; show_locations?: boolean; show_social?: boolean;
+  logo?: string; logo_alt?: string; download_label?: string; copyright?: string;
+  store_google_eyebrow?: string; store_google_name?: string; google_url?: string;
+  store_apple_eyebrow?: string; store_apple_name?: string; apple_url?: string;
+  popular_locations_title?: string; popular_locations_empty?: string; popular_locations_error?: string;
+  popular_locations_loading?: string; support?: SiteNotice;
+}
+export interface BuilderContent { footer_settings?: FooterSettings; sections: Layer[]; old_app?: unknown; navigation?: MenuGroup[]; notice?: SiteNotice; brand?: SiteBrand; social?: SiteSocial; phone_menus?: boolean }
 type Change = (siblings: Layer[], index: number) => Layer[];
 
 /** Applies one change to the siblings containing the selected layer and preserves untouched branches. */

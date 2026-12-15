@@ -61,7 +61,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
   const { month, year } = readMonth(table.params.filters.month, table.params.filters.year);
   const state = completed || table.params.filters.state === 'paid' ? 'paid' : 'to_pay';
   const base = completed ? '/finance/payouts/completed' : '/finance/payouts';
-  const title = completed ? 'Host completed payments' : 'Host payouts';
+  const title = completed ? 'Host payments' : 'Host payouts';
   const [paying, setPaying] = useState<PayoutTarget | null>(null);
   const [many, setMany] = useState<PayoutTarget[] | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());

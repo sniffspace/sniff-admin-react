@@ -1,6 +1,6 @@
 import { http } from '@/lib/http';
 import type { ListResult } from '@/types';
-import type { BuilderContent, MenuGroup, SiteNotice } from './layers';
+import type { BuilderContent, FooterSettings, MenuGroup, SiteNotice } from './layers';
 
 export interface BuilderRow {
   id: number; key: string; name: string; slug: string; state: string; live_version: number; draft_version: number | null; serve_from_builder: number;
@@ -26,7 +26,7 @@ export const builderApi = {
   list: (params: Record<string, string | number | string[]>, signal?: AbortSignal) => http.get<ListResult<BuilderRow>>('/builder/pages', { params, signal }),
   parts: (key: string, saved: string, signal?: AbortSignal) => http.get<{header: unknown;footer: unknown;saved: Record<string,unknown>}>('/builder/canvas-parts',{params:{key,saved},signal}),
   savedSections: (search: string, page: number, signal?: AbortSignal) => http.get<ListResult<{key:string;name:string;live_version:number}>>('/builder/library/saved_section', {params:{...(search ? {search} : {}),page,per_page:25,sort:'name',order:'asc'},signal}),
-  menus: (signal?: AbortSignal) => http.get<{ site_header: MenuGroup[]; site_footer: MenuGroup[]; notice: SiteNotice }>('/builder/site-menus', {signal}),
+  menus: (signal?: AbortSignal) => http.get<{ site_header: MenuGroup[]; site_footer: MenuGroup[]; footer_settings?: FooterSettings; notice: SiteNotice }>('/builder/site-menus', {signal}),
   shared: (key: string, signal?: AbortSignal) => http.get<BuilderEntry>('/builder/shared_part/'+encodeURIComponent(key), {signal}),
   sharedVersion: (key: string, version: number, signal?: AbortSignal) => http.get<{hash:string;content:BuilderContent}>('/builder/shared_part/'+encodeURIComponent(key)+'/versions/'+version,{signal}),
   saveShared: (key: string, draft_token: string, content: BuilderContent) => http.put<{draft_token:string}>('/builder/shared_part/'+encodeURIComponent(key)+'/draft',{draft_token,content},{quiet:true}),

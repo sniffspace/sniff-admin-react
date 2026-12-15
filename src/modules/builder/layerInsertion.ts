@@ -1,0 +1,106 @@
+import { layerName, makeLayer } from '../app-pages/nativeDesign';
+import { editLayer, findLayer, parentLayer, type Layer } from './layers';
+
+export type Placement = { id: string; side: 'before' | 'inside' | 'after' };
+export type InsertionTree = {
+  blocks: Layer[];
+  order: string[];
+  slots?: Record<string, string>;
+  names?: Record<string, string>;
+  hidden?: string[];
+};
+export const endOfPage: Placement = { id: '', side: 'after' };
+
+/**
+ * Finds the top-level section containing a nested block or a placed original.
+ *
+ * @param tree - Current visible page structure.
+ * @param point - Target selected in the canvas or Layers.
+ * @returns A valid section boundary for layouts and full templates.
+ */
+export function sectionBoundary(tree: InsertionTree, point: Placement): Placement {
+  const id = Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === point.id) ?? point.id;
+  const root = tree.blocks.find(block => block.id === id || findLayer(block.blocks ?? [], id));
+  return { id: root?.id ?? id, side: point.side === 'before' ? 'before' : 'after' };
+}
+
+/**
+ * Inserts a block at a sibling boundary, inside a container, or in its own section.
+ * A built-in section can be wrapped without converting its live content to static text.
+ *
+ * @param tree - Document to extend without mutating the original.
+ * @param additions - New blocks or sections with fresh IDs.
+ * @param point - Destination chosen in the editor.
+ * @param whole - Whether the additions are complete sections.
+ * @returns A document with its order, placements and block structure updated together.
+ */
+export function insertLayers<T extends InsertionTree>(tree: T, additions: Layer[], point: Placement, whole = false): T {
+  if (!additions.length) return tree;
+  const slot = Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === point.id);
+  const id = slot ?? point.id;
+  if (!whole && id) {
+    const inside = point.side === 'inside';
+    const host = inside ? findLayer(tree.blocks, id) : parentLayer(tree.blocks, id);
+    if (host && (host.blocks || ['box', 'section', 'columns', 'grid', 'accordion', 'tabs'].includes(host.type))) {
+      const blocks = editLayer({sections: tree.blocks}, host.id, node => {
+        const children = [...node.blocks ?? []];
+        const index = inside ? children.length : children.findIndex(child => child.id === id) + Number(point.side === 'after');
+        children.splice(index, 0, ...additions);
+        return {...node, blocks: children};
+      }).sections;
+      return {...tree, blocks};
+    }
+    if (inside && !host && tree.order.includes(id)) {
+      const box = makeLayer('box', true);
+      const wrapper = {...makeLayer('section'), blocks: [box, ...additions]};
+      const order = [...tree.order];
+      order.splice(order.indexOf(id), 0, wrapper.id);
+      return {...tree, order, blocks: [...tree.blocks, wrapper], slots: {...tree.slots, [box.id]: id}};
+    }
+  }
+  const root = sectionBoundary(tree, point);
+  const order = [...tree.order];
+  const index = root.id ? order.indexOf(root.id) : -1;
+  const offset = index < 0 ? (!root.id && root.side === 'before' ? 0 : order.length) : index + Number(root.side === 'after');
+  const sections = whole ? additions : [{...makeLayer('section'), blocks: additions}];
+  order.splice(offset, 0, ...sections.map(section => section.id));
+  const byId = new Map([...tree.blocks, ...sections].map(block => [block.id, block]));
+  const blocks = order.flatMap(key => byId.get(key) ?? []);
+  const seen = new Set(order);
+  return {...tree, order, blocks: [...blocks, ...tree.blocks.filter(node => !seen.has(node.id))]};
+}
+
+/**
+ * Builds ordered destinations, including nested columns, without exposing removed layers.
+ *
+ * @param tree - Current page structure.
+ * @param originals - Labels for the original visitor sections.
+ * @param whole - Restrict full templates to valid section boundaries.
+ * @returns Named options in reading order.
+ */
+export function insertionChoices(tree: InsertionTree, originals: Record<string,string>, whole: boolean) {
+  const result: {point: Placement; text: string}[] = [{point: {id:'', side:'before'}, text:'Start of page'}];
+  const placed = new Set(Object.values(tree.slots ?? {}));
+  const hidden = new Set(tree.hidden);
+  const roots = new Map(tree.blocks.map(block => [block.id, block]));
+  const visit = (id: string, node?: Layer) => {
+    if (hidden.has(id)) return;
+    const original = originals[id] || (id === 'page_body' && !node ? 'Page content' : '');
+    const label = tree.names?.[id] || original || (node ? layerName(node) : '');
+    if (!label) return;
+    const name = label.length > 64 ? label.slice(0, 61) + '…' : label;
+    result.push({point:{id,side:'before'}, text:'Above ' + name});
+    if (!whole) {
+      if (original || node?.blocks || ['box','section','columns','grid','tabs','accordion'].includes(node?.type ?? '')) {
+        result.push({point:{id,side:'inside'}, text:'Inside ' + name});
+      }
+      const source = tree.slots?.[id];
+      if (source) visit(source);
+      for (const child of node?.blocks ?? []) visit(child.id, child);
+    }
+    result.push({point:{id,side:'after'}, text:'Below ' + name});
+  };
+  for (const id of tree.order) if (!placed.has(id)) visit(id, roots.get(id));
+  result.push({point:endOfPage, text:'End of page'});
+  return result;
+}

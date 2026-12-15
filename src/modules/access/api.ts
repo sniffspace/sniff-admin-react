@@ -14,9 +14,9 @@ export interface RoleSummary {
 
 export interface CatalogueEntry {
   key: Permission;
-  /** false = no myAdmin action exists for it, so only full-access roles hold it. */
+  /** Whether the permission can be granted individually on this installation. */
   assignable: boolean;
-  myadmin_actions: string[];
+  full_access_only: boolean;
 }
 
 /** masked = no access code yet (the stored masked copy); ok/unavailable/missing/unreadable after one. */

@@ -1,3 +1,4 @@
+import { youtubeId } from './editorUrls';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Copy, ImageUp, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -32,7 +33,7 @@ export interface EditorActions {
   onPicture: (uploadPath: string, problemPath: string, file: File, apply: (name: string) => void) => void;
 }
 
-const LINK_HINT = 'Start with https://, mailto:, tel: or / for a page of this site.';
+const LINK_HINT = 'Enter a page such as /about-us, an https:// address, mailto: or tel:.';
 
 interface TextControlProps {
   label: string;
@@ -361,6 +362,15 @@ function KeyControl({ spec, field, list, entry, index, problems, actions, onList
         ) : null}
       </div>
     );
+  if (spec.key === 'youtube_url') {
+    const valid = youtubeId(words);
+    return <div className={styles.videoAddress}>
+      <TextControl label="YouTube URL" value={words} max={spec.max ?? 500} error={error}
+        hint="Paste a YouTube watch, share or Shorts link. The preview updates as you edit."
+        placeholder="https://youtu.be/…" disabled={actions.busy} onChange={set} />
+      {valid && <span role="status">Video selected · {valid}</span>}
+    </div>;
+  }
   if (spec.kind === 'link') return <TextControl label={spec.label} value={words} max={spec.max ?? 500} error={error} hint={`${LINK_HINT}${spec.required ? '' : ' Leave it empty for no link.'}`} placeholder="/faq" disabled={actions.busy} onChange={set} />;
   if (spec.kind === 'paragraphs')
     return (
@@ -402,6 +412,14 @@ export function EntryPanel(props: EntryPanelProps) {
           {own}
         </p>
       ) : null}
+      {field.of === 'object' && <div className={styles.itemPicker}>
+        <label>{field.entry} {index + 1} of {props.list.length}
+          <select className={selectClassName} disabled={props.actions.busy} value={props.entry._id} onChange={event => props.onPick(event.target.value)}>
+            {props.list.map((item, i) => <option key={item._id} value={item._id}>{i + 1}. {entryName(field, item, i, wordsOf)}</option>)}
+          </select>
+        </label>
+        <Button size="sm" variant="ghost" onClick={() => props.onPick(null)}>All {manyOf(field)}</Button>
+      </div>}
       {field.of === 'block' ? <BlockForm {...props} /> : (field.keys ?? []).map((spec) => <KeyControl key={spec.key} {...props} spec={spec} />)}
       <EntryTools {...props} />
     </>

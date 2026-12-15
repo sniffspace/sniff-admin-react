@@ -266,12 +266,12 @@ describe('Customers list row colours', () => {
     mount(<CustomersPage />, ['customers.view', 'customers.edit']);
     expect(await screen.findByText('Sarah O****')).toBeInTheDocument();
     expect(rowOf('Sarah O****')).toHaveAttribute('data-row-tone', 'success');
-    expect(rowOf('Tom O****')).toHaveAttribute('data-row-tone', 'neutral');
+    expect(rowOf('Tom O****')).toHaveAttribute('data-row-tone', 'danger');
     expect(rowOf('Gina O****')).toHaveAttribute('data-row-tone', 'danger');
     expect(rowOf('Omar O****')).toHaveAttribute('data-row-tone', 'danger');
     /* Colour is never the only sign: each row still says its status in words. */
-    expect(rowOf('Sarah O****')).toHaveTextContent('Active');
-    expect(rowOf('Tom O****')).toHaveTextContent('Deactivated');
+    expect(rowOf('Sarah O****')).toHaveTextContent('Verified');
+    expect(rowOf('Tom O****')).toHaveTextContent('Suspended');
     expect(rowOf('Omar O****')).toHaveTextContent('Deleted');
   });
 
@@ -279,7 +279,7 @@ describe('Customers list row colours', () => {
     mount(<CustomersPage />, ['customers.view']);
     const key = await keyOf();
     expect(toolbarRow()).toContainElement(key);
-    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Active', 'Grey: Deactivated', 'Red: Deleted']);
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Verified', 'Amber: Unverified', 'Red: Suspended', 'Red: Deleted']);
   });
 });
 

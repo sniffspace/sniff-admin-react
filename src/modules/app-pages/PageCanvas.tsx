@@ -7,6 +7,10 @@ import { withoutIds, wordsOf } from './listOps';
 import type { LocalBlock, LocalEntry } from './listOps';
 import { BACKGROUNDS, drawnOn, entryName, isList, keyOf, problemsUnder, short } from './pageParts';
 import type { Device, Problems, Selection, Values } from './pageParts';
+import { DESIGN_PATH, designOf } from './nativeDesign';
+import { ContentBlock } from '../builder/ContentBlock';
+import { WordingCanvas } from './WordingCanvas';
+
 import styles from './PageBuilder.module.css';
 
 /* Pages builder - the canvas: the page drawn the way the app lays it out, section by section, on a
@@ -24,6 +28,7 @@ export interface PageCanvasProps {
   problems?: Problems;
   selection?: Selection | null;
   onSelect?: (selection: Selection) => void;
+  onBlock?: (id: string) => void;
   /** The address of a picture for the name held: a single picture is named with its field, a list's without. */
   pictureUrl: (name: unknown, field?: AppPageField) => string | null;
 }
@@ -412,9 +417,21 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
  * @param {PageCanvasProps} props - The page, the values to draw, and (in the builder) the part chosen.
  * @returns {JSX.Element} The canvas.
  */
-export function PageCanvas({ page, values, device, compare, problems = NO_PROBLEMS, selection = null, onSelect, pictureUrl }: PageCanvasProps) {
+export function PageCanvas({ page, values, device, compare, problems = NO_PROBLEMS, selection = null, onSelect, onBlock, pictureUrl }: PageCanvasProps) {
+  if (page.wording_only) return <WordingCanvas page={page} values={values} problems={problems} compare={compare} device={device} onSelect={onSelect} />;
   const pageFields = page.page_fields ?? [];
   const pageChanged = compare !== undefined && pageFields.some((field) => values[field.path] !== compare[field.path]);
+  const design = page.builder_layout ? designOf(page, values[DESIGN_PATH]) : null;
+  const originals = new Map(page.sections.map(section => [section.id, section]));
+  const inserted = new Map(design?.blocks.map(block => [block.id, block]));
+  const order = design?.order ?? Array.from(originals.keys());
+  const placed = new Set(Object.values(design?.slots ?? {}));
+  const original = (id: string) => {
+    const section = originals.get(id);
+    return section && !design?.hidden.includes(id) ? <CanvasSection key={id} section={section} values={values} compare={compare}
+      problems={problems} device={device} selection={selection} onSelect={onSelect} pictureUrl={pictureUrl} /> : null;
+  };
+
   return (
     <div className={`${styles.canvas} ${device === 'phone' ? styles.phone : styles.computer}`}>
       {pageFields.length || onSelect ? (
@@ -434,10 +451,14 @@ export function PageCanvas({ page, values, device, compare, problems = NO_PROBLE
           ))}
         </Part>
       ) : null}
-      {page.sections.map((section) => (
-        <CanvasSection key={section.id} section={section} values={values} compare={compare} problems={problems} device={device} selection={selection} onSelect={onSelect} pictureUrl={pictureUrl} />
-      ))}
-      {page.sections.length ? null : <p className={styles.empty}>This page has nothing the Page manager can change.</p>}
+      {order.map((id, index) => {
+        if (design?.hidden.includes(id) || placed.has(id)) return null;
+        const block = inserted.get(id);
+        return block ? <ContentBlock key={id} block={block} index={index} select={onBlock}
+          slots={design?.slots} original={original} base={page.picture_base} /> : original(id);
+      })}
+
+      {order.length || pageFields.length ? null : <p className={styles.empty}>This page has nothing the Page manager can change.</p>}
     </div>
   );
 }

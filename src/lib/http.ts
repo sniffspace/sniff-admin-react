@@ -159,6 +159,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   const { signal, clear } = combineSignals(options.signal, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   const requestToken = session.token;
+  const generation = session.generation;
   let response: Response;
   try {
     const address=url(withParams(path,options.params));
@@ -195,6 +196,14 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     }
   }
 
+  if (response.status !== 401 && generation !== session.generation) {
+    throw new DOMException('The session changed.', 'AbortError');
+  }
+  if (response.status === 403 && isEnvelope(payload)) {
+    if (payload.type === 'account_blocked') session.clear();
+    else if (payload.type === 'permission' && path !== '/auth/me') window.dispatchEvent(new Event('admin-permission-changed'));
+  }
+
   /* A 401 means the session is gone, expired or revoked. Clearing it here turns
      a wall of failing requests into one redirect to sign-in. */
   if (response.status === 401 && session.token === requestToken) session.clear();
@@ -226,6 +235,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
 async function download(path: string, options: RequestOptions = {}): Promise<{ blob: Blob; filename: string }> {
   const { signal, clear } = combineSignals(options.signal, options.timeoutMs ?? DOWNLOAD_TIMEOUT_MS);
   const requestToken = session.token;
+  const generation = session.generation;
   let response: Response;
   try {
     const headers = authHeaders(false, requestToken) as Record<string, string>;
@@ -252,6 +262,7 @@ async function download(path: string, options: RequestOptions = {}): Promise<{ b
   }
   try {
     const blob = await response.blob();
+    if (generation !== session.generation) throw new DOMException('The session changed.', 'AbortError');
     const match = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '');
     return { blob, filename: match?.[1] ?? 'export.csv' };
   } finally {
@@ -291,13 +302,13 @@ function sharedRead<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (signal?.aborted) return Promise.reject(signal.reason);
   const target = new URL(url(withParams(path, options.params)), window.location.origin);
   target.searchParams.sort();
-  const token = session.token;
-  const key = JSON.stringify([token, target.href, options.timeoutMs ?? DEFAULT_TIMEOUT_MS]);
+  const generation = session.generation;
+  const key = JSON.stringify([generation, target.href, options.timeoutMs ?? DEFAULT_TIMEOUT_MS]);
   let read = pendingReads.get(key);
   if (!read) {
     const controller = new AbortController();
     const promise = Promise.resolve().then(() => {
-      if (session.token !== token || !read?.readers) throw new DOMException('The read was cancelled.', 'AbortError');
+      if (session.generation !== generation || !read?.readers) throw new DOMException('The read was cancelled.', 'AbortError');
       if (controller.signal.aborted) throw controller.signal.reason;
       return request<T>('GET', path, undefined, { ...options, signal: controller.signal });
     }).finally(() => { if (pendingReads.get(key)?.controller === controller) pendingReads.delete(key); });

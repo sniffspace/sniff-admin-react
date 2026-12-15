@@ -38,8 +38,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { buildNav } from '@/data/nav';
-import paw from '@/assets/paw.svg';
-import logo from '@/assets/sniffspace-logo.webp';
+import { moduleForPath } from '@/data/modules';
 import styles from './Sidebar.module.css';
 
 /* An explicit map, not `import * as icons`: the wildcard pulled all ~1,500 lucide
@@ -87,7 +86,7 @@ export interface SidebarProps {
 }
 
 export default function Sidebar({ collapsed, onCollapse, mobileOpen, onMobileClose }: SidebarProps) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   /* The menu scrolls on its own, so it carries its own cue. */
   const menuArea = useRef<HTMLDivElement>(null);
   const menuScroll = useScrollHint<HTMLElement>(menuArea);
@@ -95,14 +94,17 @@ export default function Sidebar({ collapsed, onCollapse, mobileOpen, onMobileClo
   const location = useLocation();
   const closeButton = useRef<HTMLButtonElement>(null);
 
-  /* CHANGE-2826 - exactly ONE item is lit: the one whose path is the longest match for
-     the address. React Router's own `isActive` is a prefix test, so on /bookings/calendar
-     both "Bookings" and "Booking calendar" lit up; a record page (/bookings/47062) still
-     lights "Bookings", because no longer item path matches it. */
-  const activePath = sections
-    .flatMap((s) => s.items.map((i) => i.path))
-    .filter((path) => (path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`)))
-    .sort((a, b) => b.length - a.length)[0];
+  const activePath = moduleForPath(location.pathname)?.path;
+  useEffect(() => {
+    const nav = menuArea.current?.querySelector('nav');
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!nav || !active) return;
+    const container = nav.getBoundingClientRect();
+    const row = active.getBoundingClientRect();
+    // Only the sidebar should scroll when opening a nested screen.
+    if (row.top < container.top) nav.scrollTop -= container.top - row.top + 12;
+    else if (row.bottom > container.bottom - 40) nav.scrollTop += row.bottom - container.bottom + 48;
+  }, [activePath, collapsed, mobileOpen]);
 
   useEffect(() => {
     onMobileClose();
@@ -137,10 +139,15 @@ export default function Sidebar({ collapsed, onCollapse, mobileOpen, onMobileClo
         aria-label="Main navigation"
       >
         <div className={styles.brand}>
-          {/* Owner, 26 Nov 2026: the SniffSpace logo at the top (the app's own main-logo), on its own - no "Admin" tag beside it; the paw on the narrow rail. */}
-          <Link to="/" className={styles.brandLink} aria-label="SniffSpace Admin - dashboard">
-            {collapsed ? <img src={paw} alt="" width={28} height={28} /> : <img className={styles.logo} src={logo} alt="" width={154} height={74} />}
+          <Link to="/" className={styles.brandLink} aria-label={collapsed ? 'SniffSpace Admin - dashboard' : undefined}>
+            <span className={styles.mark} aria-hidden="true" />
+            {!collapsed && <span className={styles.brandTitle}>SniffSpace{' '}<small>Admin panel</small></span>}
           </Link>
+          <button type="button" className={styles.collapseButton} onClick={() => onCollapse(!collapsed)}
+            aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'} aria-expanded={!collapsed}
+            title={collapsed ? 'Expand the menu' : 'Collapse the menu'}>
+            {collapsed ? <ChevronsRight size={15} aria-hidden="true" /> : <ChevronsLeft size={15} aria-hidden="true" />}
+          </button>
           <button ref={closeButton} type="button" className={styles.mobileClose} onClick={onMobileClose} aria-label="Close menu">
             <X size={18} aria-hidden="true" />
           </button>
@@ -151,8 +158,7 @@ export default function Sidebar({ collapsed, onCollapse, mobileOpen, onMobileClo
             <div>
               {sections.map((section) => (
                 <div key={section.group} className={styles.group}>
-                  {/* The dashboard heads the menu on its own; a heading over it would only repeat it. */}
-                  {section.group === 'Overview' ? null : !collapsed ? <p className={styles.groupLabel}>{section.group}</p> : <hr className={styles.groupRule} />}
+                  {!collapsed ? <p className={styles.groupLabel}>{section.group}</p> : <hr className={styles.groupRule} />}
                   <ul>
                     {section.items.map((item) => (
                       <li key={item.key}>
@@ -163,7 +169,7 @@ export default function Sidebar({ collapsed, onCollapse, mobileOpen, onMobileClo
                           aria-current={item.path === activePath ? 'page' : undefined}
                           title={collapsed ? item.label : undefined}
                         >
-                          <ModuleIcon name={item.icon} />
+                          <ModuleIcon name={item.icon} size={16} />
                           {!collapsed ? <span>{item.label}</span> : <span className="visually-hidden">{item.label}</span>}
                         </Link>
                       </li>
@@ -179,19 +185,10 @@ export default function Sidebar({ collapsed, onCollapse, mobileOpen, onMobileClo
           </div>}
         </div>
 
-        <div className={styles.footer}>
-          <button
-            type="button"
-            className={styles.collapseButton}
-            onClick={() => onCollapse(!collapsed)}
-            aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'}
-            aria-expanded={!collapsed}
-            title={collapsed ? 'Expand the menu' : undefined}
-          >
-            {collapsed ? <ChevronsRight size={18} aria-hidden="true" /> : <ChevronsLeft size={18} aria-hidden="true" />}
-            {!collapsed ? <span>Collapse menu</span> : null}
-          </button>
-        </div>
+        {user && <Link to="/profile" className={styles.footer} aria-label={collapsed ? `My profile · ${user.avatar}` : undefined}>
+          <span className={styles.avatar}>{user.avatar}</span>
+          {!collapsed && <span className={styles.who}>{user.name}{' '}<small>{user.role.name}</small></span>}
+        </Link>}
       </aside>
     </>
   );

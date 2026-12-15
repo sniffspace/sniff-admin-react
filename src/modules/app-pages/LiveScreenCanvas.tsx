@@ -9,6 +9,7 @@ import { liveChange, liveTargets, type LiveTarget } from './liveTargets';
 
 type Props = {
   src: string;
+  fallback?: React.ReactNode;
   page: AppPage;
   device: Device;
   values: Values;
@@ -24,7 +25,7 @@ type Props = {
 };
 
 /** Displays a real visitor route and sends its unsaved field changes to that frame only. */
-export function LiveScreenCanvas({ src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onInsert,onAction, reveal,history }: Props) {
+export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onInsert,onAction, reveal,history }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(0);
   const origin = new URL(src).origin;
@@ -48,14 +49,19 @@ export function LiveScreenCanvas({ src, page, device, values, onSelect, onText, 
       const card=event.data?.card;
       if(event.data?.type==='sniff:home-card' && page.key==='home' && typeof card?.name==='string' && typeof card.image === 'string' && /^(locations_section|activity_section|stats_section)\.[a-z0-9_-]{1,120}$/.test(card.key)){onHomeCard?.(card);return;}
       if(event.data?.type==='sniff:screen-action' && typeof event.data.path==='string'){
+        if (event.data.entryId && !payload.targets.some(item => item.path === event.data.path && item.entryId === event.data.entryId)) return;
         const bounds=frame.current!.getBoundingClientRect();const scale=bounds.width/(frame.current!.offsetWidth||1);
         onAction?.(event.data.path,event.data.action,bounds.left+Number(event.data.x||0)*scale,bounds.top+Number(event.data.y||0)*scale);return;
       }
       if(event.data?.type==='sniff:builder-add' && typeof event.data.id==='string'){onInsert?.('block:'+event.data.id);return;}
       if(event.data?.type==='sniff:canvas-insert'){onInsert?.(event.data.mode);return;}
-      if(event.data?.type==='sniff:screen-inspect' && typeof event.data.path==='string') {onInspect?.(event.data.path);return;}
+      if (event.data?.type === 'sniff:screen-inspect' && typeof event.data.path === 'string') {
+        const match = payload.targets.find(item => item.path === event.data.path);
+        if (!event.data.entryId || event.data.entryId === match?.entryId) onInspect?.(event.data.path);
+        return;
+      }
       const target = payload.targets.find((t) => t.path === event.data?.path);
-      if (!target) return;
+      if (!target || (event.data.entryId && event.data.entryId !== target.entryId)) return;
       if (event.data.type === 'sniff:screen-picture' && target.kind === 'picture' && event.data.file instanceof File) onPicture?.(target,event.data.file);
       if (event.data.type === 'sniff:screen-select') onSelect(target.path);
       if (event.data.type === 'sniff:screen-text' && typeof event.data.value === 'string') {
@@ -71,16 +77,22 @@ export function LiveScreenCanvas({ src, page, device, values, onSelect, onText, 
   }, [origin, payload, ready]);
   useEffect(()=>{if(!ready||!reveal)return;const timer=setTimeout(()=>frame.current?.contentWindow?.postMessage({type:'sniff:reveal-layer',id:reveal},origin),160);return()=>clearTimeout(timer);},[reveal,origin,ready]);
   const [late, setLate] = useState(false);
+  const [useFallback, setUseFallback] = useState(false);
   useEffect(() => {
-    if (ready) return;
+    if (ready || useFallback) return;
     const timer = window.setTimeout(() => setLate(true), 10000);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [ready, useFallback]);
+  if (useFallback && fallback) return <>
+    <button type="button" onClick={() => { setLate(false); setUseFallback(false); }}>Reconnect live preview</button>
+    {fallback}
+  </>;
   return (
     <>
       {late && !ready && (
         <p role="status">
           The visitor app has not connected for live editing. Check its app address and allowed admin origin.
+          {fallback && <button type="button" onClick={() => setUseFallback(true)}>Edit in content preview</button>}
         </p>
       )}
       <AppFrame

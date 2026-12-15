@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthState, Permission, SessionUser } from '@/types';
@@ -19,35 +19,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => session.user,
     () => null,
   );
-  const isSignedIn = useSyncExternalStore(
+  const token = useSyncExternalStore(
     (listener) => session.subscribe(listener),
-    () => session.isSignedIn,
-    () => false,
+    () => session.token,
+    () => null,
   );
+  const isSignedIn = Boolean(token);
 
   const refresh = useCallback(async () => {
-    if (!session.isSignedIn) return;
+    if (!token || session.token !== token) return;
+    const generation = session.generation;
     try {
       const me = await authApi.me();
-      session.updateUser(me);
+      if (generation === session.generation) session.updateUser(me);
     } catch {
       /* A failed refresh keeps the last snapshot; a 401 has already cleared the session. */
     }
-  }, []);
+  }, [token]);
 
+  const previousToken = useRef(token);
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    // Sign-in already returned the current permissions. Recheck restored and switched accounts.
+    if (previousToken.current !== null) void refresh();
+    previousToken.current = token;
+    const recheck = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('admin-permission-changed', recheck);
+    return () => {
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('admin-permission-changed', recheck);
+    };
+  }, [refresh, token]);
 
   const signOut = useCallback(async () => {
+    if (session.token !== token) return;
     try {
       await authApi.signOut();
     } catch {
       /* The server may already consider us gone; the browser forgets either way. */
     }
-    session.clear();
+    if (session.token === token) session.clear();
     queryClient.clear();
-  }, [queryClient]);
+  }, [queryClient, token]);
 
   const value = useMemo<AuthState>(() => {
     const held = new Set<Permission>(user?.permissions ?? []);

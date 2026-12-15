@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Save, Trash2 } from 'lucide-react';
 import type { Permission } from '@/types';
-import { Badge, Button, Card, Field, PageHead, inputClassName } from '@/components/ui';
+import { Badge, Button, Card, Field, PageHead, inputClassName, selectClassName } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
@@ -25,6 +25,9 @@ export default function RoleEditorPage() {
   const queryClient = useQueryClient();
   const { can, user: me, refresh: refreshSession } = useAuth();
   const canEdit = can('roles.edit');
+  const [search, setSearch] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('');
+  const [scope, setScope] = useState('all');
 
   const existing = useQuery({
     queryKey: accessKeys.role(roleId),
@@ -40,51 +43,55 @@ export default function RoleEditorPage() {
     [existing.data, catalogueQuery.data],
   );
   const assignable = useMemo(() => new Set(catalogue.filter((c) => c.assignable).map((c) => c.key)), [catalogue]);
-  const actionsOf = useMemo(() => new Map(catalogue.map((c) => [c.key, c.myadmin_actions])), [catalogue]);
+  const fullOnly = useMemo(() => new Set(catalogue.filter(item => item.full_access_only !== false).map(item => item.key)), [catalogue]);
+  const allowFull = PERMISSIONS.every(item => can(item.key));
 
   const [name, setName] = useState('');
   const [fullAccess, setFullAccess] = useState(false);
   const [chosen, setChosen] = useState<Set<Permission>>(new Set());
   const [errors, setErrors] = useState<{ name?: string; form?: string }>({});
   const [dirty, setDirty] = useState(false);
+  const submitting = useRef(false);
+  const leaving = useRef(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   /* Seed the form once per loaded role. */
   useEffect(() => {
-    if (!role) return;
+    if (!role || dirty) return;
     setName(role.name);
     setFullAccess(role.full_access);
     setChosen(new Set(role.permissions));
     setDirty(false);
-  }, [role]);
+  }, [role, dirty]);
 
   useEffect(() => {
     document.title = `${isNew ? 'New role' : (role?.name ?? 'Role')} · SniffSpace Admin`;
   }, [isNew, role?.name]);
 
   /* Leaving with unsaved changes asks first. */
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
 
-  const isOwnRole = Boolean(role && me && role.id === me.role.id);
-  const readOnly = !canEdit || role?.access_type === 'exclude';
+  const isOwnRole = Boolean(role && me && String(role.id) === String(me.role.id));
+  const broader = role && (role.full_access ? !allowFull : role.permissions.some(key => !can(key)));
+  const readOnly = !canEdit || role?.access_type === 'exclude' || Boolean(broader);
 
-  const toggle = (key: Permission) => {
-    if (readOnly || fullAccess || !assignable.has(key)) return;
-    setChosen((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-    setDirty(true);
-  };
-  const toggleGroup = (group: string, on: boolean) => {
-    if (readOnly || fullAccess) return;
-    setChosen((prev) => {
-      const next = new Set(prev);
-      for (const p of PERMISSIONS.filter((x) => x.group === group && assignable.has(x.key))) {
-        if (on) next.add(p.key);
-        else next.delete(p.key);
+  const ownAccess = (key: Permission) => isOwnRole && (key === 'admins.view' || key === 'roles.edit');
+  const editable = (key: Permission) => !readOnly && !fullAccess && assignable.has(key) && can(key) && !ownAccess(key);
+  const checked = (key: Permission) => fullAccess || chosen.has(key);
+  const term = search.trim().toLowerCase();
+  const shown = PERMISSIONS.filter(item =>
+    (!moduleFilter || moduleFilter === item.group) &&
+    (!term || [item.group, item.label, item.key].some(label => label.toLowerCase().includes(term))) &&
+    (scope === 'all' || (scope === 'granted' && checked(item.key)) || (scope === 'available' && editable(item.key))
+      || (scope === 'sensitive' && item.sensitive)),
+  );
+  const select = (keys: Permission[], on: boolean) => {
+    if (readOnly || fullAccess || save.isPending) return;
+    setChosen(previous => {
+      const next = new Set(previous);
+      for (const key of keys.filter(editable)) {
+        if (on) next.add(key);
+        else next.delete(key);
       }
       return next;
     });
@@ -93,7 +100,7 @@ export default function RoleEditorPage() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const permissions = PERMISSIONS.map((p) => p.key).filter((k) => chosen.has(k));
+      const permissions = PERMISSIONS.map((p) => p.key).filter((k) => chosen.has(k) && assignable.has(k) && can(k));
       if (isNew) return accessApi.createRole({ name: name.trim(), permissions });
       return accessApi.updateRole(roleId, { name: name.trim(), full_access: fullAccess, ...(fullAccess ? {} : { permissions }) });
     },
@@ -101,56 +108,73 @@ export default function RoleEditorPage() {
   const remove = useMutation({ mutationFn: () => accessApi.deleteRole(roleId) });
 
   const submit = async () => {
+    if (submitting.current || readOnly || save.isPending || remove.isPending) return;
     const trimmed = name.trim();
     if (!trimmed) return setErrors({ name: 'Please enter a role name.' });
     if (trimmed.length < 2) return setErrors({ name: 'The role name needs at least 2 characters.' });
     if (!NAME_PATTERN.test(trimmed)) return setErrors({ name: "The role name can use letters, numbers, spaces and & ' ( ) . , / - only." });
     setErrors({});
+    submitting.current = true;
     try {
       const saved = await save.mutateAsync();
+      queryClient.setQueryData(accessKeys.role(saved.role.id), { role: saved.role, catalogue });
       setDirty(false);
-      await queryClient.invalidateQueries({ queryKey: accessKeys.roles });
-      await queryClient.invalidateQueries({ queryKey: accessKeys.adminsAll });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: accessKeys.roles, exact: true }),
+        queryClient.invalidateQueries({ queryKey: accessKeys.adminsAll }),
+      ]);
       if (isOwnRole) await refreshSession();
       toast.success(isNew ? `Role “${trimmed}” has been created.` : `Role “${trimmed}” has been saved.`);
-      if (isNew) navigate(`/roles/${saved.role.id}`, { replace: true });
+      if (isNew) {
+        leaving.current = true;
+        void navigate(`/roles/${saved.role.id}`, { replace: true });
+      }
     } catch (cause) {
       const type = cause instanceof ApiError ? cause.type : '';
       if (type === 'duplicate') setErrors({ name: messageOf(cause) });
       else setErrors({ form: messageOf(cause) });
+    } finally {
+      submitting.current = false;
     }
   };
 
   const doDelete = async () => {
+    if (submitting.current || readOnly || !role || isOwnRole || role.full_access || role.users) return;
+    submitting.current = true;
     try {
       await remove.mutateAsync();
       setDirty(false);
-      await queryClient.invalidateQueries({ queryKey: accessKeys.roles });
+      leaving.current = true;
+      await queryClient.invalidateQueries({ queryKey: accessKeys.roles, exact: true });
       toast.success(`Role “${role?.name}” has been deleted.`);
       navigate('/roles', { replace: true });
     } catch (cause) {
       setConfirmDelete(false);
       toast.error('The role was not deleted', messageOf(cause));
+    } finally {
+      submitting.current = false;
     }
   };
 
   if (!isNew && (!Number.isInteger(roleId) || roleId <= 0)) return <ErrorState error={new Error('That role does not exist.')} />;
+  if (isNew && catalogueQuery.error) return <ErrorState error={catalogueQuery.error} onRetry={() => void catalogueQuery.refetch()} />;
   if (existing.error) return <ErrorState error={existing.error} onRetry={() => void existing.refetch()} />;
   if ((!isNew && existing.isPending) || (isNew && catalogueQuery.isPending)) return <PawLoader label="Loading role…" />;
 
   const total = PERMISSIONS.length;
-  const count = fullAccess ? total : chosen.size;
+  const count = PERMISSIONS.filter(item => checked(item.key)).length;
+  const locked = save.isPending || remove.isPending;
 
   return (
     <>
       <PageHead
         title={isNew ? 'New role' : (role?.name ?? 'Role')}
-        subtitle={isNew ? 'Name the role and tick what it may do.' : `${count} of ${total} permissions`}
+        subtitle={isNew ? 'Name the role and choose what people can do.' : `${role?.users ?? 0} assigned · ${count} of ${total} permissions`}
         crumbs={[{ label: 'System' }, { label: 'Roles', to: '/roles' }, { label: isNew ? 'New role' : (role?.name ?? '') }]}
-        aside={role?.full_access ? <Badge tone="brand">Full access</Badge> : undefined}
+        aside={readOnly ? <Badge>View only</Badge> : fullAccess ? <Badge tone="brand">Full access</Badge> : undefined}
         actions={
-          canEdit && !isNew && role && !role.full_access ? (
-            <Button variant="ghost" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
+          !readOnly && !isNew && !isOwnRole && role && !role.full_access && !role.users ? (
+            <Button variant="ghost" disabled={locked} icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
               Delete role
             </Button>
           ) : undefined
@@ -163,9 +187,10 @@ export default function RoleEditorPage() {
         </p>
       ) : null}
       {role?.access_type === 'exclude' ? (
-        <p className={styles.note}>This role uses an exclude list, which only the old admin can edit. You can still view it here.</p>
+        <p className={styles.note}>This role has custom access rules. You can review its permissions here.</p>
       ) : null}
-      {isOwnRole ? <p className={styles.note}>This is your own role. You cannot remove “Change what each role may do” from it.</p> : null}
+      {broader && <p className={styles.note}>This role has more access than yours. Ask a full-access administrator to change it.</p>}
+      {isOwnRole && !readOnly && <p className={styles.note}>This is your role. Access to admin users and role editing stays on so you can return here.</p>}
 
       <Card title="Role details">
         <div className={styles.detailsGrid}>
@@ -176,7 +201,7 @@ export default function RoleEditorPage() {
                 className={inputClassName}
                 value={name}
                 maxLength={100}
-                disabled={readOnly}
+                disabled={readOnly || locked}
                 onChange={(e) => {
                   setName(e.target.value);
                   setDirty(true);
@@ -186,66 +211,87 @@ export default function RoleEditorPage() {
               />
             )}
           </Field>
-          {!isNew ? (
+          {!isNew && (allowFull || fullAccess) ? (
             <label className={styles.switchRow} htmlFor="role-full-access">
               <input
                 id="role-full-access"
                 type="checkbox"
                 aria-label="Full access"
                 checked={fullAccess}
-                disabled={readOnly}
+                disabled={readOnly || locked}
                 onChange={(e) => {
+                  if (scope === 'available') setScope('all');
+                  if (!e.target.checked) setChosen(new Set([...chosen].filter(key => assignable.has(key) && can(key))));
                   setFullAccess(e.target.checked);
                   setDirty(true);
                 }}
               />
               <span>
                 <strong>Full access</strong>
-                <span className="text-muted"> — every permission, including new ones the old admin never had.</span>
+                <span className="text-muted"> includes every current and future permission.</span>
               </span>
             </label>
           ) : null}
         </div>
       </Card>
 
+      <section className={styles.permissionTools} aria-label="Filter permissions">
+        <label>Find a permission
+          <input type="search" className={inputClassName} maxLength={100} value={search}
+            placeholder="Try Dogs or Export" onChange={e => setSearch(e.target.value)} />
+        </label>
+        <label>Module
+          <select className={selectClassName} value={moduleFilter} onChange={e => setModuleFilter(e.target.value)}>
+            <option value="">All modules</option>
+            {PERMISSION_GROUPS.map(group => <option key={group}>{group}</option>)}
+          </select>
+        </label>
+        <label>Show
+          <select className={selectClassName} value={scope} onChange={e => setScope(e.target.value)}>
+            <option value="all">All permissions</option>
+            <option value="granted">Granted</option>
+            {!readOnly && !fullAccess && <option value="available">Can be changed</option>}
+            <option value="sensitive">Sensitive</option>
+          </select>
+        </label>
+        <Button variant="ghost" onClick={() => { setModuleFilter(''); setScope('all'); setSearch(''); }}>Reset filters</Button>
+      </section>
+      <p className={styles.results} role="status">
+        {shown.length ? `Showing ${shown.length} of ${total} permissions · ${count} granted` : 'No matching permissions. Try another search or reset the filters.'}
+      </p>
       <div className={styles.matrix}>
-        {PERMISSION_GROUPS.map((group) => {
-          const items = PERMISSIONS.filter((p) => p.group === group);
-          const groupAssignable = items.filter((p) => assignable.has(p.key));
-          const allOn = groupAssignable.length > 0 && groupAssignable.every((p) => fullAccess || chosen.has(p.key));
+        {PERMISSION_GROUPS.map(group => {
+          const items = shown.filter(item => item.group === group);
+          if (!items.length) return null;
+          const available = items.map(item => item.key).filter(editable);
+          const allOn = available.every(checked);
+          const granted = items.filter(item => checked(item.key)).length;
+          const verb = allOn ? 'Clear' : 'Select';
           return (
-            <Card
-              key={group}
-              title={group}
-              actions={
-                !readOnly && !fullAccess && groupAssignable.length ? (
-                  <Button size="sm" variant="ghost" onClick={() => toggleGroup(group, !allOn)}>
-                    {allOn ? 'Clear all' : 'Select all'}
-                  </Button>
-                ) : undefined
-              }
-            >
+            <Card key={group} title={group} description={`${granted} of ${items.length} granted`}
+              actions={available.length > 0 && (
+                <Button size="sm" variant="ghost" disabled={locked} aria-label={verb + ' shown in ' + group}
+                  onClick={() => select(available, !allOn)}>
+                  {verb} shown
+                </Button>
+              )}>
               <ul className={styles.permList}>
-                {items.map((p) => {
-                  const isAssignable = assignable.has(p.key);
-                  const checked = fullAccess || chosen.has(p.key);
-                  const locked = readOnly || fullAccess || !isAssignable;
-                  const actions = actionsOf.get(p.key) ?? [];
+                {items.map(item => {
+                  const on = checked(item.key);
+                  const enabled = editable(item.key);
+                  const reason = ownAccess(item.key) ? 'Required for your role'
+                    : !assignable.has(item.key) && !on ? fullOnly.has(item.key) ? 'Full-access roles only' : 'Unavailable in this admin'
+                    : !can(item.key) && !readOnly ? 'Outside your role' : '';
                   return (
-                    <li key={p.key}>
-                      <label className={`${styles.perm} ${locked ? styles.permLocked : ''}`}>
-                        <input type="checkbox" checked={checked} disabled={locked} onChange={() => toggle(p.key)} />
+                    <li key={item.key}>
+                      <label className={styles.perm} data-checked={on} data-locked={!enabled}>
+                        <input type="checkbox" checked={on} disabled={!enabled || locked}
+                          onChange={e => select([item.key], e.target.checked)} />
                         <span className={styles.permText}>
-                          <span className={styles.permLabel}>
-                            {p.label}
-                            {p.sensitive ? <Badge tone="warning">Sensitive</Badge> : null}
-                            {!isAssignable ? (
-                              <span className={styles.permOnly} title="The old admin has no matching action, so only full-access roles can hold this.">
-                                <Lock size={12} aria-hidden="true" /> Full-access roles only
-                              </span>
-                            ) : null}
+                          <span className={styles.permLabel}>{item.label}
+                            {item.sensitive && <Badge tone="warning">Sensitive</Badge>}
                           </span>
-                          {actions.length ? <span className={styles.permActions}>Old admin: {actions.map((a) => a.split('/')[1]).join(', ')}</span> : null}
+                          {reason && <span className={styles.permOnly}><Lock size={12} aria-hidden="true" />{reason}</span>}
                         </span>
                       </label>
                     </li>
@@ -256,10 +302,9 @@ export default function RoleEditorPage() {
           );
         })}
       </div>
-
       {canEdit && !readOnly ? (
         <div className={styles.stickyFooter}>
-          <span className="text-muted">{dirty ? 'You have unsaved changes.' : 'All changes saved.'}</span>
+          <span className="text-muted">{dirty ? 'You have unsaved changes.' : isNew ? 'New role' : 'All changes saved.'}</span>
           <Button onClick={() => navigate('/roles')} disabled={save.isPending}>
             Cancel
           </Button>
@@ -273,7 +318,7 @@ export default function RoleEditorPage() {
         open={confirmDelete}
         tone="danger"
         title="Delete this role?"
-        message={`“${role?.name}” will be removed from both admins. Roles that people still hold cannot be deleted.`}
+        message={`Delete “${role?.name}”? You can only delete a role when nobody is assigned to it.`}
         confirmLabel="Delete role"
         busy={remove.isPending}
         onCancel={() => setConfirmDelete(false)}

@@ -31,20 +31,17 @@ afterEach(() => {
 });
 
 describe('The SniffSpace logo at the top', () => {
-  /* Owner, 26 Nov 2026: "logo ke baju mese admin nikal do" - the logo stands alone, no "Admin" tag beside it. */
-  it('the sidebar opens with the logo alone - no Admin tag beside it - linking to the dashboard', () => {
+  it('links the expanded client wordmark to the dashboard with its visible name', () => {
     mount(<Sidebar collapsed={false} onCollapse={() => {}} mobileOpen={false} onMobileClose={() => {}} />);
-    const home = screen.getByRole('link', { name: 'SniffSpace Admin - dashboard' });
+    const home = screen.getByRole('link', { name: 'SniffSpace Admin panel' });
     expect(home).toHaveAttribute('href', '/');
-    expect(within(home).queryByText('Admin')).toBeNull();
-    expect(home.textContent).toBe('');
-    expect(home.querySelector('img')?.getAttribute('src')).toMatch(/sniffspace-logo/);
+    expect(home).toHaveTextContent('SniffSpace Admin panel');
   });
 
-  it('the narrow rail keeps the paw (the logo cannot be read at 72 px), still linking home', () => {
+  it('the narrow rail keeps the compact brand mark and links home', () => {
     mount(<Sidebar collapsed onCollapse={() => {}} mobileOpen={false} onMobileClose={() => {}} />);
     const home = screen.getByRole('link', { name: 'SniffSpace Admin - dashboard' });
-    expect(home.querySelector('img')?.getAttribute('src')).not.toMatch(/sniffspace-logo/);
+    expect(home.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
     expect(within(home).queryByText('Admin')).toBeNull();
   });
 

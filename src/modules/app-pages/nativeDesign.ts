@@ -1,3 +1,4 @@
+import { buttonFields, youtubeId } from './editorUrls';
 import type { AppPage, AppPageSection } from './api';
 import { isList, type Value, type Values } from './pageParts';
 import { wordsOf, withoutIds } from './listOps';
@@ -53,17 +54,40 @@ export interface LayoutFile { format:'sniffspace-layout';version:1;name:string;s
 export const freshId = () => 'b_'+crypto.randomUUID().replaceAll('-','').slice(0,18);
 export const cloneLayers = (nodes:Layer[]):Layer[] => nodes.map(node=>({...structuredClone(node),id:freshId(),...(node.blocks ? {blocks:cloneLayers(node.blocks)} : {})}));
 
-/** Reads the active design or derives an ordered layer for every existing section. */
-export function designOf(page:AppPage,value:unknown):Design {
-  if(typeof value==='string' && value)try{const d=JSON.parse(value);if(d?.version===1 && Array.isArray(d.order) && Array.isArray(d.blocks) && d.names && d.styles && Array.isArray(d.hidden))return d;}catch{/* The original page stays available. */}
-  return {version:1,order:page.sections.map(s=>s.id),blocks:[],names:{},styles:{},hidden:[]};
+/**
+ * Restores the saved layout and identifies legacy pages with an implicit original body.
+ *
+ * @param page - Current page and its built-in sections.
+ * @param value - Serialised layout supplied by the page manager.
+ * @returns The saved layer order, or the initial order for this page.
+ */
+export function designOf(page: AppPage, value: unknown): Design {
+  const singleBody = !page.sections.length && ['not_found', 'sitemap', 'subscription_success'].includes(page.key);
+  if (typeof value === 'string' && value) {
+    try {
+      const saved = JSON.parse(value);
+      if (saved?.version === 1 && Array.isArray(saved.order) && Array.isArray(saved.blocks) &&
+          saved.names && saved.styles && Array.isArray(saved.hidden)) {
+        return singleBody && !saved.order.includes('page_body')
+          ? {...saved, order:['page_body', ...saved.order]} : saved;
+      }
+    } catch {
+      // A malformed draft must still leave the original page available.
+    }
+  }
+  const order = singleBody ? ['page_body'] : page.sections.map(section => section.id);
+  return {version:1, order, blocks:[], names:{}, styles:{}, hidden:[]};
 }
 export function layerName(node:Layer):string {const label=String(node.advanced?.label || node.props?.text || node.type.replaceAll('_',' '));
+  if (node.type === 'home_feed' && !node.advanced?.label) return String(node.props?.source || 'Live homepage section');
+  if (node.type === 'news_list' && !node.advanced?.label) return 'Blog articles';
   if(node.type==='section' && ['Text left, image right','Image left, text right'].includes(label) && node.blocks?.some(child=>child.type==='columns'))return 'Image and text';
   return label.charAt(0).toUpperCase()+label.slice(1);}
 /** Makes a usable block with visible initial content, ready to edit on the canvas. */
 export function makeLayer(type:string,holds=false):Layer {
   const starter:Record<string,Record<string,unknown>>={
+    home_feed: { source: 'Latest spaces', show_title: true, show_cta: true, show_subtitle: true },
+    news_list:{show_title:true,show_cta:true},
     heading:{text:'New heading',level:2},text:{text:'Add your text here.'},rich_text:{html:'<p>Add your paragraph here.</p>'},
     picture:{src:'about-myth.webp',alt:'A dog exploring a Sniffspace'},button:{label:'Learn more',href:'/about-us'},link:{text:'Learn more',href:'/about-us'},
     table:{header:true,rows:[{cells:['Feature','Details']},{cells:['Item','Description']}]},
@@ -73,25 +97,79 @@ export function makeLayer(type:string,holds=false):Layer {
 }
 const sectionFor=(name:string,blocks:Layer[]):Layer=>({...makeLayer('section'),advanced:{label:name},blocks});
 
-/** Converts an original page section into a portable layout using visitor assets and editable content. */
-export function portableSection(section:AppPageSection,values:Values):Layer {
+const homeFeeds = new Map([
+  ['latest_spaces_section/space_cards', 'Latest spaces'],
+  ['locations_section/location_cards', 'Locations'],
+  ['activity_section/activity_cards', 'Activities'],
+  ['stats_section/metric_cards', 'Statistics'],
+  ['testimonials_section/testimonial_tabs', 'Testimonials'],
+  ['faq_section/faq_tabs', 'FAQs'],
+]);
+
+/**
+ * Keeps public collections connected to their source and exports static sections as blocks.
+ * @param section - The original section and its approved field paths.
+ * @param values - Unsaved editor values.
+ * @param hiddenFields - Hidden elements in the source design.
+ * @returns A portable section of independently addressable blocks.
+ */
+export function portableSection(section:AppPageSection,values:Values,hiddenFields: string[] = []):Layer {
+  const source = homeFeeds.get(section.id + '/' + section.type);
+  if (source) {
+    const root = 'sections/' + section.id + '/data/';
+    const wording = (key: string) => {
+      const value = values[root + key];
+      return typeof value === 'string' ? wordsOf(value) : '';
+    };
+    const shown = (key: string) => !hiddenFields.includes(root + key) && values[root + key] !== '';
+    const props = {
+      source, title: wording('title'), show_title: shown('title'),
+      ...(source === 'Latest spaces' && { cta_label: wording('cta/label'), show_cta: shown('cta') && shown('cta/label') }),
+      ...(source === 'Testimonials' && { subtitle: wording('subtitle'), show_subtitle: shown('subtitle') }),
+      ...((source === 'Testimonials' || source === 'FAQs') && {
+        guest_label: wording('tabs/0/label'), host_label: wording('tabs/1/label'),
+      }),
+    };
+    return sectionFor(section.label, [{ ...makeLayer('home_feed'), props }]);
+  }
+  if (section.id === 'blog_section' || section.type === 'article_cards') {
+    const root = 'sections/' + section.id + '/data/';
+    const title = values[root + 'title'];
+    const cta = values[root + 'cta/label'];
+    const props = {
+      ...(typeof title === 'string' && title.trim() ? { title: wordsOf(title) } : {}),
+      ...(typeof cta === 'string' && cta.trim() ? { cta_label: wordsOf(cta) } : {}),
+      show_title: !hiddenFields.includes(root + 'title') && title !== '',
+      show_cta: !hiddenFields.includes(root + 'cta') && !hiddenFields.includes(root + 'cta/label') && cta !== '',
+    };
+    return sectionFor(section.label, [{ ...makeLayer('news_list'), props }]);
+  }
+  const hidden = new Set(hiddenFields);
+  const visible = (path: string) => !hidden.has(path);
+  const bannerKey = ['web_background_image', 'desktop_background_image', 'background_image', 'mobile_background_image']
+    .map(key => section.fields.find(field => field.kind === 'picture' && field.path.endsWith('/' + key)
+      && visible(field.path) && values[field.path])?.path).find(Boolean);
   const makeText=(v:unknown,heading=false):Layer[]=>{
     if(typeof v!=='string' || !v.trim())return [];
     return [{id:freshId(),v:1,type:heading?'heading':'rich_text',props:heading?{text:wordsOf(v),level:2}:{html:v}}];
   };
   const image=(src:unknown,alt:unknown):Layer[]=>typeof src==='string'&&src ? [{id:freshId(),type:'picture',v:1,props:{src,alt:typeof alt==='string'&&alt ? wordsOf(alt):section.label}}]:[];
-  const children:Layer[]=[];
+  const hostHeading = section.id.replace(/_section$/, '');
+  const headingPath = 'sections/headings_section/data/' + hostHeading;
+  const children: Layer[] = visible(headingPath) ? makeText(values[headingPath], true) : [];
   const links = new Map<string, Layer>();
   const paired = new Set<string>();
   for (const field of section.fields) {
-    if (field.kind !== 'link') continue;
-    const target = values[field.path];
+    if (field.kind !== 'link' || !visible(field.path)) continue;
+    const current = values[field.path];
+    const target = !current && field.path.endsWith('/button_url') ? '/create-account' : current;
     if (typeof target !== 'string' || !target.trim()) continue;
     const parent = field.path.substring(0, field.path.lastIndexOf('/') + 1);
     const key = field.path.slice(parent.length);
     const prefix = key.replace(/(?:url|href|route|link)$/, '');
-    const labelPath = [prefix + 'label', prefix + 'text', 'button_label', 'button_text', 'label', 'text']
-      .map(name => parent + name).find(path => typeof values[path] === 'string' && values[path]);
+    const related = buttonFields(section, field);
+    const labelPath = (related.length > 1 ? related[0]?.path : undefined) ?? [prefix + 'label', prefix + 'text', 'button_label', 'button_text', 'label', 'text']
+      .map(name => parent + name).find(path => visible(path) && typeof values[path] === 'string' && values[path]);
     const label = labelPath ? wordsOf(String(values[labelPath])) : field.label || target;
     links.set(field.path, label.length <= 80 ? { ...makeLayer('button'), props: { label, href: target } }
       : { ...makeLayer('link'), props: { text: label, href: target } });
@@ -99,11 +177,14 @@ export function portableSection(section:AppPageSection,values:Values):Layer {
   }
   for(const f of section.fields) {
     const val=values[f.path];const key=f.path.split('/').pop() || '';
+    if (!visible(f.path)) continue;
     if(!isList(f)){
       if(paired.has(f.path))continue;
       const link=links.get(f.path);
       if(link){children.push(link);continue;}
-      if(f.kind==='picture') {if(!/mobile|tablet|web_background/.test(key))children.push(...image(val,section.heading));}
+      if (f.kind === 'picture') {
+        if (!/(?:^|_)background_image$/.test(key) || f.path === bannerKey) children.push(...image(val, section.heading));
+      }
       else if(f.kind==='text'&&!/alt|image_title/.test(key))children.push(...makeText(val,['title','heading','kicker'].includes(key)));
       continue;
     }
@@ -119,44 +200,75 @@ export function portableSection(section:AppPageSection,values:Values):Layer {
         else if(Array.isArray(row.items))children.push(...row.items.flatMap(item=>makeText(item?.html)));
         continue;
       }
-      const pictures=image(row.image ?? row.picture,row.image_alt ?? row.title);
-      const text=makeText(row.title ?? row.name,true);
+      const rowPath = f.path + '/' + i;
+      if (!visible(rowPath)) continue;
+      const pictures: Layer[] = [];
+      const video = visible(rowPath + '/youtube_url') && youtubeId(row.youtube_url);
+      if (video) pictures.push({ ...makeLayer('video'), props: { source: 'youtube', video_id: video, title: String(row.title || 'Host video').slice(0, 150) } });
+      const pictureKeys = new Set((f.keys ?? []).filter(spec => spec.kind === 'picture').map(spec => spec.key));
+      if (!pictureKeys.size) pictureKeys.add(row.image ? 'image' : 'picture');
+      for (const name of pictureKeys) {
+        if (visible(rowPath + '/' + name)) pictures.push(...image(row[name], row[name + '_alt'] ?? row.image_alt ?? row.title));
+      }
+      const heading = visible(rowPath + '/title') ? row.title : undefined;
+      const text = makeText(heading ?? (visible(rowPath + '/name') ? row.name : undefined),true);
       for(const spec of f.keys || []){
-        if(['title','name'].includes(spec.key) || /alt|image_title/.test(spec.key))continue;
+        if (!visible(rowPath + '/' + spec.key) || ['title','name'].includes(spec.key) || /(?:^|_)alt$|image_title/.test(spec.key)) continue;
         const value=row[spec.key];
-        if(spec.kind==='text')text.push(...makeText(value));
+        if (spec.kind === 'link' && spec.key === 'route' && typeof value === 'string' && value && typeof row.label === 'string' && visible(rowPath + '/label')) {
+          text.push({...makeLayer('button'),props:{label:row.label,href:value}});
+        }
+        if (spec.kind === 'text' && !(spec.key === 'label' && row.route)) text.push(...makeText(value));
         if(spec.kind==='paragraphs' && Array.isArray(value))text.push(...value.flatMap(v=>makeText(v)));
       }
       const box={...makeLayer('box',true),blocks:text};
       if(key==='rows' && pictures.length)rows.push({...makeLayer('columns',true),props:{count:2,image_position:row.image_position ?? (i%2?'right':'left')},blocks:[...pictures,box]});
       else rows.push({...box,blocks:[...pictures,...text]});
     }
-    if(key==='cards' && rows.length)children.push({...makeLayer('grid',true),props:{columns:2},blocks:rows});else children.push(...rows);
+    const columns = section.type === 'video_cards' ? 4 : section.type === 'interest_cards' ? 3 : key === 'cards' ? 2 : 1;
+    if (columns > 1 && rows.length) children.push({...makeLayer('grid',true),props:{columns},blocks:rows});
+    else children.push(...rows);
   }
   return sectionFor(section.label,children);
 }
+/**
+ * Captures the visible contents of a layout, including original sections placed inside boxes.
+ *
+ * @param page - The source page.
+ * @param values - Current editable fields.
+ * @param design - Layer names, visibility, styles and placements.
+ * @param node - The section or nested block to preserve.
+ * @param fresh - Give each node a new identity for duplication on the same page.
+ * @returns A self-contained copy that has no dependency on the original placement.
+ */
+export function materialiseLayer(page: AppPage, values: Values, design: Design, node: Layer, fresh = false): Layer {
+  const { blocks, ...fields } = node;
+  const copy: Layer = structuredClone(fields);
+  if (fresh) copy.id = freshId();
+  const label = design.names[node.id];
+  const style = design.styles[node.id];
+  if (label) copy.advanced = { ...copy.advanced, label };
+  if (style) copy.style = { ...copy.style, ...structuredClone(style) };
+  const originalId = design.slots?.[node.id];
+  if (!blocks && !originalId) return copy;
+  const source = originalId && page.sections.find(section => section.id === originalId);
+  const contents = source && !design.hidden.includes(source.id) && values[source.switch.path] !== false
+    ? portableSection(source, values, design.hiddenFields).blocks ?? [] : [];
+  copy.blocks = [...contents, ...(blocks ?? []).map(child => materialiseLayer(page, values, design, child, fresh))];
+  return copy;
+}
+
 export function exportDesign(page:AppPage,values:Values,d:Design,name:string,only?:string):LayoutFile {
   const fields=Object.fromEntries(Object.entries(values).filter(([k])=>k!==DESIGN_PATH).map(([k,v])=>[k,Array.isArray(v)?withoutIds(v):v]));
   const sections:Layer[]=[];
   const placed = new Set(Object.values(d.slots ?? {}));
-  const materialise = (node: Layer): Layer => {
-    const copy = structuredClone(node);
-    if (!node.blocks) return copy;
-    const originalId = d.slots?.[node.id];
-    const source = page.sections.find(section => section.id === originalId);
-    const contents = source && !d.hidden.includes(source.id) && values[source.switch.path] !== false ? portableSection(source, values).blocks ?? [] : [];
-    copy.blocks = [...contents, ...node.blocks.map(materialise)];
-    return copy;
-  };
   for(const id of only ? [only] : d.order){
     if(d.hidden.includes(id) || (!only && placed.has(id)))continue;
     const original=page.sections.find(s=>s.id===id);
     if(original && values[original.switch.path]===false)continue;
-    const node=original ? portableSection(original,values):findLayer(d.blocks,id);
+    const node=original ? portableSection(original,values,d.hiddenFields):findLayer(d.blocks,id);
     if(!node)continue;
-    const layer=materialise(node);
-    if(d.names[id])layer.advanced={...layer.advanced,label:d.names[id]};
-    if(d.styles[id])layer.style={...layer.style,...d.styles[id]};
+    const layer = materialiseLayer(page, values, d, node);
     sections.push(layer.type==='section'||layer.type==='saved_section'?layer:sectionFor(layerName(layer),[layer]));
   }
   return {format:'sniffspace-layout',version:1,name,sections,...(!only?{native:{key:page.key,design:d,fields}}:{})};
@@ -196,7 +308,7 @@ export function placeOriginal(design: Design, id: string, label: string, destina
  * @returns A design that keeps the original available for restoration.
  */
 export function convertOriginal(design: Design, section: AppPageSection, values: Values): Design {
-  const copy = portableSection(section, values);
+  const copy = portableSection(section, values, design.hiddenFields);
   if (!copy.blocks?.length) return design;
   copy.advanced = { ...copy.advanced, label: design.names[section.id] || section.label };
   if (design.styles[section.id]) copy.style = design.styles[section.id];

@@ -70,8 +70,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 34px;
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-pill);
@@ -95,11 +95,12 @@
 }
 .viewport {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   background: var(--color-bg-surface);
 }
 .viewport iframe {
   display: block;
+  max-width: none;
   border: 0;
   transform-origin: 0 0;
   background: var(--color-bg-surface);
@@ -152,6 +153,7 @@
     background-position: -100% 0;
   }
 }
+.window[data-device='phone'] .openLabel { display: none; }
 @media (max-width: 640px) {
   .openLabel {
     display: none;
@@ -162,3 +164,8 @@
     animation: none;
   }
 }
+
+.window[data-live='true'] .bar { padding-block: 0; gap: var(--space-1); background: var(--color-bg-surface); }
+.window[data-live='true'] .dots { display: none; }
+.window[data-live='true'] .address { padding-inline: var(--space-1); background: none; border: none; }
+.window[data-live='true'] .barButton { padding-inline: var(--space-1); }

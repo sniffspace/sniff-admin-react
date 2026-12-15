@@ -3,12 +3,13 @@
 // that each distribution remains understandable without relying on colour alone. Counts appear
 // its own - each slice is named and counted in the list beside it.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/context/AuthContext';
 import { session } from '@/lib/session';
-import DashboardPage from '@/modules/dashboard/DashboardPage';
+import DashboardReports from '@/modules/dashboard/DashboardReports';
+import type { DashboardSummary, IncomeYear } from '@/modules/dashboard/api';
 
 /* Recharts measures its box; jsdom has none. The chart chunk is loaded up front as
    well, so a test never waits on its first compile - and that compile is given room,
@@ -23,7 +24,7 @@ beforeAll(async () => {
   } as unknown as typeof ResizeObserver;
 }, 120_000);
 
-const SUMMARY = {
+const SUMMARY: DashboardSummary = {
   filter_options: {"periods": [{"value": "this_month", "label": "This month"}, {"value": "last_month", "label": "Last month"}, {"value": "last_30_days", "label": "Last 30 days"}, {"value": "this_year", "label": "This year"}, {"value": "custom", "label": "Custom dates"}], "states": [{"value": "NSW", "label": "New South Wales"}, {"value": "VIC", "label": "Victoria"}]},
   filters: { period: 'this_month', from: '2026-12-01', to: '2026-12-04', state: null },
   compared_with: { from: '2026-11-01', to: '2026-11-30' },
@@ -123,7 +124,7 @@ const SUMMARY = {
   errors: {},
 };
 
-const INCOME = {
+const INCOME: IncomeYear = {
   scope_label: '2026',
   chart_months: [{ label: 'Mar', month: 3, bookings: 4, commission_cents: 2000, sales_cents: 10000, average_cents: 2500, commission_share: 20 }],
   year_options: [2026, 2025, 2024],
@@ -137,39 +138,33 @@ const INCOME = {
     commission_cents: i === 2 ? 2000 : 0,
     sales_cents: i === 2 ? 10000 : 0,
   })),
-  booking_trend: null,
   totals: { bookings: 4, commission_cents: 2000, sales_cents: 10000 },
   generated_at: new Date().toISOString(),
   cached: false,
 };
 
 beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input), 'http://localhost');
-      const path = url.pathname.replace(/^\/api/, '');
-      /* The page also loads the activity map; it is answered empty, so these tests stay about the charts. */
-      const data =
-        path === '/dashboard/options' ? SUMMARY.filter_options : path === '/dashboard/income' ? INCOME : path === '/dashboard' ? SUMMARY : path === '/dashboard/map' ? { layers: [] } : {};
-      return new Response(JSON.stringify({ success: '1', message: 'ok', type: 'ok', data }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }),
-  );
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(
+    JSON.stringify({ success: '1', message: 'ok', type: 'ok', data: session.user }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  )));
 });
-
 afterEach(() => {
   vi.unstubAllGlobals();
-  session.clear();
+  act(() => session.clear());
 });
 
-function mount() {
+/**
+ * Renders preloaded historical chart data without navigating to the dashboard.
+ *
+ * @param income - Annual chart totals and their monthly breakdown.
+ * @returns The standalone charts.
+ */
+function mount(income = INCOME) {
   session.set('tok', {
     id: 1, name: 'Admin Owner', email: 'o@x', role: { id: 1, name: 'Administrator' }, permissions: ['dashboard.view'], avatar: 'AO',
   });
-  const router = createMemoryRouter([{ path: '/', element: <DashboardPage /> }], { initialEntries: ['/'] });
+  const router = createMemoryRouter([{ path: '/', element: <DashboardReports dashboard={SUMMARY} income={income} changeYear={vi.fn()} /> }], { initialEntries: ['/'] });
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthProvider>
@@ -182,7 +177,7 @@ function mount() {
 it('names and counts every slice, and renders each share sent by Node', async () => {
   mount();
   /* The chart library is its own chunk; the first test to need it waits for the load. */
-  const customers = await screen.findByRole('list', { name: 'Customers' }, { timeout: 20_000 });
+  const customers = await screen.findByRole('list', { name: 'Users' }, { timeout: 20_000 });
   expect(within(customers).getByText('Verified')).toBeInTheDocument();
   expect(within(customers).getByText('750')).toBeInTheDocument();
   expect(within(customers).getByText('75%')).toBeInTheDocument();
@@ -211,21 +206,8 @@ it('offers the period-on-period money chart and both yearly money lines', async 
 });
 
 it('says plainly when a year has no completed bookings, instead of drawing a flat line', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input), 'http://localhost');
-      const path = url.pathname.replace(/^\/api/, '');
-      const empty = { ...INCOME, totals: { bookings: 0, commission_cents: 0, sales_cents: 0 }, chart_months: [], months: INCOME.months.map((m) => ({ ...m, bookings: 0, commission_cents: 0, sales_cents: 0 })) };
-      const data =
-        path === '/dashboard/options' ? SUMMARY.filter_options : path === '/dashboard/income' ? empty : path === '/dashboard' ? SUMMARY : path === '/dashboard/map' ? { layers: [] } : {};
-      return new Response(JSON.stringify({ success: '1', message: 'ok', type: 'ok', data }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }),
-  );
-  mount();
+  mount({ ...INCOME, totals: { bookings: 0, commission_cents: 0, sales_cents: 0 },
+    chart_months: [], months: INCOME.months?.map(m => ({ ...m, bookings: 0, commission_cents: 0, sales_cents: 0 })) ?? [] });
   expect(await screen.findByText('Commission share of sales 2026')).toBeInTheDocument();
   expect((await screen.findAllByText('No completed bookings in this period.')).length).toBeGreaterThanOrEqual(2);
 });

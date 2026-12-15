@@ -26,7 +26,7 @@ const EDGE = 8;
  */
 export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}` }: { rowId: Id; items: RowMenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; maxHeight: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
 
@@ -42,20 +42,26 @@ export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}
     const height = menuRef.current?.offsetHeight ?? 0;
     const width = menuRef.current?.offsetWidth ?? 0;
     const right = Math.max(EDGE, Math.min(window.innerWidth - rect.right, window.innerWidth - width - EDGE));
-    const roomBelow = window.innerHeight - rect.bottom - EDGE;
-    if (height && roomBelow < height + MENU_GAP && rect.top > roomBelow) setPlace({ bottom: window.innerHeight - rect.top + MENU_GAP, right });
-    else setPlace({ top: rect.bottom + MENU_GAP, right });
+    const roomAbove = rect.top - MENU_GAP - EDGE;
+    const roomBelow = window.innerHeight - rect.bottom - MENU_GAP - EDGE;
+    if (height > roomBelow && roomAbove > roomBelow) {
+      setPlace({ bottom: window.innerHeight - rect.top + MENU_GAP, right, maxHeight: roomAbove });
+    } else {
+      setPlace({ top: rect.bottom + MENU_GAP, right, maxHeight: roomBelow });
+    }
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    /* Chrome will not focus a menu while its initial measurement is hidden. */
+    if (!open || !place) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close(true);
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (event.key === 'Escape' || event.key === 'Tab') close(true);
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         const list = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
         const at = list.indexOf(document.activeElement as HTMLElement);
-        const next = event.key === 'ArrowDown' ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1
+          : event.key === 'ArrowDown' ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
         list[next]?.focus();
         event.preventDefault();
       }
@@ -78,7 +84,7 @@ export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}
       window.removeEventListener('scroll', onMove, true);
       window.removeEventListener('resize', onMove);
     };
-  }, [open]);
+  }, [open, place]);
 
   if (!items.length) return null;
 
@@ -105,7 +111,11 @@ export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}
               className={styles.menu}
               role="menu"
               aria-label={label}
-              style={{ position: 'fixed', top: place?.top, bottom: place?.bottom, right: place?.right ?? 0, visibility: place ? 'visible' : 'hidden' }}
+              style={{
+                position: 'fixed', top: place?.top, bottom: place?.bottom, right: place?.right ?? 0,
+                maxHeight: place?.maxHeight, overflowY: 'auto', overscrollBehavior: 'contain',
+                maxWidth: 'calc(100vw - 16px)', visibility: place ? 'visible' : 'hidden',
+              }}
             >
               {items.map((item) => (
                 <li key={item.key} role="none">

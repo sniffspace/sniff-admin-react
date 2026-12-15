@@ -35,6 +35,7 @@ const GuestBookingsPage = lazy(() => import('./bookings/GuestBookingsPage'));
 const HostPayoutsPage = lazy(() => import('./finance/HostPayoutsPage'));
 const HostPayoutDetailPage = lazy(() => import('./finance/HostPayoutDetailPage'));
 const HostCompletedPaymentsPage = lazy(() => import('./finance/HostCompletedPaymentsPage'));
+const SSBankPage = lazy(() => import('./finance/SSBankPage'));
 const TransactionsPage = lazy(() => import('./finance/TransactionsPage'));
 const GiftCardsPage = lazy(() => import('./gift-cards/GiftCardsPage'));
 const GiftCardDetailPage = lazy(() => import('./gift-cards/GiftCardDetailPage'));
@@ -90,6 +91,7 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'finance/payouts/:hostId', Component: HostPayoutDetailPage },
   { path: 'finance/payouts/completed', Component: HostCompletedPaymentsPage },
   { path: 'finance/payouts/completed/:hostId', Component: HostPayoutDetailPage },
+  { path: 'finance/ss-bank', Component: SSBankPage },
   { path: 'finance/transactions', Component: TransactionsPage },
   /* SniffBank (Customer wallets, one guest's wallet, the banking explorer) is switched off for now - owner, 26 Nov
      2026. Its pages stay in ./finance/ (SniffBankPage, GuestWalletPage, BankingExplorerPage); add their four routes

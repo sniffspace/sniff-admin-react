@@ -82,7 +82,7 @@ export const LayerSection = memo(function LayerSection({ section, values, proble
           <Chevron size={16} aria-hidden="true" />
         </button>
         <button type="button" className={styles.layer} aria-current={picked?.kind === 'section' ? 'true' : undefined} onClick={() => onSelect({ kind: 'section', section: section.id })}>
-          <span className={styles.layerText}>{section.label}</span>
+          <span className={styles.layerText} title={section.label}>{section.label}</span>
           {toFix ? (
             <span className={styles.layerCount}>
               {toFix}

@@ -26,6 +26,15 @@
   font-weight: var(--fw-medium);
   text-overflow: ellipsis;
 }
+@media (pointer: coarse), (max-width: 760px) {
+  .pageCell a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .pageCell small,
 .muted {
   color: var(--color-text-muted);

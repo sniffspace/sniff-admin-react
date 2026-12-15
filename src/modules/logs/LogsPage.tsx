@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Eye } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
@@ -30,6 +30,7 @@ const TABLE = {
   defaultSort: 'created_date',
   defaultOrder: 'desc' as const,
   cursorParam: 'after',
+  maxPage: 2_147_483_647,
   filterKeys: ['day', 'log_id', 'user_id', 'log_type', 'job_id', 'user_type'],
 };
 
@@ -41,6 +42,7 @@ export default function LogsPage() {
     document.title = 'Activity logs · SniffSpace Admin';
   }, []);
   const table = useServerTable(TABLE);
+  const location = useLocation();
   const { can, user } = useAuth();
   const [filtersOpen, setFiltersOpen] = useState(table.hasActiveFilters);
   const [exporting, setExporting] = useState(false);
@@ -89,7 +91,7 @@ export default function LogsPage() {
   const filters: FilterDef[] = [
     { key: 'day', label: 'Days', type: 'daterange' },
     { key: 'log_id', label: 'Entry number', type: 'id' },
-    { key: 'user_id', label: 'Customer ID', type: 'id' },
+    { key: 'user_id', label: 'User ID', type: 'id' },
     {
       key: 'log_type',
       label: 'Type',
@@ -120,7 +122,7 @@ export default function LogsPage() {
         return (
           <span className={styles.kind}>
             <Badge tone={status.tone}>{status.label}</Badge>
-            <small title={r.kind}>{r.kind || r.family_label}</small>
+            <small title={r.kind || r.family_label}>{r.kind || r.family_label}</small>
           </span>
         );
       },
@@ -130,7 +132,7 @@ export default function LogsPage() {
       label: 'What happened',
       render: (r) => (
         <span className={styles.summary}>
-          <Link to={`/system/logs/${r.id}`} className={styles.link}>
+          <Link to={`/system/logs/${r.id}`} state={{ logQuery: location.search }} className={styles.link}>
             {r.summary || 'No description recorded'}
           </Link>
           {r.changed ? <small>Changed: {r.changed}</small> : null}
@@ -210,7 +212,7 @@ export default function LogsPage() {
     <>
       <PageHead
         title="Activity logs"
-        subtitle="Search activity recorded by the site."
+        subtitle="Investigate an event, follow a request or compare recorded changes."
         crumbs={[{ label: 'System' }, { label: 'Activity logs' }]}
         actions={
           can('logs.view') ? (
@@ -224,9 +226,9 @@ export default function LogsPage() {
         }
       />
       <IdentityAccessBar />
-      {data?.scope ? (
+      {list.isPending ? <div className={styles.scopeLoading} aria-hidden="true" /> : data?.scope ? (
         <p className={styles.window}>
-          Showing <strong>{data.scope}</strong>
+          Showing <strong>{data.scope}</strong> <span>Sydney time</span>
         </p>
       ) : null}
       {data?.counting_notice ? <p className={styles.notice} role="status">{data.counting_notice}</p> : null}
@@ -239,7 +241,8 @@ export default function LogsPage() {
           {list.data.notice}
         </p>
       ) : null}
-      {types.data?.notice ? (
+      {types.isError && filtersOpen && <p className={styles.notice} role="status">Suggestions are unavailable. You can still enter a type.</p>}
+      {types.data?.notice && filtersOpen ? (
         <p className={styles.notice}>{types.data.notice}</p>
       ) : null}
       {/* The same breathing room every other list leaves between its filter bar and its table. */}
@@ -257,7 +260,7 @@ export default function LogsPage() {
             onChange={table.setSearch}
             label="Search the log"
             maxLength={120}
-            placeholder="Description, type or name"
+            placeholder="Description, type, name or #number"
           />
         }
         aside={data?.row_key?.length ? <RowLegend items={data.row_key} /> : undefined}

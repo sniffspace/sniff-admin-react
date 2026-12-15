@@ -4,6 +4,14 @@ import type {Layer} from './layers';
 /** Lists only the settings that can affect this layer's current arrangement. */
 export function layerFields(node:Layer,catalogue:Catalogue):Record<string,BlockField>{
   const fields=catalogue[node.type]?.fields??{};
+  if (node.type === 'home_feed') {
+    const source = node.props?.source;
+    const keys = new Set(['source', 'title', 'show_title']);
+    if (source === 'Latest spaces') { keys.add('cta_label'); keys.add('show_cta'); }
+    if (source === 'Testimonials') { keys.add('subtitle'); keys.add('show_subtitle'); }
+    if (source === 'Testimonials' || source === 'FAQs') { keys.add('guest_label'); keys.add('host_label'); }
+    return Object.fromEntries(Object.entries(fields).filter(([key]) => keys.has(key)));
+  }
   if(node.type!=='columns')return fields;
   const imageCard=node.blocks?.some(child=>child.type==='picture') && (node.blocks?.length??0)===2;
   const result={...fields};

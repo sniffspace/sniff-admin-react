@@ -38,6 +38,41 @@ export interface CustomerRow {
   last_login_time: string | null;
 }
 
+export interface UserOverviewRow extends CustomerRow {
+  guest_bookings?: number;
+  space_bookings?: number;
+  guest_wallet_cents?: number | null;
+  host_wallet_cents?: number | null;
+  user_status?: 'verified' | 'unverified' | 'suspended' | 'deleted';
+  dog_count?: number | null;
+  dogs?: Array<{ id: Id; name: string; dogid: number | null }>;
+  spaces?: Array<{ id: Id; name: string; space_no: number | null; status: 'active' | 'disabled'; bookings: number }>;
+  space_status?: string;
+}
+
+export interface UsersSummary {
+  total: number;
+  joined_this_month: number;
+  growth_this_month_pct: number | null;
+  verified: number;
+  unverified: number;
+  guest_wallet_cents: number | null;
+  guest_wallet_users: number | null;
+  host_wallet_cents: number | null;
+  host_wallet_users: number | null;
+}
+
+export type VisitRole = 'guest' | 'host';
+export interface UpcomingVisit {
+  id: Id;
+  booking_id: string;
+  space_id: Id | null;
+  space_name: string;
+  start_local: string;
+  end_local: string;
+  time_zone: string;
+}
+
 export interface CustomerDetail extends CustomerRow {
   suburb: string;
   postcode: string;
@@ -156,7 +191,13 @@ type Params = Record<string, string | number | string[]>;
 
 export const customersApi = {
   list: (params: Params, signal?: AbortSignal) =>
-    http.get<ListResult<CustomerRow> & { notice: string | null; identity_revealed: boolean }>('/customers', { params, signal }),
+    http.get<ListResult<UserOverviewRow> & { notice: string | null; identity_revealed: boolean; summary?: UsersSummary; registration_url?: string | null }>(
+      '/customers', { params: { ...params, overview: 1 }, signal },
+    ),
+  upcoming: (id: Id, role: VisitRole, page: number, spaceId?: Id, signal?: AbortSignal) =>
+    http.get<ListResult<UpcomingVisit>>(`/customers/${id}/upcoming`, {
+      params: { role, page, per_page: 5, ...(spaceId == null ? {} : { space_id: spaceId }) }, signal,
+    }),
   one: (id: Id, signal?: AbortSignal) => http.get<CustomerRecord>(`/customers/${id}`, { signal }),
   update: (id: Id, body: Partial<CustomerEdit>) => http.put<{ id: Id; changed: (keyof CustomerEdit)[] }>(`/customers/${id}`, body),
   /** Only the account switch: verification is done by the customer in the app. */
@@ -165,7 +206,7 @@ export const customersApi = {
   /** Exactly the list's filters, search and order; paging is left out. */
   exportCsv: (params: Params) => {
     const { page: _page, per_page: _perPage, ...rest } = params;
-    return http.download('/customers/export.csv', { params: rest });
+    return http.download('/customers/export.csv', { params: { ...rest, overview: 1 } });
   },
   messages: (id: Id, channel: MessageChannel, before?: number, signal?: AbortSignal) =>
     http.get<MessagePage>(`/customers/${id}/messages`, { params: { channel, before }, signal }),
@@ -186,6 +227,7 @@ export const customersApi = {
 export const customerKeys = {
   all: ['customers'] as const,
   list: (key: string) => ['customers', 'list', key] as const,
+  upcoming: (id: Id, role: VisitRole, page: number, spaceId?: Id) => ['customers', 'upcoming', id, role, spaceId, page] as const,
   one: (id: Id) => ['customers', 'one', id] as const,
   messages: (id: Id, channel: MessageChannel) => ['customers', 'messages', id, channel] as const,
   deletion: (id: Id) => ['customers', 'deletion', id] as const,

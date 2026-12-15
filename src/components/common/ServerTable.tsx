@@ -17,6 +17,8 @@ import styles from './ServerTable.module.css';
 
 export interface ServerTableProps<TRow extends Entity> {
   columns: ColumnDef<TRow>[];
+  /** Server totals keyed by column so changing visibility never shifts the amounts. */
+  totals?: { label: ReactNode; cells: Partial<Record<ColumnDef<TRow>['key'], ReactNode>> };
   result: (Pick<ListResult<TRow>, 'rows' | 'page' | 'per_page'> & { pagination?: ServerPagination<number | null>; total?: number | null; total_pages?: number | null }) | undefined;
   isLoading: boolean;
   isFetching?: boolean;
@@ -28,6 +30,7 @@ export interface ServerTableProps<TRow extends Entity> {
   onPage: (page: number) => void;
   onPerPage: (perPage: number) => void;
   rowActions?: RowActionDef<TRow>[];
+  rowTools?: (row: TRow) => ReactNode;
   /** Where a row click goes (usually the detail page). */
   rowTo?: (row: TRow) => string;
   /** Row selection for bulk actions. */
@@ -96,6 +99,7 @@ export function ServerTable<TRow extends Entity>({
   onPage,
   onPerPage,
   rowActions = [],
+  rowTools,
   rowTo,
   selectable = false,
   selectedIds,
@@ -107,6 +111,7 @@ export function ServerTable<TRow extends Entity>({
   hasActiveFilters = false,
   onClearFilters,
   hiddenColumns,
+  totals,
   rowTone,
 }: ServerTableProps<TRow>) {
   const { can } = useAuth();
@@ -117,7 +122,19 @@ export function ServerTable<TRow extends Entity>({
   useLayoutEffect(() => { if (viewport) viewport.scrollTop = 0; }, [viewport, result?.page, result?.per_page, firstRowId, sortBy, sortOrder]);
 
   const visible = columns.filter((c) => !hiddenColumns?.has(c.key));
+  const firstTotal = totals ? visible.findIndex(column => Object.hasOwn(totals.cells, column.key)) : -1;
   const actions = rowActions.filter((a) => !a.permission || can(a.permission as `${string}.${string}`));
+  const groups: Array<{ label?: string; span: number }> = [];
+  if (visible.some(column => column.group)) {
+    const labels = visible.map(column => column.group);
+    if (selectable) labels.unshift(undefined);
+    if (actions.length) labels.push(undefined);
+    for (const label of labels) {
+      const last = groups.at(-1);
+      if (last && last.label === label) last.span++;
+      else groups.push({ label, span: 1 });
+    }
+  }
   const rows = result?.rows ?? [];
   const pageIds = rows.map((r) => r.id);
   const allSelected = selectable && pageIds.length > 0 && pageIds.every((id) => selectedIds?.has(id));
@@ -156,6 +173,13 @@ export function ServerTable<TRow extends Entity>({
       <section ref={scrollRef} className={styles.scroll} tabIndex={0} aria-label="Table rows">
         <table className={styles.table}>
           <thead>
+            {groups.length > 0 && (
+              <tr className={styles.groupHead}>
+                {groups.map(({ label, span }, index) => (
+                  <th key={index} scope="colgroup" data-group={label} colSpan={span} aria-hidden={label ? undefined : true}>{label}</th>
+                ))}
+              </tr>
+            )}
             <tr>
               {selectable ? (
                 <th scope="col" className={styles.checkCell}>
@@ -179,7 +203,7 @@ export function ServerTable<TRow extends Entity>({
                 return (
                   <th
                     key={column.key}
-                    data-column={column.key}
+                    data-column={column.key} data-group={column.group}
                     scope="col"
                     style={{ width: column.width, textAlign: column.align ?? 'left' }}
                     aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -203,10 +227,17 @@ export function ServerTable<TRow extends Entity>({
             </tr>
           </thead>
           <tbody>
-            {initialLoad ? <TableSkeletonRows columns={columnCount} /> : rows.length === 0 ? (
+            {initialLoad ? <TableSkeletonRows columns={columnCount} cells={[
+              ...(selectable ? [{ key: 'select', shape: 'check' }] : []),
+              ...visible.map(column => ({
+                key: column.key, group: column.group,
+                shape: column.type ?? (/(?:status|role|account_label|dogs)$/.test(column.key) ? 'badge' : 'text'),
+              })),
+              ...(actions.length ? [{ key: 'actions', shape: 'tools' }] : []),
+            ]} /> : rows.length === 0 ? (
               <tr>
                 <td colSpan={columnCount}>
-                  <EmptyState
+                  <div className={styles.emptyContent}><EmptyState
                     title={hasActiveFilters ? 'No results match these filters' : (emptyTitle ?? 'Nothing here yet')}
                     message={
                       hasActiveFilters
@@ -220,7 +251,7 @@ export function ServerTable<TRow extends Entity>({
                         </button>
                       ) : undefined
                     }
-                  />
+                  /></div>
                 </td>
               </tr>
             ) : (
@@ -236,7 +267,7 @@ export function ServerTable<TRow extends Entity>({
                       </td>
                     ) : null}
                     {visible.map((column, index) => (
-                      <td key={column.key} data-column={column.key} data-kind={column.type} style={{ textAlign: column.align ?? 'left' }} className={column.wrap ? styles.wrapCell : styles.cell}>
+                      <td key={column.key} data-column={column.key} data-group={column.group} data-kind={column.type} style={{ textAlign: column.align ?? 'left' }} className={column.wrap ? styles.wrapCell : styles.cell}>
                         {index === 0 && rowLink && !column.render && column.type !== 'link' ? (
                           <Link to={rowLink} className={styles.rowLink}>
                             {cellValue(row, column, zone)}
@@ -248,6 +279,7 @@ export function ServerTable<TRow extends Entity>({
                     ))}
                     {actions.length ? (
                       <td className={styles.actionsCell}>
+                        {rowTools?.(row)}
                         <RowActionsMenu
                           rowId={row.id}
                           items={actions
@@ -268,6 +300,19 @@ export function ServerTable<TRow extends Entity>({
               })
             )}
           </tbody>
+          {totals && firstTotal > 0 && !initialLoad && rows.length > 0 && (
+            <tfoot className={styles.totals}>
+              <tr>
+                <th scope="row" colSpan={firstTotal + Number(selectable)}>{totals.label}</th>
+                {visible.slice(firstTotal).map(column => (
+                  <td key={column.key} data-column={column.key} style={{ textAlign: column.align ?? 'left' }}>
+                    {totals.cells[column.key]}
+                  </td>
+                ))}
+                {actions.length > 0 && <td />}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </section>
       <ListScrollCue

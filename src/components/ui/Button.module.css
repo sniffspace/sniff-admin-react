@@ -4,10 +4,14 @@
   justify-content: center;
   gap: var(--space-2);
   border: 1px solid transparent;
-  border-radius: var(--radius-pill); /* the app's capsule buttons */
+  border-radius: var(--radius-sm);
+  max-width: 100%;
+  min-width: 0;
+  font-family: var(--admin-font);
   font-weight: var(--fw-semibold);
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
   text-decoration: none;
   transition:
     background var(--dur-fast) var(--ease-out),
@@ -25,8 +29,14 @@
   text-decoration: none;
 }
 .button:disabled {
-  opacity: 0.6;
+  background: var(--admin-grey-bg);
+  color: var(--admin-grey);
+  border-color: var(--admin-border);
   cursor: not-allowed;
+}
+.button:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
 }
 .button[aria-busy='true'] {
   cursor: progress;
@@ -34,18 +44,18 @@
 
 /* sizes */
 .sm {
-  height: 34px;
-  padding: 0 var(--space-4);
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
   font-size: var(--fs-sm);
 }
 .md {
-  height: 40px;
-  padding: 0 var(--space-5);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
   font-size: var(--fs-sm);
 }
 .lg {
-  height: 48px;
-  padding: 0 var(--space-6);
+  min-height: 48px;
+  padding: var(--space-1) var(--space-5);
   font-size: var(--fs-base);
 }
 .button:active:not(:disabled) {
@@ -57,25 +67,25 @@
 
 /* variants */
 .primary {
-  background: var(--color-brand-500);
+  background: var(--admin-bank);
   color: var(--color-text-on-brand);
 }
 .primary:hover:not(:disabled) {
-  background: var(--color-brand-600);
+  background: color-mix(in srgb, var(--admin-bank) 86%, var(--admin-mint));
   box-shadow: var(--shadow-xs);
 }
 .primary:active:not(:disabled) {
-  background: var(--color-brand-600);
+  background: var(--admin-bank);
   filter: brightness(0.93);
 }
 .secondary {
   background: var(--color-bg-surface);
-  border-color: var(--color-border-strong);
+  border-color: var(--admin-control-edge, var(--color-text-muted));
   color: var(--color-text-primary);
 }
 .secondary:hover:not(:disabled) {
   background: var(--color-bg-hover);
-  border-color: var(--color-brand-500);
+  border-color: var(--admin-accent);
 }
 .secondary:active:not(:disabled) {
   background: var(--color-bg-sidebar-active);
@@ -117,4 +127,10 @@
   to {
     transform: rotate(360deg);
   }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .sm, .md { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(:disabled) { transform: none; }
 }
