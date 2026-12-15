@@ -34,7 +34,7 @@
   cursor: pointer;
 }
 .actions button {
-  border-color: var(--admin-control-edge, var(--color-text-muted));
+  border-color: var(--admin-button-edge);
   background: var(--color-bg-surface);
 }
 .toolbar button:hover:enabled { background: var(--color-bg-hover); }
@@ -89,7 +89,8 @@
 .metric, .card, .bank {
   min-width: 0;
   border: 1px solid var(--admin-border, var(--color-border-subtle));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
   background: var(--color-bg-surface);
   padding: var(--space-3) var(--space-4);
 }
@@ -110,6 +111,7 @@
   font-weight: var(--fw-medium);
   font-size: var(--fs-xs);
 }
+.metric > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .metric > strong, .balance {
   font-size: var(--fs-3xl);
   font-weight: var(--fw-semibold);

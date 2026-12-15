@@ -79,7 +79,7 @@ export default function SpaceAlertFormPage() {
           </div>
         </Card>
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
-        <div className={styles.actions}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/space-alerts/${id}` : '/marketing/space-alerts')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save alert</Button></div>
+        <div className={styles.saveBar}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/space-alerts/${id}` : '/marketing/space-alerts')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save alert</Button></div>
       </div>
       <Card title="How matching works"><p>The matching job checks spaces in the same postcode, then applies the radius when both locations have valid coordinates.</p><p>Saving here does not send an email, SMS or push message.</p></Card>
     </form>

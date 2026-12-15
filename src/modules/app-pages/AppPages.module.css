@@ -382,7 +382,7 @@
 .linkProblem {
   flex-basis: 100%;
   margin: 0;
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-size: var(--fs-sm);
 }
 .smallButton {
@@ -479,7 +479,7 @@
 }
 .tabs > button {
   gap: 7px;
-  min-height: 44px;
+  min-height: var(--control-height);
 }
 .tabs > button svg {
   flex-shrink: 0;

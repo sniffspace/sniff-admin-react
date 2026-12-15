@@ -5,6 +5,7 @@ import { useQuery,keepPreviousData } from '@tanstack/react-query';
 import { Link,useSearchParams } from 'react-router';
 import { ClipboardPlus, Download } from 'lucide-react';
 import { PageHead,Button,Card } from '@/components/ui';
+import styles from './IncidentReport.module.css';
 import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
@@ -41,6 +42,6 @@ export default function IncidentReportsPage() {
   return <><PageHead aside={<ClipboardPlus size={24} aria-hidden="true" />} title="Guest Injury Incident Reports" crumbs={[{label:'Reports'},{label:'Guest Injury Incident Reports'}]} actions={can('incidents.export')?<Button icon={<Download size={16}/>} disabled={!access.revealed} loading={busy} onClick={csv}>Export CSV</Button>:undefined}/>
     {can('incidents.export') && <IdentityAccessBar />}
     {code && space && <p>Booking #{code} · <Link to="/incident-reports">View all reports</Link></p>}
-    <FilterPanel search={<SearchInput label="Search incident reports" placeholder="Reference, booking, space or guest" value={table.search} onChange={table.setSearch}/>} filters={filters} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={INCIDENT_STATUS} />}/>
+    <div className={styles.filters}><FilterPanel search={<SearchInput label="Search incident reports" placeholder="Reference, booking, space or guest" value={table.search} onChange={table.setSearch}/>} filters={filters} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={INCIDENT_STATUS} />}/></div>
     <Card flush><ServerTable columns={columns} result={query.data} isLoading={query.isPending} isFetching={query.isFetching} error={query.error} onRetry={()=>void query.refetch()} sortBy={table.params.sort} sortOrder={table.params.order} onSort={table.sort} onPage={table.setPage} onPerPage={table.setPerPage} rowTone={(r) => INCIDENT_TONE[r.status]} emptyTitle="No incident reports" /></Card></>;
 }

@@ -45,6 +45,9 @@ const MediaFormPage = lazy(() => import('./media/MediaFormPage'));
 const MediaDetailPage = lazy(() => import('./media/MediaDetailPage'));
 const AppPagesPage = lazy(() => import('./app-pages/AppPagesPage'));
 const BuilderPagesPage = lazy(() => import('./builder/BuilderPagesPage'));
+const LibraryPage = lazy(() => import('./builder/LibraryPage'));
+const LibraryEntryPage = lazy(() => import('./builder/LibraryEntryPage'));
+const RedirectsPage = lazy(() => import('./builder/RedirectsPage'));
 const SharedPartPage = lazy(() => import('./builder/SharedPartPage'));
 const BuilderEntryPage = lazy(() => import('./builder/BuilderEntryPage'));
 const SpaceAlertsPage = lazy(() => import('./space-alerts/SpaceAlertsPage'));
@@ -109,6 +112,10 @@ export const MODULE_ROUTES: RouteObject[] = [
   { path: 'marketing/media/:id', Component: MediaDetailPage },
   { path: 'marketing/media/:id/edit', Component: MediaFormPage },
   { path: 'marketing/pages', Component: AppPagesPage },
+  { path: 'marketing/pages/site/library/:kind', Component: LibraryPage },
+  { path: 'marketing/pages/site/library/:kind/:key', Component: LibraryEntryPage },
+  { path: 'marketing/pages/site/library/:kind/:key/edit', Component: LibraryEntryPage },
+  { path: 'marketing/pages/site/redirects', Component: RedirectsPage },
   { path: 'marketing/pages/site/:part', Component: SharedPartPage },
   { path: 'marketing/pages/site/:part/edit', Component: SharedPartPage },
   { path: 'marketing/pages/new', Component: BuilderPagesPage },

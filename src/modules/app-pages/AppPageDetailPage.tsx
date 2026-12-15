@@ -298,7 +298,7 @@ export default function AppPageDetailPage() {
             page.draft ? (
               <>
                 <Button
-                  variant="danger"
+                  variant="dangerQuiet"
                   icon={<Trash2 size={16} aria-hidden="true" />}
                   disabled={busy}
                   onClick={() => setConfirm('discard')}

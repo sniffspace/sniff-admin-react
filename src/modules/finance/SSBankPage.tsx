@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, PageHead } from '@/components/ui';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { ApiError, messageOf } from '@/lib/http';
@@ -385,7 +385,7 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
   return (
     <section className={styles.card}>
       <h3 id="ss-bank-month" aria-live="polite">
-        {name} — {'completed' in row ? 'selected payments' : row.month === 0 ? 'custom summary' : 'monthly summary'}
+        {name} · {'completed' in row ? 'selected payments' : row.month === 0 ? 'custom summary' : 'monthly summary'}
         <small>{'completed' in row ? `${formatNumber(row.completed)} of ${formatNumber(row.bookings)} completed`
           : `${formatNumber(row.bookings)} ${row.bookings === 1 ? 'booking' : 'bookings'} completed`}</small>
       </h3>
@@ -536,10 +536,9 @@ function GatewaySplit({ row, available }: { row: BankPeriod | FilteredPeriod; av
             <strong>{settlement(null, available, row[key])}</strong>
           ) : (
             <>
-              <strong>Paid {settlement(row[key].paid_cents, available, row[key])}</strong>
-              <small>Fee {settlement(row[key].fee_cents, available, row[key], true)}</small>
-              <small>Net to SniffSpace</small>
-              <strong>{settlement(row[key].net_cents, available, row[key])}</strong>
+              <span>Paid <strong>{settlement(row[key].paid_cents, available, row[key])}</strong></span>
+              <span>Fee <strong>{settlement(row[key].fee_cents, available, row[key], true)}</strong></span>
+              <span>Net to SniffSpace <strong>{settlement(row[key].net_cents, available, row[key])}</strong></span>
             </>
           )}
           <small>{formatNumber(row[key].synced)} of {formatNumber(row[key].bookings)} synced</small>
@@ -676,8 +675,9 @@ export default function SSBankPage() {
   const showPayments = data?.sync_available && can('finance.view');
   useEffect(() => { document.title = 'SS Bank · SniffSpace Admin'; }, []);
   return (
+    <>
+    <PageHead title="SS Bank" subtitle="What SniffSpace earned, refunded and holds, month by month." crumbs={[{ label: 'Finance' }, { label: 'SS Bank' }]} />
     <div className={styles.bank}>
-      <h1 className="visually-hidden">SS Bank</h1>
       {query.isPending ? (
         <BankSkeleton canSync={can('finance.view') && can('finance.adjust')} />
       ) : query.isError ? (
@@ -711,5 +711,6 @@ export default function SSBankPage() {
         </>
       )}
     </div>
+    </>
   );
 }

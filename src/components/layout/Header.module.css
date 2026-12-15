@@ -74,17 +74,17 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
+  height: 36px;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-500);
+  border-radius: var(--radius-md);
+  background: var(--admin-bank);
   color: var(--color-text-on-brand);
   font-weight: var(--fw-semibold);
   font-size: var(--fs-sm);
 }
 .createButton:hover {
-  background: var(--color-brand-600);
+  background: color-mix(in srgb, var(--admin-bank) 86%, var(--admin-mint));
 }
 /* Icons never shrink (admin-modern-ui rule 1): on a phone the header is tight and they were squeezed to 0 px. */
 .createButton,
@@ -96,8 +96,8 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--admin-button-edge);
+  border-radius: var(--radius-md);
   background: var(--color-bg-surface);
   color: var(--color-text-secondary);
 }
@@ -108,8 +108,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
-  padding: 0 var(--space-2) 0 4px;
+  height: 36px;
+  padding: 0 var(--space-2) 0 2px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -140,14 +140,14 @@
   font-weight: var(--fw-medium);
 }
 .userRole {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--color-text-muted);
 }
 .menu {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  min-width: 200px;
+  min-width: 224px;
   margin: 0;
   padding: var(--space-1);
   list-style: none;
@@ -214,10 +214,10 @@
   gap: var(--space-2);
 }
 .toolbar:empty { display: none; }
-.header .section { font-size: .6875rem; line-height: 1.4; }
+.header .section { font-size: var(--fs-2xs); line-height: 1.4; }
 .header .module { font-size: var(--fs-md); }
 .header .userText { display: none; }
-.header .createButton { border-radius: var(--radius-sm); font-size: var(--fs-xs); }
+.header .createButton { border-radius: var(--radius-md); font-size: var(--fs-label); font-weight: var(--fw-medium); }
 @media (max-width: 700px) {
   .toolbar { flex-basis: 100%; order: 2; justify-content: flex-start; }
 }
@@ -225,7 +225,7 @@
   .where { flex: 1; }
   .module { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spacer { display: none; }
-  .header:has(.toolbar:not(:empty)) { position: relative; }
+  .header:has(.toolbar:not(:empty)) { position: relative; row-gap: var(--space-2); padding-block: var(--space-1) var(--space-2); }
 }
 
 @media (max-width: 400px) {

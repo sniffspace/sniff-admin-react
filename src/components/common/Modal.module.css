@@ -23,7 +23,7 @@
   max-height: calc(100dvh - 2 * var(--space-4));
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   min-width: 0;
   font-family: var(--admin-font);
   box-shadow: var(--shadow-lg);
@@ -62,8 +62,8 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: var(--control-height);
+  height: var(--control-height);
   margin: -4px -8px 0 0;
   border: 0;
   border-radius: 50%;
@@ -105,7 +105,7 @@
   .panel {
     max-width: none;
     max-height: 92dvh;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     animation: rise 220ms var(--ease-out);
   }
   .head {

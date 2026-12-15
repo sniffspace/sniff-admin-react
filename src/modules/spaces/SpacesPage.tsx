@@ -133,7 +133,7 @@ export default function SpacesPage() {
       <PageHead
         title="Spaces"
         subtitle="Every listing: live, drafts, switched off and those without opening hours."
-        crumbs={[{ label: 'Listings' }, { label: 'Spaces' }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Spaces' }]}
         actions={
           <>
           {canExport ? (

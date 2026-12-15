@@ -325,7 +325,7 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
     <>
       <PageHead
         title={creating ? 'Add space' : `Edit ${name}`}
-        crumbs={creating ? [{ label: 'Listings' }, { label: 'Spaces', to: '/spaces' }, { label: 'Add' }] : [{ label: 'Listings' }, { label: 'Spaces', to: '/spaces' }, { label: name, to: `/spaces/${id}` }, { label: 'Edit' }]}
+        crumbs={creating ? [{ label: 'Operations' }, { label: 'Spaces', to: '/spaces' }, { label: 'Add' }] : [{ label: 'Operations' }, { label: 'Spaces', to: '/spaces' }, { label: name, to: `/spaces/${id}` }, { label: 'Edit' }]}
         subtitle={creating ? 'Create a space for a selected host using the same listing fields as the customer app.' : `Space ${d.id}${d.space_no ? ` · number ${d.space_no}` : ''}${d.host ? ` · host ${d.host.name}` : ''}`}
         aside={creating ? undefined : d.isdraft ? <Badge tone={SPACE_STATUS.draft.tone}>Draft</Badge> : <Badge tone="success">Published</Badge>}
       />

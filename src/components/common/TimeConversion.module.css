@@ -5,7 +5,7 @@
   max-height: calc(100dvh - 16px);
   padding: 0;
   border: 1px solid var(--admin-rule);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: 400 .75rem/1.35 var(--admin-font);
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  font-size: .875rem;
+  font-size: var(--fs-sm);
   font-weight: 650;
   color: var(--color-text-heading);
 }
@@ -33,14 +33,14 @@
   top: 0;
   background: var(--admin-canvas);
   color: var(--color-text-secondary);
-  font-size: .6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 .table tbody tr > * { border-top: 1px solid var(--admin-border); }
 .clock { text-align: left; font-weight: 400; }
 .clockLabel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .code { min-width: 32px; font-weight: 650; white-space: nowrap; }
-.note { overflow-wrap: anywhere; color: var(--color-text-secondary); font-size: .6875rem; }
+.note { overflow-wrap: anywhere; color: var(--color-text-secondary); font-size: var(--fs-2xs); }
 .time { font-weight: 550; white-space: nowrap; }
 .date { color: var(--color-text-secondary); white-space: nowrap; }
 .table [data-clock="computer"] > * { color: var(--admin-green-text); background: var(--admin-green-bg); }
@@ -56,7 +56,7 @@
   .clockLabel { display: grid; gap: 1px; }
 }
 @media (max-width: 21rem) {
-  .table { font-size: .6875rem; }
+  .table { font-size: var(--fs-2xs); }
   .note { font-size: inherit; }
   .date { white-space: normal; }
 }

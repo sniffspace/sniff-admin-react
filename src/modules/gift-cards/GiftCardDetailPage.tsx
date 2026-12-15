@@ -78,13 +78,15 @@ export default function GiftCardDetailPage() {
       </div>
       <div className={styles.stack}>
         <Card title="Actions">
+          <div className={styles.stack}>
           <p>The admin does not send a message when details are changed or a card is issued.</p>
           {can('gift_cards.delete') && card.can_delete ? <>
             <p>Delete is only for an unsent and unused admin-issued card after its external payment has been voided or refunded.</p>
             <Field label="Void or refund reference" required>{({ id }) => <input id={id} className={inputClassName} value={refundReference} maxLength={194} onChange={(e) => setRefundReference(e.target.value)} />}</Field>
             <Field label="Reason" required>{({ id }) => <textarea id={id} className={textareaClassName} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />}</Field>
-            <div className={styles.actions}><Button variant="danger" onClick={() => setConfirm(true)}>Delete gift card</Button></div>
+            <div className={styles.actions}><Button variant="dangerQuiet" onClick={() => setConfirm(true)}>Delete gift card</Button></div>
           </> : <p>This card cannot be deleted because it has been sent, used, linked to a booking, or was issued outside the admin.</p>}
+          </div>
         </Card>
       </div>
     </div>

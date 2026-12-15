@@ -87,12 +87,12 @@ export default function AdminUsersPage() {
       render: (u) => (
         <span className={styles.nameCell}>
           {fullName(u)}
-          {u.id === me?.id ? <Badge tone="brand">You</Badge> : null}
+          {u.id === me?.id ? <Badge>You</Badge> : null}
         </span>
       ),
     },
     { key: 'email', label: 'Email', render: (u) => <span className="text-muted">{u.email || (u.identity === 'masked' ? 'Hidden' : '—')}</span> },
-    { key: 'role', label: 'Role', render: (u) => (u.role ? <Badge tone="info">{u.role.name}</Badge> : '—') },
+    { key: 'role', label: 'Role', render: (u) => (u.role ? <Badge>{u.role.name}</Badge> : '—') },
     {
       key: 'active',
       label: 'Status',

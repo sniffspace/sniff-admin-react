@@ -45,8 +45,8 @@
   min-width: 0;
   height: var(--control-height);
   padding: 0 var(--space-3) 0 calc(var(--space-6) + var(--space-3));
-  border: 1px solid var(--admin-control-edge, var(--color-text-muted));
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--admin-control-edge);
+  border-radius: var(--radius-md);
   background: var(--color-bg-input);
   color: var(--color-text-primary);
   font: inherit;
@@ -136,7 +136,7 @@
   margin: 0;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 .input[aria-invalid='true'] {
   border-color: var(--color-danger-600);

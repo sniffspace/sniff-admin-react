@@ -46,7 +46,7 @@ export function CustomerSessions({ customerId, name }: { customerId: Id; name: s
           while. Times are Sydney time.
         </p>
         {rows.length ? (
-          <Button variant="danger" size="sm" icon={<LogOut size={14} aria-hidden="true" />} onClick={() => setTarget('all')}>
+          <Button variant="dangerQuiet" size="sm" icon={<LogOut size={14} aria-hidden="true" />} onClick={() => setTarget('all')}>
             Sign out everywhere
           </Button>
         ) : null}

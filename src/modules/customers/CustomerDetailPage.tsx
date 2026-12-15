@@ -127,7 +127,7 @@ export default function CustomerDetailPage() {
               </Button>
             ) : null}
             {canDelete ? (
-              <Button variant="danger" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
+              <Button variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
                 {c.deleted ? 'Remove now' : 'Delete'}
               </Button>
             ) : null}

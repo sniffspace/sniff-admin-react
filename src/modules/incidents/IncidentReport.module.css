@@ -24,7 +24,7 @@
 .files li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; padding: var(--space-2) 0; }
 .files li > svg { color: var(--color-text-secondary); }
 .files small, .files strong { display: block; }
-.files button { min-width: 44px; min-height: 44px; padding: var(--space-2); }
+.files button { min-width: var(--control-height); min-height: var(--control-height); padding: var(--space-2); }
 .timeline li { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0 var(--space-2) var(--space-5); }
 .timeline li::before { content: ''; position: absolute; top: 50%; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-500); transform: translateY(-50%); }
 .timeline strong, .files strong { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
@@ -36,3 +36,4 @@
   .timeline li { display: grid; }
   .statusForm { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 }
+.filters { margin-bottom: var(--space-4); }

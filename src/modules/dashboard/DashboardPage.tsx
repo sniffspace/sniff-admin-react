@@ -81,11 +81,12 @@ export default function DashboardPage() {
   });
 
   const d = summary.data;
-  const annualQuery = { year: f.year, state: f.state || undefined };
-  const annualKey = ['dashboard-income', annualQuery, access];
-  const annual = useQuery({
-    queryKey: annualKey,
-    queryFn: ({ signal }) => dashboardApi.income(annualQuery, signal),
+  /* The income card answers the same filter as every other figure. A saved address may still name a whole year. */
+  const incomeQuery = f.year ? { year: f.year, state: f.state || undefined } : f.query;
+  const incomeKey = ['dashboard-income', incomeQuery, access];
+  const income = useQuery({
+    queryKey: incomeKey,
+    queryFn: ({ signal }) => dashboardApi.income(incomeQuery, signal),
     enabled: f.customReady || Boolean(f.year),
     staleTime: 60_000,
   });
@@ -93,14 +94,14 @@ export default function DashboardPage() {
     await Promise.all([
       queryClient.fetchQuery({ queryKey: summaryKey, staleTime: 0, queryFn: ({ signal }) => dashboardApi.summary({ ...f.query, refresh: '1' }, signal) }),
       queryClient.fetchQuery({
-        queryKey: annualKey,
-        staleTime: 0, queryFn: ({ signal }) => dashboardApi.income({ ...annualQuery, refresh: '1' }, signal),
+        queryKey: incomeKey,
+        staleTime: 0, queryFn: ({ signal }) => dashboardApi.income({ ...incomeQuery, refresh: '1' }, signal),
       }),
     ]).catch(() => undefined);
   };
 
   const t = d?.tiles;
-  const providedOptions = d?.filter_options ?? annual.data?.filter_options;
+  const providedOptions = d?.filter_options ?? income.data?.filter_options;
   const filterOptions = useQuery({
     queryKey: ['dashboard-filter-options'],
     queryFn: ({ signal }) => dashboardApi.options(signal),
@@ -119,7 +120,7 @@ export default function DashboardPage() {
       <h1 className="visually-hidden">Dashboard</h1>
       <DashboardToolbar summary={d} period={f.period} periods={options?.periods}
         changePeriod={selectPeriod} disabled={!f.customReady} failed={summary.isError}
-        busy={summary.isFetching || annual.isFetching}
+        busy={summary.isFetching || income.isFetching}
         filtersOpen={filtersOpen} toggleFilters={() => setFiltersOpen(open => !open)}
       />
       {filtersOpen && <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="Dashboard filters">
@@ -168,7 +169,7 @@ export default function DashboardPage() {
             , compared with {compareLabel}.</>}</span>
           </p>}
         <Button type="button" variant="ghost" size="sm" icon={<RefreshCw size={14} aria-hidden="true" />}
-          onClick={() => void refresh()} loading={summary.isFetching || annual.isFetching} disabled={!f.customReady}
+          onClick={() => void refresh()} loading={summary.isFetching || income.isFetching} disabled={!f.customReady}
           title={d ? 'Updated ' + formatRelative(d.generated_at) : undefined}>Refresh</Button>
         <Button type="button" variant="ghost" size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} disabled={f.period === 'this_month' && !f.state && !f.year && !f.from && !f.to}
           onClick={() => f.update({ period: undefined, from: undefined, to: undefined, state: undefined, year: undefined })}>Reset filters</Button>
@@ -184,7 +185,7 @@ export default function DashboardPage() {
       ) : !d || !t ? (
         <OverviewSkeleton />
       ) : d.overview ? (
-        <Overview dashboard={d} overview={d.overview} income={annual.data} error={annual.error} retry={() => void annual.refetch()} />
+        <Overview dashboard={d} overview={d.overview} income={income.data} error={income.error} retry={() => void income.refetch()} />
       ) : <ErrorState error={new Error('Dashboard figures are unavailable.')} onRetry={() => void summary.refetch()} />}
     </div>
   );

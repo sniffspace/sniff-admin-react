@@ -12,7 +12,7 @@
   max-width: 100%;
   overflow: auto;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .scroll table {
   border-collapse: collapse;

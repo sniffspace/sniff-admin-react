@@ -123,7 +123,7 @@ export function IdentityAccessBar() {
               <span className={styles.fullAction}>Hide again</span><span className={styles.shortAction} aria-hidden="true">Hide</span>
             </Button>
           ) : (
-            <Button aria-label="Show real details" variant="primary" icon={<Eye size={16} aria-hidden="true" />} onClick={() => start.mutate()} loading={start.isPending}>
+            <Button aria-label="Show real details" variant="secondary" icon={<Eye size={16} aria-hidden="true" />} onClick={() => start.mutate()} loading={start.isPending}>
               <span className={styles.fullAction}>Show real details</span><span className={styles.shortAction} aria-hidden="true">Show</span>
             </Button>
           )}

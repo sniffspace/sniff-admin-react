@@ -46,4 +46,4 @@
 }
 
 .recordNav { composes: group from '../../components/common/FilterNav.module.css'; margin-block: var(--space-3) var(--space-4); }
-.recordNav > button { min-height: 44px; }
+.recordNav > button { min-height: var(--control-height); }

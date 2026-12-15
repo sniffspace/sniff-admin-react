@@ -129,7 +129,7 @@ export default function SpaceDetailPage() {
     <>
       <PageHead
         title={name}
-        crumbs={[{ label: 'Listings' }, { label: 'Spaces', to: '/spaces' }, { label: name }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Spaces', to: '/spaces' }, { label: name }]}
         subtitle={`Space ${s.id}${s.space_no ? ` · number ${s.space_no}` : ''} · ${[s.suburb, s.state, s.postcode].filter(Boolean).join(', ') || 'no address yet'}`}
         aside={<Badge tone={STATUS_TONE[s.status]} dot>{s.status_label}</Badge>}
         actions={
@@ -151,7 +151,7 @@ export default function SpaceDetailPage() {
               )
             ) : null}
             {canDelete ? (
-              <Button variant="danger" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
+              <Button variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
                 Delete
               </Button>
             ) : null}

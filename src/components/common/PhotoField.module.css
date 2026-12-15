@@ -89,7 +89,7 @@
   margin: var(--space-2) 0 0;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 @media (max-width: 520px) {
   .drop {

@@ -54,7 +54,7 @@ export default function SpaceAlertDetailPage() {
         <div><dt>Updated</dt><dd>{alert.updated_date ? <Timestamp value={alert.updated_date} wall /> : '—'}</dd></div>
       </dl></Card>
       <Card title="Actions" description="The matching job checks the postcode first, then this radius. Editing an alert does not send a notification.">
-        {can('alerts.edit') ? <Button type="button" variant="danger" onClick={() => setConfirm(true)}>Delete alert</Button> : null}
+        {can('alerts.edit') ? <Button type="button" variant="dangerQuiet" onClick={() => setConfirm(true)}>Delete alert</Button> : null}
       </Card>
     </div>
     <ConfirmDialog open={confirm} title="Delete space alert?" message={`Delete “${alert.alert_name}” for customer #${alert.user_id}? This cannot be undone.`} confirmLabel="Delete alert" tone="danger" typeToConfirm="DELETE" busy={busy} onConfirm={remove} onCancel={() => setConfirm(false)} />

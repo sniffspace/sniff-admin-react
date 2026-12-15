@@ -5,6 +5,10 @@ import { ArrowLeft, Eye, FolderOpen, Layers, Plus, Search, Grid2X2, Monitor, Sav
 import { Undo2, Redo2 } from 'lucide-react';
 import { usePageHistory } from './usePageHistory';
 import { useEditorShortcuts } from '../builder/useEditorShortcuts';
+import { useDraftCopy } from '../builder/draftCopy';
+import { useOnline } from '../builder/useOnline';
+import { useOtherEditor } from '../builder/useOtherEditor';
+import { EditorNotices } from '../builder/EditorNotices';
 import { CanvasBar } from '../builder/CanvasBar';
 import { Badge, Button, LinkButton, PageHead } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -153,6 +157,19 @@ export default function AppPageEditPage() {
 
   const compare = useMemo(() => (page ? currentOf(page) : undefined), [page]);
   const dirty = useMemo(() => note !== baseNote || Object.keys(values).some((path) => isChanged(values[path], baseline[path])), [note, baseNote, values, baseline]);
+  const copy = useDraftCopy({ id: 'native:' + key, value: { values, note }, marker: page?.draft_token ?? '', dirty, ready: Boolean(page) && loadedFor === marker });
+  const online = useOnline();
+  const other = useOtherEditor('page', key, valid && canEdit && can('builder.view') && can('builder.edit'));
+  /** Puts recovered work back as one undoable step, leaving out parts this page no longer has. */
+  const restoreCopy = () => {
+    if (!copy.found) return;
+    const { values: mine, note: myNote } = copy.found.value;
+    replace(Object.fromEntries(Object.entries(mine ?? {}).filter(([path, value]) =>
+      Object.hasOwn(values, path) && typeof value === typeof values[path] && Array.isArray(value) === Array.isArray(values[path]))));
+    if (typeof myNote === 'string') setNote(myNote);
+    setSelection(PAGE);
+    copy.taken();
+  };
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
 
   const change = useCallback((path: string, value: Value) => {
@@ -550,6 +567,8 @@ export default function AppPageEditPage() {
           </div>
         </div>
         {uploadProgress!==undefined&&<UploadProgress value={uploadProgress}/>}
+        <EditorNotices online={online} kept={copy.kept} other={other}
+          found={copy.found && { at: copy.found.at, changed: copy.found.marker !== page.draft_token }} restore={restoreCopy} discard={copy.forget} />
         {notice ? (
           <p className={styles.formError} role="alert">
             {notice}
@@ -631,7 +650,7 @@ export default function AppPageEditPage() {
         confirmLabel="Leave"
         tone="danger"
         onCancel={() => blocker.reset?.()}
-        onConfirm={() => blocker.proceed?.()}
+        onConfirm={() => { copy.forget(); blocker.proceed?.(); }}
       />
     </>
   );

@@ -230,11 +230,8 @@ export function ProviderBookings({ year, month, selection, renderPeriod, beforeP
       <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Booking ID" placeholder="Search booking ID…" />}
         values={table.params.filters} onChange={table.setFilter} onClear={table.resetFilters} activeCount={table.activeFilterCount}
         filters={FILTERS} extraChips={range ? [{ key: 'date', label: 'Booking date', value: invalidDates ? 'Invalid dates' : dates }] : []}
-        aside={<div className={styles.tools}>
-          <DateRangePicker compact label="Custom dates" value={invalidDates ? undefined : range}
-            emptyText="Custom dates" onChange={value => table.setFilter('date', value)} />
-          <Button size="sm" variant="secondary" onClick={table.resetFilters}>Reset</Button>
-        </div>} />
+        aside={<DateRangePicker compact label="Custom dates" value={invalidDates ? undefined : range}
+          emptyText="Custom dates" onChange={value => table.setFilter('date', value)} />} />
       {invalid ? <p role="alert" className={styles.problem}>{invalid}</p> : renderPeriod && (!filtered ? renderPeriod()
         : report.isPending ? <p role="status">Loading selected totals…</p>
         : report.isError ? <p role="alert" className={styles.problem}>The selected totals could not be loaded. Try a shorter date range.</p>

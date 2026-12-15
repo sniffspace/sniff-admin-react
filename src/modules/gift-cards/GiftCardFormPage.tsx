@@ -11,6 +11,7 @@ import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
 import { giftCardsApi, giftCardKeys } from './api';
 import type { GiftCardDetails, GiftCardEdit } from './api';
+import { formatDay } from '@/lib/format';
 import { GiftCardDateField } from './GiftCardDateField';
 import styles from './GiftCards.module.css';
 
@@ -145,6 +146,7 @@ export default function GiftCardFormPage() {
           </Card>
         </> : null}
         <Card title={creating ? 'Value and delivery' : 'Delivery and expiry'} description={creating ? 'A settled external payment reference is required. The card expires after three Sydney calendar years.' : 'Expiry may only move later. A sent card’s delivery date stays fixed.'}>
+          <div className={styles.stack}>
           {creating ? <div className={styles.grid}>
             <Field label="Value (AUD)" required error={errors.price}>{({ id: inputId, describedBy, invalid }) => <input id={inputId} className={inputClassName} type="text" inputMode="decimal" value={form.price} maxLength={8}
               aria-describedby={describedBy} aria-invalid={invalid} onChange={(event) => set('price', event.target.value.replace(/[^\d.]/g, '').slice(0, 8))} />}</Field>
@@ -153,10 +155,11 @@ export default function GiftCardFormPage() {
           <div className={styles.grid}>
             {!sent ? <GiftCardDateField label="Delivery date" value={form.scheduled_date} onChange={(value) => set('scheduled_date', value)}
               min={today()} max={creating ? currentExpiry : form.expire_date} error={errors.scheduled_date} hint="Leave blank for manual delivery. A future date is delivered by the existing scheduled sender." />
-              : <p className={styles.readOnlyDate}>Delivery date: {record.data?.scheduled_date || 'Not scheduled'} (sent card)</p>}
-            {creating ? <p className={styles.readOnlyDate}>Expiry date: {currentExpiry} (set automatically at issue)</p>
+              : <p className={styles.readOnlyDate}>Delivery date: {record.data?.scheduled_date ? formatDay(record.data.scheduled_date) : 'Not scheduled'} (sent card)</p>}
+            {creating ? <p className={styles.readOnlyDate}>Expiry date: {formatDay(currentExpiry)} (set automatically at issue)</p>
               : <GiftCardDateField label="Expiry date" value={form.expire_date} onChange={(value) => set('expire_date', value)}
                 min={expiryMinimum} error={errors.expire_date} required hint="Only extensions are allowed; the value and balance stay unchanged." />}
+          </div>
           </div>
         </Card>
       </div>
@@ -168,7 +171,7 @@ export default function GiftCardFormPage() {
             <li>Future delivery uses the existing scheduled sender on its chosen day.</li>
             <li>{sent ? 'This card has been sent, so only expiry can change.' : 'Sender and recipient details can change until the card is sent.'}</li>
           </ul>
-          <div className={styles.actions}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(creating ? '/marketing/gift-cards' : `/marketing/gift-cards/${id}`)}>Cancel</Button>
+          <div className={styles.saveBar}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(creating ? '/marketing/gift-cards' : `/marketing/gift-cards/${id}`)}>Cancel</Button>
             <Button type="submit" variant="primary" loading={busy}>{creating ? 'Create gift card' : 'Save details'}</Button></div>
         </Card>
       </div>

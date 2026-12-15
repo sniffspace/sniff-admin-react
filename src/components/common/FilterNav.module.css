@@ -20,11 +20,11 @@
   min-height: 36px;
   padding: 5px 13px;
   background: var(--color-bg-surface);
-  border: 1px solid var(--admin-control-edge);
+  border: 1px solid var(--admin-button-edge);
   border-radius: var(--radius-pill);
   color: var(--color-text-primary);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-label);
   line-height: 1.35;
   font-weight: var(--fw-medium);
   text-align: center;

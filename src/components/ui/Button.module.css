@@ -4,11 +4,11 @@
   justify-content: center;
   gap: var(--space-2);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   max-width: 100%;
   min-width: 0;
   font-family: var(--admin-font);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-medium);
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
@@ -49,7 +49,7 @@
   font-size: var(--fs-sm);
 }
 .md {
-  min-height: 40px;
+  min-height: var(--control-height);
   padding: var(--space-1) var(--space-4);
   font-size: var(--fs-sm);
 }
@@ -80,12 +80,13 @@
 }
 .secondary {
   background: var(--color-bg-surface);
-  border-color: var(--admin-control-edge, var(--color-text-muted));
+  border-color: var(--admin-button-edge);
   color: var(--color-text-primary);
+  box-shadow: var(--shadow-xs);
 }
 .secondary:hover:not(:disabled) {
   background: var(--color-bg-hover);
-  border-color: var(--admin-accent);
+  border-color: var(--admin-control-edge);
 }
 .secondary:active:not(:disabled) {
   background: var(--color-bg-sidebar-active);
@@ -112,6 +113,20 @@
 .danger:active:not(:disabled) {
   filter: brightness(0.92);
 }
+/* Opens a delete or cancel dialog; the filled red button is the one inside it that does the work. */
+.dangerQuiet {
+  background: var(--color-bg-surface);
+  border-color: var(--admin-button-edge);
+  color: var(--badge-text-danger);
+  box-shadow: var(--shadow-xs);
+}
+.dangerQuiet:hover:not(:disabled) {
+  background: var(--admin-red-bg);
+  border-color: var(--badge-text-danger);
+}
+.dangerQuiet:active:not(:disabled) {
+  background: var(--admin-red-bg);
+}
 .security {
   background: var(--color-security-600);
   color: var(--color-text-on-brand);
@@ -129,7 +144,7 @@
   }
 }
 @media (pointer: coarse), (max-width: 700px) {
-  .sm, .md { min-height: 44px; }
+  .sm { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button:active:not(:disabled) { transform: none; }

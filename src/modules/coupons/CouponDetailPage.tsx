@@ -61,9 +61,9 @@ export default function CouponDetailPage() {
       <Card title="Actions" description="Changing a coupon affects future validation. Existing bookings keep their recorded discount.">
         {can('discounts.edit') ? <div className={styles.actions}>
           <Button type="button" variant="secondary" disabled={busy} onClick={toggle}>{coupon.enabled ? 'Disable coupon' : 'Enable coupon'}</Button>
-          <Button type="button" variant="danger" disabled={busy} onClick={() => setConfirm(true)}>Delete coupon</Button>
+          <Button type="button" variant="dangerQuiet" disabled={busy} onClick={() => setConfirm(true)}>Delete coupon</Button>
         </div> : null}
-        <p className={styles.hint}>A coupon with booking history cannot be deleted. Disable it instead.</p>
+        <p className={styles.note}>A coupon with booking history cannot be deleted. Disable it instead.</p>
       </Card>
     </div>
     <ConfirmDialog open={confirm} title="Delete coupon?" message={`Delete coupon #${id}? This is available only when no booking has used it.`} confirmLabel="Delete coupon" tone="danger" typeToConfirm="DELETE" busy={busy} onConfirm={remove} onCancel={() => setConfirm(false)} />

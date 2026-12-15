@@ -107,7 +107,7 @@
   margin: 0;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 
 /* ---- Status: two choice cards per question, each with the badge the list shows ---- */
@@ -193,25 +193,9 @@
 
 /* ---- the save bar, always in reach at the bottom of the window ---- */
 .footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-glass, var(--color-bg-surface));
-  backdrop-filter: saturate(180%) blur(16px);
+  composes: bar from '../../components/ui/FormBar.module.css';
 }
-.footer > span {
-  margin-right: auto;
-  font-size: var(--fs-sm);
-  color: var(--color-text-secondary);
-}
+
 @media (prefers-reduced-motion: reduce) {
   .pill,
   .choice {

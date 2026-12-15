@@ -70,11 +70,11 @@ function EditForm({ review, back }: { review: Review; back: string }) {
         </div>
       </Card>
       <div className={styles.formActions}>
-        <Button type="submit" variant="primary" loading={save.isPending}>
-          Save
-        </Button>
         <Button variant="secondary" onClick={() => navigate(back)} disabled={save.isPending}>
           Cancel
+        </Button>
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          Save
         </Button>
       </div>
     </form>

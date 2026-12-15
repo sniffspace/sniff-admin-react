@@ -2,7 +2,8 @@
   min-width: 0;
   background: var(--color-bg-surface);
   border: 1px solid var(--admin-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
   font-family: var(--admin-font);
 }
 .bar {
@@ -24,18 +25,18 @@
   list-style: none;
 }
 .chipItem { max-width: 100%; min-width: 0; }
-.chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; min-height: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--admin-control-edge, var(--color-text-muted)); border-radius: 22px; background: var(--admin-tint); color: var(--admin-accent); font: inherit; cursor: pointer; line-height: 1.35; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; min-height: var(--control-height); padding: var(--space-1) var(--space-3); border: 1px solid var(--admin-button-edge); border-radius: 22px; background: var(--admin-tint); color: var(--admin-accent); font: inherit; cursor: pointer; line-height: 1.35; }
 .chipLabel, .chipValue { overflow-wrap: anywhere; font-size: var(--fs-sm); text-align: start; }
 .chipLabel { color: var(--color-text-secondary); }
 .chipValue { padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--color-border); font-weight: var(--fw-semibold); }
 .chip svg { flex: none; width: 20px; height: 20px; padding: 2px; border-radius: 50%; color: var(--admin-accent); background: var(--color-bg-surface); }
 .chip:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
 .chip:hover, .chip:focus-visible { background: var(--color-bg-sidebar-active); border-color: var(--color-brand-500); }
-.clearAll, .rangeMode { min-height: 44px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-link); font-size: var(--fs-sm); font-weight: var(--fw-medium); cursor: pointer; }
+.clearAll, .rangeMode { min-height: var(--control-height); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-link); font-size: var(--fs-sm); font-weight: var(--fw-medium); cursor: pointer; }
 .clearAll:hover, .rangeMode:hover { text-decoration: underline; }
 .starControl { position: relative; min-width: 0; display: grid; align-content: start; gap: var(--space-2); }
 .starControl:has(.rangeMode) legend { padding-inline-end: 48px; }
-.rangeMode { position: absolute; inset-inline-end: 0; top: -5px; padding: 0 var(--space-1); min-width: 44px; min-height: 24px; font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 2px; }
+.rangeMode { position: absolute; inset-inline-end: 0; top: -5px; padding: 0 var(--space-1); min-width: var(--control-height); min-height: 24px; font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 2px; }
 .rangeMode[aria-expanded='true'] { font-weight: var(--fw-semibold); }
 /* Applied filters have their own row so a long value cannot squeeze the search field. */
 .search {
@@ -144,7 +145,7 @@
   max-width: 100%;
   min-height: var(--control-height);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--admin-control-edge, var(--color-text-muted));
+  border: 1px solid var(--admin-button-edge);
   border-radius: var(--radius-md);
   background: var(--color-bg-input);
   color: var(--color-text-secondary);
@@ -163,11 +164,11 @@
   height: 16px;
 }
 
-.sliderTrack { position: relative; height: 44px; margin: 0 10px; }
+.sliderTrack { position: relative; height: var(--control-height); margin: 0 10px; }
 .sliderTrack::before, .sliderFill { content: ''; position: absolute; top: 20px; height: 4px; border-radius: 5px; }
 .sliderTrack::before { inset-inline: 0; background: var(--color-border-strong); }
 .sliderFill { background: var(--color-brand-600); }
-.sliderTrack input { appearance: none; position: absolute; inset: 0 -10px; width: calc(100% + 20px); height: 44px; margin: 0; background: transparent; pointer-events: none; }
+.sliderTrack input { appearance: none; position: absolute; inset: 0 -10px; width: calc(100% + 20px); height: var(--control-height); margin: 0; background: transparent; pointer-events: none; }
 .sliderTrack input::-webkit-slider-thumb { appearance: none; pointer-events: auto; cursor: grab; width: 21px; height: 21px; border-radius: 50%; border: 2px solid var(--color-brand-600); background: var(--color-bg-surface); }
 .sliderTrack input::-moz-range-thumb { pointer-events: auto; cursor: grab; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--color-brand-600); background: var(--color-bg-surface); }
 .sliderTrack input:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: 1px; }

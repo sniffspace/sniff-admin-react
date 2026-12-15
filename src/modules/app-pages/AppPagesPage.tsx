@@ -99,6 +99,8 @@ export default function AppPagesPage() {
         actions={can('builder.view') && <>
           <LinkButton to="/marketing/pages/site/header">Header</LinkButton>
           <LinkButton to="/marketing/pages/site/footer">Footer</LinkButton>
+          <LinkButton to="/marketing/pages/site/library/saved_section">Saved sections</LinkButton>
+          <LinkButton to="/marketing/pages/site/redirects">Redirects</LinkButton>
           {can('builder.edit') && list.data?.table_ready !== false && <LinkButton to="/marketing/pages/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>New page</LinkButton>}
         </>}
       />

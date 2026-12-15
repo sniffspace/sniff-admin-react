@@ -116,7 +116,7 @@ export default function ChatDetailPage() {
                 {message.image && /^https:\/\//i.test(message.image) ? <a href={message.image} target="_blank" rel="noopener noreferrer">View image attachment</a> : null}
                 {access.revealed && (can('chat.edit') || can('chat.delete')) ? <div className={styles.actions}>
                   {can('chat.edit') ? <Button type="button" variant="secondary" icon={<Pencil size={15} aria-hidden="true" />} disabled={busy} onClick={() => beginEdit(message)}>Edit</Button> : null}
-                  {can('chat.delete') ? <Button type="button" variant="danger" icon={<Trash2 size={15} aria-hidden="true" />} disabled={busy} onClick={() => setDeleteId(message.id)}>Delete</Button> : null}
+                  {can('chat.delete') ? <Button type="button" variant="dangerQuiet" icon={<Trash2 size={15} aria-hidden="true" />} disabled={busy} onClick={() => setDeleteId(message.id)}>Delete</Button> : null}
                 </div> : null}
               </>}
             </article>)}

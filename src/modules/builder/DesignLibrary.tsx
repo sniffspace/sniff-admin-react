@@ -21,6 +21,7 @@ import {BuilderPictureField} from './BuilderPictureField';
 import {editLayer} from './layers';
 import { recoverArticleSections } from './articleTemplate';
 import { builderApi, type Catalogue } from './api';
+import { LIBRARY, libraryApi, libraryKey, type LibraryKind } from './library';
 import { cloneLayers, downloadLayout, type LayoutFile } from '../app-pages/nativeDesign';
 import type { Layer } from './layers';
 import styles from './DesignTools.module.css';
@@ -47,6 +48,7 @@ export function DesignLibrary({destination,mode,catalogue,initialName,canSave,on
   const [confirmReplace,setConfirmReplace] = useState(false);
   const [selectedFile, setSelectedFile] = useState<{layout: LayoutFile; filename: string} | null>(null);
   const matchingFile = selectedFile?.layout;
+  const [keepAs,setKeepAs]=useState<LibraryKind>('template');
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const cache=useQueryClient();
   const feeds = useMemo(() => tab === 'save' ? flatten(makeFile().sections)
     .filter(layer => layer.type === 'news_list' || layer.type === 'home_feed') : [], [makeFile, tab]);
@@ -85,6 +87,11 @@ export function DesignLibrary({destination,mode,catalogue,initialName,canSave,on
     if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ0-9 '’-]{1,49}$/.test(name.trim()))throw new Error('Use a name of 2 to 50 characters, starting with a letter. Spaces, apostrophes and hyphens are allowed.');
     const content={sections:makeFile().sections};
     if (!content.sections.length) throw new Error('Choose a visible section before saving a template.');
+    if(keepAs==='saved_section'){
+      await libraryApi.create(keepAs,name.trim(),content);
+      await cache.invalidateQueries({queryKey:libraryKey});
+      toast.success('Saved section added','Publish it in Pages, Saved sections, to choose it on a page.');onClose();return;
+    }
     await http.post('/builder/library/template',{name:name.trim(),description:'',content},{quiet:true});
     await cache.invalidateQueries({queryKey:['editor-template-library']});toast.success('Template saved',name.trim());onClose();
   }catch(e){fail(e);}finally{setBusy(false);}};
@@ -213,6 +220,8 @@ export function DesignLibrary({destination,mode,catalogue,initialName,canSave,on
       {includesBlog &&
         <p role="status">Includes the live Blog article cards. Each copy loads the latest articles.</p>}
       {sources.length > 0 && <p role="status">Live content from Home includes {sources.join(', ')}. Each copy loads the latest data.</p>}
+      {canSave&&<label>Keep as<select value={keepAs} onChange={e=>setKeepAs(e.target.value as LibraryKind)}><option value="template">Template: each page gets its own copy</option><option value="saved_section">Saved section: change it once for every page</option></select></label>}
+      {keepAs==='saved_section'&&<p>{LIBRARY.saved_section.about}</p>}
       <label>Template name<input value={name} maxLength={50} onChange={e=>setName(e.target.value)}/></label><div className={styles.tools}>{canSave&&<Button variant="primary" loading={busy} onClick={()=>void save()}>Save to library</Button>}<Button variant="secondary" icon={<FileDown size={16}/>} onClick={()=>downloadLayout({...makeFile(),name:name.trim()||initialName})}>Download JSON</Button></div></div>}
   </>}</Modal>;
 }

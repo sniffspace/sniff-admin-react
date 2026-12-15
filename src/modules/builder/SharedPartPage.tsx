@@ -1,4 +1,3 @@
-import { Timestamp } from '@/components/common/Timestamp';
 import { useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +8,7 @@ import { ErrorState, SectionSkeleton } from '@/components/common/States';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { builderApi, builderPath, type BuilderEntry } from './api';
+import { PublicationActions } from './PublicationActions';
 import { BuilderCanvas } from './BuilderCanvas';
 import type { BuilderContent } from './layers';
 import { SiteContentSummary } from './SiteContentSummary';
@@ -167,7 +167,7 @@ function SitePart({ part, editing }: { part: Part; editing: boolean }) {
             setConfirmation({ token: record.draft_token, version: selectedDraft.version });
           }}>Publish {part}</Button>}
         </div>
-        {record.scheduled.map(item => <p key={item.version}>Version {item.version} is scheduled for <Timestamp wall value={item.publish_at} /> (Sydney time).</p>)}
+        <PublicationActions kind="shared_part" pageKey={key} entry={record} canEdit={can('builder.edit')} canPublish={can('builder.publish')} />
         {publish.error && <p role="alert">{publish.error.message}</p>}
       </Card>
       {error ? <ErrorState error={error} onRetry={retry} /> : doc ? <MenuPreview part={part} document={{

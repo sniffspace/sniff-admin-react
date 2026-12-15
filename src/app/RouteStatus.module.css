@@ -31,9 +31,14 @@
 }
 .action button,
 .action a {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--admin-button-edge);
   background: var(--color-bg-surface);
+  box-shadow: var(--shadow-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }

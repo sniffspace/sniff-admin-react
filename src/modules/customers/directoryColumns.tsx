@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { ColumnDef } from '@/types';
-import type { ServerTableApi } from '@/hooks/useServerTable';
+import { Badge } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { Timestamp } from '@/components/common/Timestamp';
 import { DogTags } from './DogTags';
@@ -8,8 +8,6 @@ import { unreadableText, type UserOverviewRow as Row } from './api';
 import type { useBookingPreview } from './useBookingPreview';
 import css from './UserDirectory.module.css';
 
-export const statusOptions = { verified: 'Verified', unverified: 'Unverified', suspended: 'Suspended', deleted: 'Deleted' };
-export const spaceOptions = { active: 'Space active', disabled: 'Space disabled', none: 'No space yet' };
 const ROLES = { dog: 'Guest', space: 'Host', both: 'Guest + Host' };
 export const userStates = {
   verified: { label: 'Verified', tone: 'success' },
@@ -18,20 +16,8 @@ export const userStates = {
   deleted: { label: 'Deleted', tone: 'danger' },
 } as const;
 
-/**
- * Describes the two quick selections outside the advanced filter panel.
- * @param filters - Current URL-backed filters.
- * @param spaces - Whether space details may be read.
- * @returns Removable selections with their user-facing values.
- */
-export function userFilterChips(filters: ServerTableApi['params']['filters'], spaces: boolean) {
-  const choices: Array<[string, string, Record<string, string>]> = [['user_status', 'User status', statusOptions]];
-  if (spaces) choices.push(['space_status', 'Space status', spaceOptions]);
-  return choices.flatMap(([key, label, options]) => {
-    const raw = filters[key];
-    return typeof raw === 'string' && Object.hasOwn(options, raw) ? [{ key, label, value: options[raw]! }] : [];
-  });
-}
+/* The list's colour key: both red states share one entry, so no colour is listed twice. */
+export const userLegend = [userStates.verified, userStates.unverified, { label: 'Suspended or deleted', tone: 'danger' }] as const;
 
 /**
  * Uses the same account state for the words, row tint and legend.
@@ -70,8 +56,8 @@ export function directoryColumns({ finance, dogs, spaces, count }: ColumnOptions
   const columns: ColumnDef<Row>[] = [
     { key: 'firstname', label: 'User', sortable: true, render: row => (
       <Link to={`/customers/${row.id}`} className={css.person}>
-        <span className={css.initials} aria-hidden="true" data-colour={row.id % 4}>{[row.firstname, row.lastname].map(word => word?.trim().match(/^\p{L}/u)?.[0]).join('').toLocaleUpperCase('en-AU') || 'U'}</span>
-        <span><strong>{userName(row)}</strong><small className={css.login} data-method={row.sign_in}>{row.sign_in}</small></span>
+        <span className={css.initials} aria-hidden="true">{[row.firstname, row.lastname].map(word => word?.trim().match(/^\p{L}/u)?.[0]).join('').toLocaleUpperCase('en-AU') || 'U'}</span>
+        <span><strong>{userName(row)}</strong><small className={css.login}>{row.sign_in}</small></span>
       </Link>
     ) },
     { key: 'id', label: 'Account ID', sortable: true, render: row => <span className={css.mono}>{row.id}</span> },
@@ -80,9 +66,7 @@ export function directoryColumns({ finance, dogs, spaces, count }: ColumnOptions
         <small>{row.mobile === null ? unreadableText(row.identity) : row.mobile || '—'}</small></span>
     ) },
     { key: 'account_label', label: 'Role', sortable: true, render: row => (
-      <span className={css.pill} data-tone={row.account_type === 'both' ? 'violet' : row.account_type === 'space' ? 'success' : row.account_type === 'dog' ? 'info' : 'neutral'}>
-        {row.account_type ? ROLES[row.account_type] : 'Not set'}
-      </span>
+      <Badge>{row.account_type ? ROLES[row.account_type] : 'Not set'}</Badge>
     ) },
     { key: 'guest_bookings', group: 'Guest', label: 'Bookings', sortable: true, align: 'center',
       render: row => count(row.guest_bookings, row.id, userName(row), 'guest') },
@@ -98,8 +82,8 @@ export function directoryColumns({ finance, dogs, spaces, count }: ColumnOptions
       ))}</div> : '—' },
     { key: 'space_status', group: 'Host space', label: 'Space status', sortable: true, render: row => (
       row.spaces?.length ? <div className={css.stack}>{row.spaces.map(space => (
-        <div key={space.id}><span className={css.pill} data-tone={space.status === 'active' ? 'success' : 'warning'}>{space.status === 'active' ? 'Active' : 'Disabled'}</span></div>
-      ))}</div> : row.account_type === 'space' || row.account_type === 'both' ? <span className={css.pill}>Not created</span> : '—'
+        <div key={space.id}><Badge tone={space.status === 'active' ? 'success' : 'warning'} dot>{space.status === 'active' ? 'Active' : 'Disabled'}</Badge></div>
+      ))}</div> : row.account_type === 'space' || row.account_type === 'both' ? <Badge>Not created</Badge> : '—'
     ) },
   );
   columns.push({ key: 'space_bookings', group: 'Host space', label: 'Space bookings', sortable: true, align: 'center',
@@ -111,7 +95,7 @@ export function directoryColumns({ finance, dogs, spaces, count }: ColumnOptions
   columns.push(
     { key: 'user_status', label: 'Status', sortable: true, render: row => {
       const state = userState(row);
-      return <span className={css.pill} data-tone={state.tone}>{state.label}</span>;
+      return <Badge tone={state.tone} dot>{state.label}</Badge>;
     } },
     { key: 'created_date', label: 'Joined', type: 'datetime', sortable: true, render: row => <Timestamp value={row.created_date} wall stack /> },
   );

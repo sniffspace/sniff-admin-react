@@ -158,7 +158,7 @@ export default function BookingDetailPage() {
     <>
       <PageHead
         title={title}
-        crumbs={[{ label: 'Bookings', to: '/bookings' }, { label: title }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Bookings', to: '/bookings' }, { label: title }]}
         subtitle={`${formatDay(b.date)} · Space time · ${visitTime(b.from)} – ${visitTime(b.to)}${b.zone ? ` ${b.zone}` : ''} · ${d.space.name || 'Unknown space'}`}
         aside={
           <span className={styles.badges}>
@@ -171,7 +171,7 @@ export default function BookingDetailPage() {
         actions={
           <>
             {d.actions?.can_cancel && can('bookings.cancel') ? (
-              <Button variant="danger" icon={<Ban size={16} aria-hidden="true" />} onClick={() => setCancelOpen(true)}>
+              <Button variant="dangerQuiet" icon={<Ban size={16} aria-hidden="true" />} onClick={() => setCancelOpen(true)}>
                 Cancel booking
               </Button>
             ) : null}

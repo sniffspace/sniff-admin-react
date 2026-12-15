@@ -36,8 +36,8 @@ export default function GiftCardsPage() {
     { key: 'from_first_name', label: 'Sender', sortable: true, render: (r) => <span className={styles.person}><strong>{r.from_first_name} {r.from_last_name}</strong><small>{r.from_email}</small></span> },
     { key: 'created', label: 'Issued', sortable: true, render: (r) => formatDay(r.created) },
     { key: 'expire_date', label: 'Expires', sortable: true, render: (r) => formatDay(r.expire_date) },
-    { key: 'price_cents', label: 'Value', sortable: true, render: (r) => formatMoney(r.price_cents) },
-    { key: 'remaining_cents', label: 'Remaining', sortable: true, render: (r) => formatMoney(r.remaining_cents) },
+    { key: 'price_cents', label: 'Value', sortable: true, align: 'right', render: (r) => formatMoney(r.price_cents) },
+    { key: 'remaining_cents', label: 'Remaining', sortable: true, align: 'right', render: (r) => formatMoney(r.remaining_cents) },
     { key: 'status', label: 'Status', sortable: true, render: (r) => { const s = GIFT_CARD_STATUS[giftCardStatus(r, today)]; return <Badge tone={s.tone} dot>{s.label}</Badge>; } },
   ];
   const actions: RowActionDef<GiftCard>[] = [{ key: 'open', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/gift-cards/${r.id}` }];

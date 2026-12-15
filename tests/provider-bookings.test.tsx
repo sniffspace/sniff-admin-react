@@ -37,7 +37,7 @@ it('preserves mixed-case booking searches, date and sync filters, and shows part
   expect(screen.getByRole('dialog')).not.toHaveTextContent('redacted-field');
   expect(screen.getByRole('dialog').querySelector('time')).toHaveAttribute('datetime', '2026-12-02T01:15:00.000Z');
   await ui.keyboard('{Escape}');
-  await ui.click(screen.getByRole('button', { name: 'Reset' }));
+  await ui.click(screen.getByRole('button', { name: 'Clear all' }));
   await waitFor(() => expect(router.state.location.search).toEqual(''));
   expect(await screen.findByRole('link', { name: '#50093B' })).toBeVisible();
 });

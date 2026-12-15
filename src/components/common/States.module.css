@@ -20,7 +20,7 @@
 }
 .iconDanger {
   background: var(--color-danger-50);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 .title {
   font-weight: var(--fw-semibold);
@@ -39,7 +39,7 @@
 }
 .skeletonTable { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .skeletonTable th, .skeletonTable td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-subtle); }
-.skeletonTable th { height: 44px; background: var(--color-table-heading); }
+.skeletonTable th { height: var(--control-height); background: var(--color-table-heading); }
 .skeletonTable td { height: var(--table-row-height); }
 .skeletonTable th > span { width: 55%; }
 .sectionSkeleton { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
@@ -49,7 +49,7 @@
 .skeletonCell {
   display: block;
   height: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: linear-gradient(90deg, var(--color-bg-subtle) 25%, var(--color-border-subtle) 50%, var(--color-bg-subtle) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
@@ -108,7 +108,8 @@
   min-height: 220px;
   padding: var(--space-4);
   border: 1px solid var(--admin-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
   background: var(--color-bg-surface);
 }
 .skeletonCardTitle {

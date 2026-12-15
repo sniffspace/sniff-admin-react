@@ -1,14 +1,11 @@
 import { useState } from 'react';
-import { Copy, ExternalLink, Plus, Download } from 'lucide-react';
+import { Copy, ExternalLink, Plus } from 'lucide-react';
 import type { SortOrder } from '@/types';
 import { Modal } from '@/components/common/Modal';
-import { SearchInput } from '@/components/common/SearchInput';
 import { Button } from '@/components/ui';
 import { formatMoney, formatNumber } from '@/lib/format';
 import { toast } from '@/hooks/useToast';
 import type { UsersSummary } from './api';
-import { statusOptions, spaceOptions } from './directoryColumns';
-import type { ServerTableApi } from '@/hooks/useServerTable';
 import css from './UserDirectory.module.css';
 
 /**
@@ -41,33 +38,13 @@ export function UserMetrics({ summary, finance }: { summary?: UsersSummary; fina
   );
 }
 
-interface QuickProps {
-  table: ServerTableApi;
-  showSpaces: boolean;
-  canEdit: boolean;
-  registration?: string | null;
-  exporting: boolean;
-  onExport?: () => void;
-}
-
 /**
- * Keeps common filters at hand and reuses the public registration flow for new users.
- * @param props - URL-backed filter controls and authorised actions.
- * @returns Search, filters, reset and list actions.
+ * Opens the public registration address, so a new user verifies their own contact details.
+ * @param props - The registration address from the server, when it has one.
+ * @returns The New user button and its dialog.
  */
-export function QuickFilters({ table, showSpaces, canEdit, registration, exporting, onExport }: QuickProps) {
+export function NewUserButton({ registration }: { registration?: string | null }) {
   const [create, setCreate] = useState(false);
-  const choices = (key: string, label: string, all: string, options: Record<string, string>) => {
-    const raw = table.params.filters[key];
-    const many = Array.isArray(raw) && raw.length > 1;
-    return (
-      <select aria-label={label} data-selected={!!raw || undefined} value={many ? 'multiple' : String(raw ?? '')} onChange={e => table.setFilter(key, e.target.value || undefined)}>
-        <option value="">{all}</option>
-        {many && <option value="multiple" disabled>Multiple roles</option>}
-        {Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-      </select>
-    );
-  };
   const address = registration && /^https?:\/\//i.test(registration) ? registration : null;
   const copy = async () => {
     try {
@@ -78,15 +55,8 @@ export function QuickFilters({ table, showSpaces, canEdit, registration, exporti
     }
   };
   return (
-    <div className={css.quick} role="group" aria-label="User filters and actions">
-      <SearchInput value={table.search} onChange={table.setSearch} placeholder="Search name, email, phone, account ID…" label="Search users" />
-      {choices('user_status', 'User status', 'All statuses', statusOptions)}
-      {choices('account_type', 'Role', 'All roles', { dog: 'Guest only', space: 'Host only', both: 'Guest + Host', none: 'Not set' })}
-      {showSpaces && choices('space_status', 'Space status', 'All spaces', spaceOptions)}
-      <Button size="sm" variant="secondary" onClick={table.resetFilters}>Reset</Button>
-      {onExport && <Button variant="secondary" size="sm" icon={<Download size={14} />} onClick={onExport} loading={exporting}
-        disabled={table.search.trim() !== (table.params.search ?? '')}>Export CSV</Button>}
-      {canEdit && <Button size="sm" variant="primary" icon={<Plus size={15} />} onClick={() => setCreate(true)}>New user</Button>}
+    <>
+      <Button variant="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setCreate(true)}>New user</Button>
       {create && <Modal open title="New user" size="sm" onClose={() => setCreate(false)}>
         <div className={css.registration}>
           <p>The new user completes registration and verifies their own contact details in SniffSpace.</p>
@@ -97,7 +67,7 @@ export function QuickFilters({ table, showSpaces, canEdit, registration, exporti
           </> : <p>Ask the user to choose Create account in the SniffSpace app. The registration link is unavailable.</p>}
         </div>
       </Modal>}
-    </div>
+    </>
   );
 }
 

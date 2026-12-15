@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,15 +29,15 @@ const summary = {
   today: '2026-03-31', generated_at: '2026-03-31T01:28:00.000Z', errors: {},
   tiles: {
     customers: { total: 20233, verified: 17037, unverified: 3196, joined_in_period: 23 },
-    dogs: { total: 9987, active: 4701, suspended: 4480, inactive: 806, vaccination_due: 211 },
-    spaces: { total: 123, live: 96, not_live: 27, drafts: 10 },
+    dogs: { added_in_period: 41, total: 9987, active: 4701, suspended: 4480, inactive: 806, vaccination_due: 211 },
+    spaces: { added_in_period: 3, total: 123, live: 96, not_live: 27, drafts: 10 },
     bookings: { upcoming: 10, past_date_confirmed: 0, completed_in_period: 14, cancelled_in_period: 1 },
     money: { current: { bookings: 14, sales_cents: 65366, commission_cents: 12147 }, previous: null },
   },
   overview,
 };
 const income = {
-  year: 2026, scope_label: '2026', year_options: [2026, 2025],
+  year: 2026, bucket: 'month', scope_label: '01/03/2026 – 31/03/2026', year_options: [2026, 2025],
   chart_months: [{ month: 3, label: 'Mar', bookings: 14, sales_cents: 65366,
     commission_cents: 12147, processing_cents: 2100, average_cents: null, commission_share: null }],
   totals: { bookings: 17, sales_cents: 79655, commission_cents: 15110, processing_cents: 2550 },
@@ -99,7 +99,7 @@ describe('Dashboard overview', () => {
     expect(status.querySelectorAll('[data-skeleton="records"]')).toHaveLength(3);
     expect(status.textContent).not.toMatch(/\d/);
   });
-  it('renders the API counts, separate suspension figure and annual income without estimating fees', async () => {
+  it('renders the API counts, separate suspension figure and the income of the chosen period without estimating fees', async () => {
     const requests = mount();
     const metrics = await screen.findByRole('region', { name: 'Key figures' });
     for (const label of ['Total users', 'Verified', 'Registered dogs', 'Active spaces', 'Bookings (Mar)']) {
@@ -110,8 +110,10 @@ describe('Dashboard overview', () => {
     }
     expect(metrics).toHaveTextContent('2.4% vs Feb');
     expect(metrics).toHaveTextContent('13% vs Feb');
+    for (const added of ['23 joined in Mar', '41 added in Mar', '3 added in Mar']) expect(within(metrics).getByText(added)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Detailed reports/ })).toBeNull();
-    const chart = await screen.findByRole('region', { name: 'Monthly income' });
+    const chart = await screen.findByRole('region', { name: 'Income' });
+    expect(chart).toHaveTextContent('01/03/2026 – 31/03/2026');
     expect(chart).toHaveTextContent('$796.55');
     expect(chart).toHaveTextContent('$151.10');
     expect(chart).toHaveTextContent('$25.50');
@@ -130,7 +132,7 @@ describe('Dashboard overview', () => {
     expect(table).toHaveTextContent('Lake Cottage NSW');
     expect(table).toHaveTextContent('$33.33');
     expect(requests.filter(path => path.startsWith('/dashboard'))).toEqual([
-      '/dashboard?period=this_month&overview=1', '/dashboard/income?overview=1',
+      '/dashboard?period=this_month&overview=1', '/dashboard/income?period=this_month&overview=1',
     ]);
   });
 
@@ -150,10 +152,23 @@ describe('Dashboard overview', () => {
     await waitFor(() => expect(requests).toContain('/dashboard?period=this_quarter&state=NSW&overview=1'));
     await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(requests).toContain('/dashboard?period=this_quarter&state=NSW&refresh=1&overview=1'));
+    /* The income card asks for exactly what the filter says, every time it changes. */
+    for (const filter of ['period=last_7_days', 'period=this_quarter', 'period=this_quarter&state=NSW', 'period=this_quarter&state=NSW&refresh=1']) {
+      expect(requests).toContain(`/dashboard/income?${filter}&overview=1`);
+    }
     expect(screen.queryByRole('heading', { name: 'Month by month' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Detailed reports/ })).toBeNull();
     expect(screen.queryByText('Space locations')).toBeNull();
-    expect(requests.some(request => request.includes('/dashboard/map') || request.includes('/dashboard/income?period='))).toBe(false);
+    expect(requests.some(request => request.includes('/dashboard/map'))).toBe(false);
+  });
+
+  it('asks for the income of chosen custom dates, and for none until both dates are there', async () => {
+    const requests = mount(permissions, summary, '/?period=custom');
+    await screen.findByText('Choose a start and end date, then Apply.');
+    expect(requests.some(request => request.startsWith('/dashboard/income'))).toBe(false);
+    cleanup();
+    const dated = mount(permissions, summary, '/?period=custom&from=2026-02-03&to=2026-02-09');
+    await waitFor(() => expect(dated).toContain('/dashboard/income?period=custom&from=2026-02-03&to=2026-02-09&overview=1'));
   });
 
   it('omits restricted details and export controls even if a previous response included them', async () => {

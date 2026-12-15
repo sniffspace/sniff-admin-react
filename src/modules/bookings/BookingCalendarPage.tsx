@@ -2,11 +2,12 @@ import { ContentSkeleton } from '@/components/common/States';
 import { RowLegend } from '@/components/common/RowLegend';
 import { ScrollArea } from '@/components/common/ScrollArea';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
+import { MonthPicker } from '@/components/common/MonthPicker';
 import { Pagination } from '@/components/common/Pagination';
 import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, List, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, List, RotateCcw } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead, selectClassName } from '@/components/ui';
 import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
 import { formatDay, formatNumber, knownStatus, pluralise } from '@/lib/format';
@@ -169,16 +170,12 @@ export default function BookingCalendarPage() {
         <Card flush className={styles.monthCard}>
           <header className={styles.monthHead}>
             <div className={styles.monthLine}>
-              <label className={styles.jumpMonth}>
-                <CalendarDays size={19} aria-hidden="true" />
-                <span aria-live="polite">{title}</span><ChevronDown size={15} aria-hidden="true" />
-                <input type="month" aria-label="Go to month" min={from.slice(0, 7) || '1900-01'} max={to.slice(0, 7) || '2099-12'} value={month || ''}
-                  onChange={e => { if (MONTH.test(e.target.value) && e.target.validity.valid) set({ month: e.target.value, day: '', page: '' }); }} />
-              </label>
+              <MonthPicker label="Go to month" value={month || ''} min={from ? from.slice(0, 7) : undefined} max={to ? to.slice(0, 7) : undefined}
+                onChange={chosen => set({ month: chosen, day: '', page: '' })} />
               <div className={styles.monthNav}>
-                <Button size="sm" variant="ghost" icon={<ChevronLeft size={17} aria-hidden="true" />} aria-label="Previous month" disabled={!nav?.previous_month || !ready} onClick={() => nav?.previous_month && set({ month: nav.previous_month, day: '', page: '' })} />
-                <Button size="sm" variant="ghost" disabled={!today} onClick={goToday}>Today</Button>
-                <Button size="sm" variant="ghost" icon={<ChevronRight size={17} aria-hidden="true" />} aria-label="Next month" disabled={!nav?.next_month || !ready} onClick={() => nav?.next_month && set({ month: nav.next_month, day: '', page: '' })} />
+                <Button variant="secondary" icon={<ChevronLeft size={17} aria-hidden="true" />} aria-label="Previous month" disabled={!nav?.previous_month || !ready} onClick={() => nav?.previous_month && set({ month: nav.previous_month, day: '', page: '' })} />
+                <Button variant="secondary" disabled={!today} onClick={goToday}>Today</Button>
+                <Button variant="secondary" icon={<ChevronRight size={17} aria-hidden="true" />} aria-label="Next month" disabled={!nav?.next_month || !ready} onClick={() => nav?.next_month && set({ month: nav.next_month, day: '', page: '' })} />
               </div>
             </div>
             <div className={styles.dateFilters}>

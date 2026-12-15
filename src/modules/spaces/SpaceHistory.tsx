@@ -14,8 +14,6 @@ import { spaceKeys, spacesApi } from './api';
 import type { HistoryEntry, HistorySource } from './api';
 import styles from './Spaces.module.css';
 
-const ROLE_TONE: Record<string, 'info' | 'neutral' | 'warning'> = { Admin: 'warning', Host: 'info', Guest: 'neutral' };
-
 function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
   /* The app writes its log in UTC (shown in Sydney time); the old site wrote Sydney wall clock. */
   const when = e.when ? (source === 'app' ? formatDateTime(e.when) : formatWallClock(e.when)) : '';
@@ -24,7 +22,7 @@ function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
       <div className={styles.entryHead}>
         <strong>{e.action_label}</strong>
         <span className={styles.entryWho}>
-          {e.who.role ? <Badge tone={ROLE_TONE[e.who.role] ?? 'neutral'}>{e.who.role}</Badge> : null}
+          {e.who.role ? <Badge tone="neutral">{e.who.role}</Badge> : null}
           {e.who.id && e.who.role !== 'Admin' ? <Link to={`/customers/${e.who.id}`}>{e.who.name}</Link> : <span>{e.who.name}</span>}
         </span>
         <span className={styles.entryTime}><Timestamp value={e.when} className="text-muted">{when}</Timestamp></span>

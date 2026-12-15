@@ -1,6 +1,6 @@
 .search { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-3); }
 .search label { display: block; width: 100%; font-weight: var(--fw-medium); }
-.search input { min-height: 44px; min-width: 12rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); }
+.search input { min-height: var(--control-height); min-width: 12rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--admin-control-edge); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); }
 .sections { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
 .muted { color: var(--color-text-muted); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }

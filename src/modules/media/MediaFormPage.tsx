@@ -339,7 +339,7 @@ export default function MediaFormPage() {
         </div>
 
         <div className={styles.actions}>
-          <span className={styles.saveState}>{dirty ? 'You have unsaved changes.' : 'No changes yet.'}</span>
+          <span>{dirty ? 'You have unsaved changes.' : 'No changes yet.'}</span>
           {formError ? <p className={styles.error} role="alert">{formError}</p> : null}
           <Button type="button" variant="secondary" disabled={busy} onClick={leave}>
             Cancel

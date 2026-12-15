@@ -122,7 +122,7 @@
 .jump a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-height);
   padding-inline: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--admin-accent);
@@ -308,7 +308,7 @@
 .compare th code {
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 0.8125rem; /* 13: the table's own text size; 12 px mono was too small to scan */
+  font-size: var(--fs-label); /* 13: the table's own text size; 12 px mono was too small to scan */
   overflow-wrap: anywhere;
 }
 
@@ -413,7 +413,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control-height);
   padding: 0 var(--space-4);
   cursor: pointer;
   list-style: none;
@@ -479,9 +479,9 @@
 .related a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-height);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--admin-control-edge, var(--color-text-muted));
+  border: 1px solid var(--admin-button-edge);
   border-radius: var(--radius-sm);
   background: var(--color-bg-surface);
   color: var(--admin-accent);
@@ -558,4 +558,9 @@
   margin: 0 0 var(--space-3);
   color: var(--color-text-secondary);
   font-size: var(--fs-sm);
+}
+
+/* One line of text alone is too thin for a finger. */
+@media (pointer: coarse), (max-width: 700px) {
+  .summary .link { padding-block: 6px; }
 }

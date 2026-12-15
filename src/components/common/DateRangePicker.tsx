@@ -25,10 +25,33 @@ const siteToday = (): Day => {
 const monthTitle = (y: number, m: number) => new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-const presets = (today: Day): { key: string; label: string; range: DateRange }[] => {
+/**
+ * Lists the quick ranges. A record of the past ends at today; a calendar of visits covers the whole
+ * month or year, because the days still to come hold bookings too.
+ *
+ * @param today - The site's day.
+ * @param ahead - Whether the field chooses days to come.
+ * @returns The ranges in the order they are offered.
+ */
+const presets = (today: Day, ahead: boolean): { key: string; label: string; range: DateRange }[] => {
   const [y, m] = parts(today);
   const monthStart = toDay(y, m - 1, 1);
   const lastMonthStart = toDay(m === 1 ? y - 1 : y, m === 1 ? 11 : m - 2, 1);
+  const monthOf = (n: number): DateRange => {
+    const start = new Date(Date.UTC(y, m - 1 + n, 1));
+    const end = new Date(Date.UTC(y, m + n, 0));
+    return { from: toDay(start.getUTCFullYear(), start.getUTCMonth(), 1), to: toDay(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()) };
+  };
+  if (ahead) return [
+    { key: 'today', label: 'Today', range: { from: today, to: today } },
+    { key: 'tomorrow', label: 'Tomorrow', range: { from: addDays(today, 1), to: addDays(today, 1) } },
+    { key: 'next7', label: 'Next 7 days', range: { from: today, to: addDays(today, 6) } },
+    { key: 'next30', label: 'Next 30 days', range: { from: today, to: addDays(today, 29) } },
+    { key: 'month', label: 'This month', range: monthOf(0) },
+    { key: 'nextmonth', label: 'Next month', range: monthOf(1) },
+    { key: 'lastmonth', label: 'Last month', range: monthOf(-1) },
+    { key: 'year', label: 'This year', range: { from: `${y}-01-01`, to: `${y}-12-31` } },
+  ];
   return [
     { key: 'today', label: 'Today', range: { from: today, to: today } },
     { key: 'yesterday', label: 'Yesterday', range: { from: addDays(today, -1), to: addDays(today, -1) } },
@@ -192,7 +215,7 @@ export function DateRangePicker({ label: title, value, onChange, emptyText = 'An
       const total = v.year * 12 + v.month + n;
       return { year: Math.floor(total / 12), month: total % 12 };
     });
-  const list = useMemo(() => presets(today), [today]);
+  const list = useMemo(() => presets(today, ahead), [today, ahead]);
   /* A label can have spaces ("Went live"); an id with spaces breaks aria-labelledby, so the ids come from useId. */
   const uid = useId();
   const summary = value?.from && value.to

@@ -10,7 +10,7 @@ import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { IdentityAccessBar } from '@/modules/identity';
 import { formatDay, formatNumber } from '@/lib/format';
-import { KIND_SHORT, KIND_TONE, reviewKeys, reviewStatus, reviewsApi } from './api';
+import { KIND_SHORT, reviewKeys, reviewStatus, reviewsApi } from './api';
 import { DeleteReviewDialog, VisibilityDialog } from './ReviewDialogs';
 import { Stars } from './Stars';
 import styles from './Reviews.module.css';
@@ -52,7 +52,7 @@ export default function ReviewDetailPage() {
         subtitle={<>{r.kind_label} · written {r.created ? <Timestamp value={r.created} wall /> : 'on an unknown date'}</>}
         aside={
           <span className={styles.badges}>
-            <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge>
+            <Badge>{KIND_SHORT[r.kind]}</Badge>
             <Badge tone={reviewStatus(r).tone} dot>{reviewStatus(r).label}</Badge>
           </span>
         }
@@ -65,7 +65,7 @@ export default function ReviewDetailPage() {
               <Button variant="secondary" icon={r.visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />} onClick={() => setVisibilityOpen(true)}>
                 {r.visible ? 'Hide' : 'Show again'}
               </Button>
-              <Button variant="danger" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
+              <Button variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
                 Delete
               </Button>
             </>

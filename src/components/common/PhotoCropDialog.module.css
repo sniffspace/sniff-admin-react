@@ -64,5 +64,5 @@
 .error {
   margin-top: var(--space-3);
   font-size: var(--fs-sm);
-  color: var(--color-danger-600);
+  color: var(--badge-text-danger);
 }

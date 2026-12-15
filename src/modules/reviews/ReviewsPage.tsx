@@ -14,7 +14,7 @@ import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
 import { upperFirst, formatNumber } from '@/lib/format';
 
-import { KIND_SHORT, KIND_TONE, REVIEW_STATUS, reviewKeys, reviewStatus, reviewsApi } from './api';
+import { KIND_SHORT, REVIEW_STATUS, reviewKeys, reviewStatus, reviewsApi } from './api';
 import type { Review, ReviewKind } from './api';
 import { DeleteReviewDialog, VisibilityDialog } from './ReviewDialogs';
 import { Stars } from './Stars';
@@ -74,7 +74,7 @@ export default function ReviewsPage() {
   const columns: ColumnDef<Review>[] = [
     { key: 'id', label: 'ID', sortable: true, width: '80px' },
     { key: 'created', label: 'Written', sortable: true, render: (r) => (r.created ? <Timestamp value={r.created} wall stack /> : <span className="text-muted">—</span>) },
-    { key: 'kind', label: 'Kind', render: (r) => <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge> },
+    { key: 'kind', label: 'Kind', render: (r) => <Badge>{KIND_SHORT[r.kind]}</Badge> },
     { key: 'rating', label: 'Stars', sortable: true, render: (r) => <Stars value={r.rating} /> },
     {
       key: 'text',

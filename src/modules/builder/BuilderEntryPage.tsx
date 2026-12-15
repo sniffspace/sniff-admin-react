@@ -1,5 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
-import { Timestamp } from '@/components/common/Timestamp';
+import { useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { Pencil, Send } from 'lucide-react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -11,6 +10,7 @@ import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { builderApi, builderPath, type BuilderEntry } from './api';
 import {RevisionHistory} from './RevisionHistory';
+import { PublicationActions } from './PublicationActions';
 import { BuilderCanvas } from './BuilderCanvas';
 import { publicationMessage } from './layers';
 import type { AppPageList } from '../app-pages/api';
@@ -173,9 +173,6 @@ export default function BuilderEntryPage() {
           <dt>Address</dt><dd>{entry.address}</dd>
           <dt>Published version</dt><dd>{entry.live_version || 'Unpublished'}</dd>
           <dt>Draft</dt><dd>{entry.draft ? 'Version ' + entry.draft.version : 'No open draft'}</dd>
-          {entry.scheduled.map(s => <Fragment key={s.version}>
-            <dt>Scheduled version {s.version}</dt><dd><Timestamp wall value={s.publish_at} /> (Sydney time)</dd>
-          </Fragment>)}
         </dl>
         {!entry.serve_from_builder && <p>This address still uses the existing app screen.</p>}
         <div className={styles.bar}>
@@ -192,7 +189,9 @@ export default function BuilderEntryPage() {
           )}
         </div>
         {makePreview.error && <p className={styles.error} role="alert">{makePreview.error.message}</p>}
-        <RevisionHistory key={key} pageKey={key} name={entry.name} src={entry.editor_frame_url} />
+        <PublicationActions kind="page" pageKey={key} entry={entry} canEdit={canEdit} canPublish={canPublish}>
+          <RevisionHistory key={key} pageKey={key} name={entry.name} src={entry.editor_frame_url} />
+        </PublicationActions>
       </Card>
       {reviewing && !confirming && <p role="alert">The draft changed. Review the latest version before publishing.</p>}
       {confirming && !entry.editor_frame_url && document.error && <ErrorState compact error={document.error} onRetry={retry} />}

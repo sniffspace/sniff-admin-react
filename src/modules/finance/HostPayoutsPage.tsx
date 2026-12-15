@@ -7,6 +7,7 @@ import type { ColumnDef, Id, RowActionDef } from '@/types';
 import { Badge, Button, Card, PageHead, selectClassName } from '@/components/ui';
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
+import { FilterPanel } from '@/components/common/FilterPanel';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
@@ -275,11 +276,12 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
           {formatNumber(s.hosts)} host{s.hosts === 1 ? '' : 's'} settled for {label}: {formatMoney(s.amount_cents)} in total.
         </p>
       ) : null}
-      <div className={styles.toolbar}>
-        <SearchInput value={table.search} onChange={table.setSearch} placeholder="Host name, email, mobile, host ID or account number" label="Search host payouts" />
-        <div className={fin.toolbarAside}>
-          <RowLegend items={state === 'to_pay' ? PAYOUT_BANK_LEGEND : PAID_LEGEND} />
-        </div>
+      <div className={styles.filters}>
+        <FilterPanel
+          search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Host name, email, mobile, host ID or account number" label="Search host payouts" />}
+          filters={[]} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={0}
+          aside={<RowLegend items={state === 'to_pay' ? PAYOUT_BANK_LEGEND : PAID_LEGEND} />}
+        />
       </div>
       {list.data?.notice ? (
         <p className={styles.notice} role="status">

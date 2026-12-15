@@ -13,12 +13,12 @@ const compactDollars = new Intl.NumberFormat('en-AU', { notation: 'compact', sty
  * @param props - The year and one point for each server-provided month.
  * @returns A grouped bar chart with an accessible summary of every value.
  */
-export function OverviewIncomeChart({ rows, year }: { rows: MonthlyIncome[]; year: number }) {
+export function OverviewIncomeChart({ rows, scope }: { rows: MonthlyIncome[]; scope: string }) {
   const description = rows.map(row => [
     row.label, 'gross income ' + formatMoney(row.sales_cents), 'SS fee ' + formatMoney(row.commission_cents),
     'processing fee ' + formatMoney(row.processing_cents), formatNumber(row.bookings) + ' bookings',
   ].join(', ')).join('. ');
-  return <div className={overviewStyles.plot} role="img" aria-label={`Monthly income, ${year}. ${description}`}>
+  return <div className={overviewStyles.plot} role="img" aria-label={`Income, ${scope}. ${description}`}>
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} margin={{ left: 0, top: 8, right: 0, bottom: 0 }} barCategoryGap="14%" barGap={1}>
         <CartesianGrid {...grid} />

@@ -1,7 +1,8 @@
 .card {
   background: var(--color-bg-surface);
   border: 1px solid var(--admin-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
   min-width: 0;
 }
 /* The card's heading sits on the card itself and runs straight into its content: no divider line and no
@@ -66,7 +67,8 @@
   padding: var(--space-4) var(--space-4);
   background: var(--color-bg-surface);
   border: 1px solid var(--admin-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
 }
 /* Inside a card a tile is flat: one shadow is enough. */
 .body .stat {

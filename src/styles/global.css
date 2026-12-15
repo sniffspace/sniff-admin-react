@@ -115,7 +115,7 @@ table {
   width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;
-  padding: 14px;
+  padding: 20px 24px 28px;
   background: var(--admin-canvas);
   --color-border-subtle: var(--admin-border);
 }
@@ -125,7 +125,7 @@ table {
 }
 
 @media (max-width: 700px) {
-  .app-main { padding: 10px; }
+  .app-main { padding: 12px; }
 }
 
 /* ---- utilities used across modules ---- */
@@ -144,7 +144,7 @@ table {
   color: var(--color-text-muted);
 }
 .text-danger {
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 .mono {
   font-family: var(--font-mono);
@@ -265,8 +265,11 @@ input[type='search']::-webkit-search-decoration {
   --row-color: var(--color-row-violet);
   --row-bar: var(--color-row-violet-bar);
 }
+tr[data-row-tone] {
+  --row-bg: color-mix(in srgb, var(--row-color) var(--row-tint-rest), var(--color-bg-surface));
+}
 tr[data-row-tone] > td {
-  background: color-mix(in srgb, var(--row-color) var(--row-tint-rest), var(--color-bg-surface));
+  background: var(--row-bg);
   transition: background-color 180ms var(--ease-out);
 }
 /* The status mark: a short rounded bar inside each row's first cell, so rows of one colour read as
@@ -285,7 +288,7 @@ tr[data-row-tone] > td:first-child::before {
   background: var(--row-bar);
   pointer-events: none;
 }
-tr[data-row-tone]:hover > td,
-tr[data-row-tone]:focus-within > td {
-  background: color-mix(in srgb, var(--row-color) var(--row-tint-hover), var(--color-bg-surface));
+tr[data-row-tone]:hover,
+tr[data-row-tone]:focus-within {
+  --row-bg: color-mix(in srgb, var(--row-color) var(--row-tint-hover), var(--color-bg-surface));
 }

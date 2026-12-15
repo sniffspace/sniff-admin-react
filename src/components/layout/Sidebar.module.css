@@ -60,9 +60,9 @@
   font-weight: var(--fw-semibold);
 }
 .mark::before { content: 'S'; }
-.avatar { border-radius: 50%; font-size: .6875rem; }
-.brandTitle, .who { font-size: .8125rem; line-height: 1.3; color: var(--color-text-heading); font-weight: var(--fw-semibold); }
-.brandTitle small, .who small { display: block; font-size: .6875rem; color: var(--color-text-muted); font-weight: 400; }
+.avatar { border-radius: 50%; font-size: var(--fs-2xs); }
+.brandTitle, .who { font-size: var(--fs-label); line-height: 1.3; color: var(--color-text-heading); font-weight: var(--fw-semibold); }
+.brandTitle small, .who small { display: block; font-size: var(--fs-2xs); color: var(--color-text-muted); font-weight: 400; }
 .who, .who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .collapsed .brand { flex-direction: column; height: auto; padding-block: var(--space-2); }
 .mobileClose {
@@ -109,10 +109,8 @@
   margin: 0 0 var(--space-1);
   padding: 0 var(--space-3);
   color: var(--color-text-muted);
-  font-size: .625rem;
-  font-weight: var(--fw-semibold);
-  text-transform: uppercase;
-  letter-spacing: .085em;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
 }
 .groupRule {
   margin: 0 var(--space-2) var(--space-2);
@@ -244,7 +242,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  min-height: 44px;
+  min-height: var(--control-height);
   background: var(--color-bg-sidebar);
 }
 @media (max-width: 900px) {

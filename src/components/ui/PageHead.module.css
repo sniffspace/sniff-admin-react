@@ -31,13 +31,15 @@
 }
 .crumbs a {
   display: inline-flex;
-  min-width: min(44px, 100%);
-  min-height: 44px;
+  min-height: 28px;
+  /* The link is easy to hit, yet a trail with links stands no taller than one without. */
+  margin-block: -5px;
   align-items: center;
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
 }
-.actions :is(a, button) { min-height: 44px; }
+.actions :is(a, button) { min-height: var(--control-height); }
+.crumbs svg { flex: none; }
 .crumbs a:hover {
   color: var(--color-text-link);
 }
@@ -72,4 +74,9 @@
   .title {
     font-size: var(--fs-xl);
   }
+}
+/* A finger needs the full height on a link; a mouse does not, and the trail sits closer to its title. */
+@media (pointer: coarse), (max-width: 700px) {
+  /* A plain length: a percentage here is not counted in the item, and the arrow then sits on the next word. */
+  .crumbs a { min-height: 44px; margin-block: -13px; }
 }

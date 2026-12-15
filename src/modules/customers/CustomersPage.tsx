@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Info, Pencil, Power, Trash2, X } from 'lucide-react';
+import { Download, Eye, Info, Pencil, Power, Trash2, X } from 'lucide-react';
 import type { FilterDef, Id, RowActionDef } from '@/types';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { SearchInput } from '@/components/common/SearchInput';
 import { RowLegend } from '@/components/common/RowLegend';
 import { Timestamp } from '@/components/common/Timestamp';
 import { Modal } from '@/components/common/Modal';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog';
 import { useBookingPreview } from './useBookingPreview';
-import { QuickFilters, UserMetrics, UserSort } from './UserDirectory';
-import { userStates, directoryColumns, userFilterChips, userName as fullName, userState } from './directoryColumns';
+import { NewUserButton, UserMetrics, UserSort } from './UserDirectory';
+import { directoryColumns, userLegend, userName as fullName, userState } from './directoryColumns';
 import css from './UserDirectory.module.css';
 import { useServerTable } from '@/hooks/useServerTable';
 import { toast } from '@/hooks/useToast';
@@ -34,6 +35,8 @@ const TABLE = {
 };
 
 const FILTERS: FilterDef[] = [
+  { key: 'user_status', label: 'User status', type: 'select', options: [{ value: 'verified', label: 'Verified' }, { value: 'unverified', label: 'Unverified' }, { value: 'suspended', label: 'Suspended' }, { value: 'deleted', label: 'Deleted' }] },
+  { key: 'space_status', label: 'Space status', type: 'select', options: [{ value: 'active', label: 'Space active' }, { value: 'disabled', label: 'Space disabled' }, { value: 'none', label: 'No space yet' }] },
   { key: 'status', label: 'Account access', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'deactivated', label: 'Suspended' }, { value: 'deleted', label: 'Deleted (pending removal)' }], placeholder: 'All statuses' },
   { key: 'verified', label: 'Verification', type: 'select', options: [{ value: '1', label: 'Fully verified' }, { value: '0', label: 'Not fully verified' }] },
   { key: 'account_type', label: 'Roles', type: 'multiselect', options: [{ value: 'dog', label: 'Guest only' }, { value: 'space', label: 'Host only' }, { value: 'both', label: 'Guest + Host' }, { value: 'none', label: 'Not set' }] },
@@ -161,7 +164,6 @@ export default function CustomersPage() {
 
   const columns = directoryColumns({ finance, dogs, spaces, count });
   const dialogUser = list.data?.rows.find(row => row.id === selectedDialog?.id);
-  const quickChips = userFilterChips(table.params.filters, spaces);
   const rowActions: RowActionDef<CustomerRow>[] = [
     { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (c) => `/customers/${c.id}` },
     { key: 'info', label: 'User info', icon: <Info size={16} />, onSelect: row => setSelectedDialog({ id: row.id, kind: 'info' }) },
@@ -195,15 +197,21 @@ export default function CustomersPage() {
 
   return (
     <>
-      <h1 className="visually-hidden">Users</h1>
-      {(list.isPending || list.data?.summary) && <UserMetrics summary={list.data?.summary} finance={finance} />}
+      <PageHead title="Users" subtitle="Every guest and host account, with their dogs, spaces, bookings and wallets."
+        crumbs={[{ label: 'Operations' }, { label: 'Users' }]}
+        actions={canExport || canEdit ? <>
+          {/* The export uses the applied search, so it waits while typed words are still on their way. */}
+          {canExport ? <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}
+            disabled={table.search.trim() !== (table.params.search ?? '')}>Export CSV</Button> : null}
+          {canEdit ? <NewUserButton registration={list.data?.registration_url} /> : null}
+        </> : undefined} />
       <IdentityAccessBar />
+      {(list.isPending || list.data?.summary) && <UserMetrics summary={list.data?.summary} finance={finance} />}
       <div className={css.filters}>
         <FilterPanel
-          search={<QuickFilters table={table} registration={list.data?.registration_url} showSpaces={spaces} canEdit={canEdit}
-            onExport={canExport ? () => void exportCsv() : undefined} exporting={exporting} />}
-          filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters}
-          activeCount={table.activeFilterCount} extraChips={quickChips} aside={<RowLegend items={Object.values(userStates)} />}>
+          search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Name, email, phone or account ID" label="Search users" />}
+          filters={spaces ? FILTERS : FILTERS.filter(def => def.key !== 'space_status')} values={table.params.filters} onChange={table.setFilter}
+          onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={userLegend} />}>
           <UserSort sort={table.params.sort} order={table.params.order} onSort={table.sort} />
         </FilterPanel>
       </div>

@@ -79,7 +79,7 @@ export default function SpaceLogsPage() {
 
   return (
     <>
-      <PageHead title="Space logs" subtitle="Every space entry in the site log, newest first." crumbs={[{ label: 'Listings' }, { label: 'Space logs' }]} />
+      <PageHead title="Space logs" subtitle="Every space entry in the site log, newest first." crumbs={[{ label: 'Operations' }, { label: 'Space logs' }]} />
       <IdentityAccessBar />
       <div className={styles.filters}>
         <FilterPanel filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />

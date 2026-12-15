@@ -9,7 +9,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { formatNumber, formatWallClock } from '@/lib/format';
-import { KIND_SHORT, KIND_TONE } from '@/modules/reviews/api';
+import { KIND_SHORT } from '@/modules/reviews/api';
 import type { Review } from '@/modules/reviews/api';
 import { DeleteReviewDialog, VisibilityDialog } from '@/modules/reviews/ReviewDialogs';
 import { Stars } from '@/modules/reviews/Stars';
@@ -157,7 +157,7 @@ export function SpaceReviews({ spaceId, canEdit }: { spaceId: number; canEdit: b
                 <div className={styles.reviewHead}>
                   <Stars value={r.rating} />
                   <span className={styles.reviewBadges}>
-                    {about === 'guests' ? <Badge tone={KIND_TONE[r.kind]}>{KIND_SHORT[r.kind]}</Badge> : null}
+                    {about === 'guests' ? <Badge>{KIND_SHORT[r.kind]}</Badge> : null}
                     {r.visible ? null : <Badge tone="warning">Hidden</Badge>}
                     {r.anonymous ? <Badge tone="neutral">Anonymous to others</Badge> : null}
                   </span>

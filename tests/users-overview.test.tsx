@@ -102,12 +102,17 @@ it('fetches upcoming host visits only on demand and keeps navigation, local time
   expect(visits().at(-1)?.searchParams.has('space_id')).toBe(false);
 });
 
-it('uses the reference colours and only requests the full owner directory when more dogs are opened', async () => {
+it('keeps colour for the status alone and only requests the full owner directory when more dogs are opened', async () => {
   const ui = userEvent.setup();
   const { requests } = openUsers(permissions, [{ ...user, dog_count: 27, dogs: [...user.dogs, { id: 12, name: 'Banjo' }] }]);
   await screen.findByText('Sandy');
-  expect(screen.getByText('Guest + Host', { selector: 'td span' })).toHaveAttribute('data-tone', 'violet');
-  expect(screen.getByText('Verified', { selector: 'td span' })).toHaveAttribute('data-tone', 'success');
+  const cell = (column: string) => document.querySelector(`td[data-column="${column}"]`)!;
+  expect(cell('user_status').querySelector('[data-badge]')).toHaveAttribute('data-badge', 'success');
+  expect(cell('user_status')).toHaveTextContent('Verified');
+  expect(cell('account_label').querySelector('[data-badge]')).toHaveAttribute('data-badge', 'neutral');
+  expect(cell('account_label')).toHaveTextContent('Guest + Host');
+  /* A sign-in method is plain words: "Google" in red read like a suspended account. */
+  expect(cell('firstname').querySelector('[data-method], [data-badge], [data-colour]')).toBeNull();
   expect(requests.some(r => r.pathname.endsWith('/dogs'))).toBe(false);
   await ui.click(screen.getByRole('button', { name: /25 more dogs/i }));
   const dialog = screen.getByRole('dialog');
@@ -145,24 +150,55 @@ it('reserves the date, tag and action columns during initial loading', async () 
   expect(document.querySelector('tr[data-skeleton="row"]')).toBeNull();
 });
 
-it('combines the new filters on the server and clears them together', async () => {
+it('has the heading, actions and toolbar every other list has: only the search box and Filters above the table', async () => {
+  const ui = userEvent.setup();
+  openUsers([...permissions, 'customers.export']);
+  await screen.findByText('Alice J***');
+  const heading = screen.getByRole('heading', { level: 1, name: 'Users' });
+  expect(heading).not.toHaveClass('visually-hidden');
+  const header = heading.closest('header')!;
+  expect(within(header).getByRole('button', { name: 'Export CSV' })).toBeVisible();
+  expect(within(header).getByRole('button', { name: 'New user' })).toBeVisible();
+  const toggle = screen.getByRole('button', { name: 'Filters' });
+  const bar = toggle.parentElement!;
+  expect(within(bar).getByRole('searchbox', { name: 'Search users' })).toBeVisible();
+  expect(within(bar).queryAllByRole('combobox')).toHaveLength(0);
+  expect(within(bar).getAllByRole('button')).toEqual([toggle]);
+  await ui.click(within(header).getByRole('button', { name: 'New user' }));
+  expect(screen.getByRole('dialog', { name: 'New user' })).toBeVisible();
+});
+
+it('combines the filters on the server from inside the Filters panel and clears them together', async () => {
   const ui = userEvent.setup();
   const { router } = openUsers();
   await screen.findByText('Alice J***');
-  for (const [name, option] of [['User status', 'suspended'], ['Role', 'both'], ['Space status', 'disabled']] as const) {
-    await ui.selectOptions(screen.getByRole('combobox', { name }), option);
-  }
+  await ui.click(screen.getByRole('button', { name: 'Filters' }));
+  const panel = screen.getByRole('group', { name: 'Filters' });
+  await ui.selectOptions(within(panel).getByRole('combobox', { name: 'User status' }), 'suspended');
+  await ui.click(within(panel).getByRole('checkbox', { name: 'Guest + Host' }));
+  await ui.selectOptions(within(panel).getByRole('combobox', { name: 'Space status' }), 'disabled');
   const params = new URLSearchParams(router.state.location.search);
   expect(Object.fromEntries(params)).toEqual({ user_status: 'suspended', account_type: 'both', space_status: 'disabled' });
   const filters = screen.getByRole('list', { name: 'Active filters' });
+  expect(within(filters).getAllByRole('listitem')).toHaveLength(4); // one for each filter, and Clear all
   expect(filters).toHaveTextContent('Suspended');
   expect(filters).toHaveTextContent('Guest + Host');
   expect(filters).toHaveTextContent('Space disabled');
   await ui.click(within(filters).getByRole('button', { name: /Remove filter Space status/ }));
   expect(router.state.location.search).toContain('user_status=suspended');
   expect(router.state.location.search).not.toContain('space_status');
-  await ui.click(screen.getByRole('button', { name: 'Reset' }));
+  await ui.click(within(filters).getByRole('button', { name: 'Clear all' }));
   await waitFor(() => expect(router.state.location.search).toBe(''));
+});
+
+it('offers the space filter only to a role that can read spaces', async () => {
+  const ui = userEvent.setup();
+  openUsers(['customers.view']);
+  await screen.findByText('Alice J***');
+  await ui.click(screen.getByRole('button', { name: 'Filters' }));
+  expect(screen.getByRole('combobox', { name: 'User status' })).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: 'Space status' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New user' })).toBeNull();
 });
 
 it('does not display personal links, booking previews or money without their permissions', async () => {

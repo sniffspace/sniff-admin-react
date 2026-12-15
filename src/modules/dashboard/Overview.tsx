@@ -5,7 +5,7 @@ import { ContentSkeleton, ErrorState } from '@/components/common/States';
 import { useAuth } from '@/context/useAuth';
 import { formatMoney, formatNumber, pluralise } from '@/lib/format';
 import type { DashboardIncome, DashboardOverview, DashboardSummary } from './api';
-import { periodName } from './overviewFormat';
+import { periodName, withinPeriod } from './overviewFormat';
 import styles from './Overview.module.css';
 
 const IncomeChart = lazy(() => import('./IncomeChart').then(module => ({ default: module.OverviewIncomeChart })));
@@ -44,19 +44,23 @@ function Change({ value, label }: { value: number | null; label: string }) {
 function Metrics({ dashboard, overview }: SummaryProps) {
   const { filters, compared_with: before, tiles: t, errors } = dashboard;
   const month = periodName(filters.period, filters.from);
-  const comparison = filters.period === 'custom' ? 'previous period' : periodName(filters.period, before.from);
+  const comparison = filters.period === 'custom' ? 'previous period' : filters.period === 'last_7_days' || filters.period === 'last_30_days'
+    ? periodName(filters.period, before.from, true).replace('Last', 'previous') : periodName(filters.period, before.from);
+  /* A running total cannot shrink to a week, so each one also says what the chosen period brought in. */
+  const added = (count: number | undefined, word: string) => count == null ? null :
+    <span>{`${formatNumber(count)} ${word} ${withinPeriod(filters.period, filters.from)}`}</span>;
   const cards = [
     { label: 'Total users', number: t.customers?.total, error: errors.customers,
-      note: <Change value={overview.users_change} label={comparison} /> },
+      note: <>{added(t.customers?.joined_in_period, 'joined')}<Change value={overview.users_change} label={comparison} /></> },
     { label: 'Verified', number: t.customers?.verified, error: errors.customers,
       note: formatNumber(t.customers?.unverified) + ' unverified' },
     { label: 'Registered dogs', number: t.dogs?.total, error: errors.dogs,
-      note: overview.suspension_due == null ? 'Suspension count unavailable' :
+      note: <>{added(t.dogs?.added_in_period, 'added')}{overview.suspension_due == null ? 'Suspension count unavailable' :
         <span className={styles.pill} data-tone={overview.suspension_due ? 'warn' : undefined}>
           {formatNumber(overview.suspension_due)} suspension due
-        </span> },
+        </span>}</> },
     { label: 'Active spaces', number: t.spaces?.live, error: errors.spaces,
-      note: formatNumber(t.spaces?.not_live) + ' inactive · ' + formatNumber(t.spaces?.total) + ' total' },
+      note: <>{added(t.spaces?.added_in_period, 'added')}<span>{`${formatNumber(t.spaces?.not_live)} inactive · ${formatNumber(t.spaces?.total)} total`}</span></> },
     { label: `Bookings (${month})`, number: t.money?.current.bookings, error: errors.money,
       note: <Change value={overview.bookings_change} label={comparison} /> },
   ];
@@ -159,15 +163,16 @@ export function OverviewSkeleton() {
 }
 
 /**
- * Keeps annual charts and their totals independent of the period ledger.
+ * Draws the income of the chosen period, by day or by month as the server grouped it.
  *
- * @param props - The year data and retry state for the chart request.
- * @returns The monthly chart or its loading, empty or error state.
+ * @param props - The period's income and the retry state of its request.
+ * @returns The income chart and its totals, or the loading, empty or error state.
  */
-function MonthlyIncome({ income, error, retry }: Pick<OverviewProps, 'income' | 'error' | 'retry'>) {
+function PeriodIncome({ income, error, retry }: Pick<OverviewProps, 'income' | 'error' | 'retry'>) {
+  const scope = income?.scope_label ?? String(income?.year ?? '');
   return <section className={`${styles.card} ${styles.income}`} aria-labelledby="dashboard-income">
     <div className={styles.heading}>
-      <h2 id="dashboard-income">Monthly income</h2><span>{income?.year}</span>
+      <h2 id="dashboard-income">Income</h2><span>{scope}</span>
     </div>
     {error ? <ErrorState error={error} onRetry={retry} compact /> : !income ? <ContentSkeleton shape="chart" /> : <>
       <div className={styles.legend}>
@@ -175,12 +180,12 @@ function MonthlyIncome({ income, error, retry }: Pick<OverviewProps, 'income' | 
       </div>
       {income.totals.bookings && income.chart_months?.length ?
         <Suspense fallback={<ContentSkeleton shape="chart" />}>
-          <IncomeChart rows={income.chart_months} year={income.year} />
-        </Suspense> : <p>No completed bookings in {income.year}.</p>}
+          <IncomeChart rows={income.chart_months} scope={scope} />
+        </Suspense> : <p>No completed bookings in this period.</p>}
       <dl className={styles.totals}>
-        <div><dt>{income.year} gross</dt><dd>{formatMoney(income.totals.sales_cents)}</dd></div>
-        <div><dt>{income.year} SS fees</dt><dd>{formatMoney(income.totals.commission_cents)}</dd></div>
-        <div><dt>{income.year} processing fees</dt><dd>{formatMoney(income.totals.processing_cents)}</dd></div>
+        <div><dt>Gross income</dt><dd>{formatMoney(income.totals.sales_cents)}</dd></div>
+        <div><dt>SS fees</dt><dd>{formatMoney(income.totals.commission_cents)}</dd></div>
+        <div><dt>Processing fees</dt><dd>{formatMoney(income.totals.processing_cents)}</dd></div>
       </dl>
     </>}
   </section>;
@@ -200,7 +205,7 @@ function Attention({ dashboard, overview }: SummaryProps) {
   const missing = can('finance.view') ? overview.missing_bank_hosts : null;
   const due = overview.suspension_due;
   const alerts = [
-    { count: due, message: pluralise(due ?? 0, 'dog profile') + ' — suspension due this month', icon: CircleAlert, tone: 'bad', when: 'Urgent', error: errors.dogs },
+    { count: due, message: pluralise(due ?? 0, 'dog profile') + ' due for suspension this month', icon: CircleAlert, tone: 'bad', when: 'Urgent', error: errors.dogs },
     { count: unverified, message: pluralise(unverified ?? 0, 'unverified user profile') + ' pending', icon: CircleAlert, tone: 'warn', when: 'Ongoing', error: errors.customers },
     { count: missing, message: pluralise(missing ?? 0, 'host') + ' missing bank details', icon: CircleDollarSign, tone: 'warn', when: 'This month', error: can('finance.view') && errors.missing_bank_hosts },
     { count: inactive, message: pluralise(inactive ?? 0, 'inactive space'), icon: Info, tone: 'info', when: 'Review', error: errors.spaces },
@@ -257,7 +262,7 @@ export function Overview({ dashboard, overview, income, error, retry }: Overview
     </p>}
     <Metrics dashboard={dashboard} overview={overview} />
     <div className={styles.finances}>
-      <MonthlyIncome income={income} error={error} retry={retry} />
+      <PeriodIncome income={income} error={error} retry={retry} />
       {can('finance.view') && <Finance dashboard={dashboard} overview={overview} />}
     </div>
     <div className={styles.bottom}>

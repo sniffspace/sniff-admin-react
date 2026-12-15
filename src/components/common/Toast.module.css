@@ -86,7 +86,7 @@
   border-left-color: var(--color-danger-600);
 }
 .danger .icon {
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   background: var(--color-danger-50);
 }
 .danger .progress {

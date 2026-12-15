@@ -13,6 +13,8 @@ interface Props {
   size?: 'sm' | 'md' | 'lg';
   backLabel?: string;
   contentHeading?: boolean;
+  /** The panel edits the chosen layer, so layer shortcuts keep working beside it. */
+  layerSettings?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * @param props - The editor heading, content and close controls.
  * @returns An anchored dialog or a phone sheet while the editor is open.
  */
-export function EditorPopover({ open, title, contentHeading, children, actions, onClose, busy = false, size = 'md', backLabel = 'Back to Layers' }: Props) {
+export function EditorPopover({ open, title, contentHeading, children, actions, onClose, busy = false, size = 'md', backLabel = 'Back to Layers', layerSettings = false }: Props) {
   const heading = useId();
   const panel = useRef<HTMLDivElement>(null);
   const startedInside = useRef(false);
@@ -95,7 +97,7 @@ export function EditorPopover({ open, title, contentHeading, children, actions, 
 
   if (!open) return null;
   return createPortal(
-    <div ref={panel} className={styles.editPopup} role="dialog" tabIndex={-1} aria-labelledby={heading} style={position}
+    <div ref={panel} className={styles.editPopup} role="dialog" tabIndex={-1} aria-labelledby={heading} style={position} data-layer-settings={layerSettings || undefined}
       onMouseDownCapture={guardOpeningClick} onClickCapture={guardOpeningClick}>
       <header>
         <button type="button" disabled={busy} onClick={onClose} className={styles.popBack}>

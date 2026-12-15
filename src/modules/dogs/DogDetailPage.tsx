@@ -52,13 +52,13 @@ export default function DogDetailPage() {
   const field = (label: string, value: ReactNode) => <div className={styles.fact} key={label}><dt>{label}</dt><dd>{value == null || value === '' ? '—' : value}</dd></div>;
   return <>
     <PageHead title={dog.name} subtitle={`Dog #${dog.id}${dog.dogid ? ` · number ${dog.dogid}` : ''} · Owner #${owner.id}`}
-      crumbs={[{ label: 'Listings' }, { label: 'Dogs', to: '/dogs' }, { label: dog.name }]}
+      crumbs={[{ label: 'Operations' }, { label: 'Dogs', to: '/dogs' }, { label: dog.name }]}
       aside={<Badge tone={state.tone} dot>{state.label}</Badge>}
       actions={<>
         {can('dogs.edit') ? <LinkButton to={`/dogs/${id}/edit`} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit dog</LinkButton> : null}
         {can('dogs.edit') ? <Button variant="secondary" icon={dog.active ? <PowerOff size={16} aria-hidden="true" /> : <Power size={16} aria-hidden="true" />}
           onClick={() => setConfirm(true)}>{dog.active ? 'Deactivate' : 'Activate'}</Button> : null}
-        {can('dogs.delete') ? <Button variant="secondary" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>Delete</Button> : null}
+        {can('dogs.delete') ? <Button variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>Delete</Button> : null}
       </>} />
     <IdentityAccessBar />
     {record.data?.notice ? <p className={styles.notice} role="status">{record.data.notice}</p> : null}

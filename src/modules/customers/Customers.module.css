@@ -128,7 +128,7 @@
 }
 .toggle {
   position: relative;
-  width: 44px;
+  width: 44px; /* the track, not a control height: the knob travels 20 px in it */
   height: 44px;
   padding: 0;
   border: 0;
@@ -185,7 +185,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--color-danger-50);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-size: var(--fs-sm);
 }
 
@@ -249,7 +249,7 @@
 .messageError {
   margin-top: var(--space-1);
   font-size: var(--fs-xs);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 .more {
   display: flex;
@@ -267,7 +267,7 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-danger-50);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-size: var(--fs-sm);
 }
 .blockers p {
@@ -305,12 +305,11 @@
   cursor: pointer;
 }
 .mode > span {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
   font-size: var(--fs-sm);
 }
 .mode > span > span {
+  display: block;
+  margin-top: var(--space-1);
   color: var(--color-text-muted);
 }
 .modeOn {
@@ -338,16 +337,20 @@
   color: var(--color-text-heading);
 }
 .typeConfirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: block;
   font-size: var(--fs-sm);
 }
 .typeConfirm input {
+  display: block;
+  width: 100%;
   max-width: 240px;
+  min-height: var(--control-height);
+  margin-block: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--admin-control-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-input);
+  color: var(--color-text-primary);
   font: inherit;
   letter-spacing: 0.08em;
 }
@@ -373,7 +376,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding-bottom: calc(var(--space-6) * 3);
 }
 .formGrid {
   display: grid;
@@ -413,7 +415,7 @@
 }
 .choiceError {
   flex-basis: 100%;
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-size: var(--fs-sm);
 }
 .formError {
@@ -421,37 +423,14 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--color-danger-50);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-size: var(--fs-sm);
 }
 .stickyFooter {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: var(--sidebar-width);
-  z-index: 700;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-  background: var(--color-bg-surface);
-  border-top: 1px solid var(--color-border);
-  box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.06);
+  composes: bar from '../../components/ui/FormBar.module.css';
 }
-.stickyFooter > span {
-  margin-right: auto;
-  font-size: var(--fs-sm);
-}
-:global(.app-body--sidebar-sm) .stickyFooter {
-  left: var(--sidebar-width-collapsed);
-}
-@media (max-width: 900px) {
-  .stickyFooter {
-    left: 0;
-    padding: var(--space-3) var(--space-4);
-  }
-}
+
+
 
 /* ---------- sessions / bank tabs ---------- */
 .tabHead {
@@ -501,7 +480,7 @@
 .bankInputWrap { position: relative; }
 .bankInputWrap > svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
 .bankInputWrap > svg + input { padding-inline-start: var(--space-8); }
-.bankError { color: var(--color-danger-700); }
+.bankError { color: var(--badge-text-danger); }
 @media (max-width: 540px) { .bankForm { grid-template-columns: minmax(0, 1fr); } }
 
 /* An important notice must be seen (owner, 30 Nov 2026): a tinted box with a firm coloured edge and

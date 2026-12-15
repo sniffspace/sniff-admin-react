@@ -41,8 +41,8 @@
   --color-row-warning-bar: var(--color-warning-700);
   --color-row-danger: #ef4444;
   --color-row-danger-bar: var(--color-danger-700);
-  --color-row-neutral: #64748b;
-  --color-row-neutral-bar: #64748b;
+  --color-row-neutral: #78756c;
+  --color-row-neutral-bar: #78756c;
   /* Purple: a status of its own that is none of the others - a value someone needs to look at (a dog's
      unknown suspension value, owner 3 Dec 2026: every dog status gets its own colour). */
   --color-row-violet: #8b5cf6;
@@ -133,9 +133,9 @@
 
   --color-focus-ring: rgba(21, 128, 61, 0.24);
 
-  /* ---- typography (Poppins, as the app) ---- */
-  --font-body: 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* ---- typography (Inter, loaded in index.html; the family is --admin-font) ---- */
   --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  --fs-2xs: 0.6875rem; /* 11 */
   --fs-xs: 0.75rem; /* 12 */
   --fs-sm: 0.875rem; /* 14 */
   --fs-md: 0.9375rem; /* 15 */
@@ -163,14 +163,15 @@
   --space-7: 32px;
   --space-8: 40px;
   --space-9: 48px;
-  --control-height: 44px;
+  --control-height: 40px;
+  --fs-label: 0.8125rem; /* 13: a field label, one step under the text it names */
 
   /* ---- radius (from the app's radius.ts) ---- */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-xl: 14px;
   --radius-2xl: 14px;
   --radius-pill: 999px;
 
@@ -192,8 +193,10 @@
   --admin-paypal: #003087;
   --admin-grey: #5f5e5a;
   --admin-rule: #d3d1c7;
-  --admin-control-edge: #7a7c77;
-  --admin-host-cell: #f5fcf9;
+  /* The edge of a text box: the lightest warm grey that still stands 3:1 against the white card (3.19:1). */
+  --admin-control-edge: #8f918a;
+  /* A button names itself with its words, so its edge can be the soft rule colour. */
+  --admin-button-edge: #cfcdc3;
   --admin-blue-bg: #e6f1fb;
   --admin-blue-text: #0c447c;
   --admin-green-bg: #e1f5ee;
@@ -248,7 +251,7 @@
   --admin-grey: var(--color-text-secondary);
   --admin-rule: var(--color-border-strong);
   --admin-control-edge: #849198;
-  --admin-host-cell: var(--color-bg-sidebar-active);
+  --admin-button-edge: var(--color-border-strong);
   --admin-blue-bg: color-mix(in srgb, var(--admin-sky) 16%, var(--color-bg-surface));
   --admin-blue-text: var(--badge-text-info);
   --admin-green-bg: var(--color-bg-sidebar-active);
@@ -319,8 +322,8 @@
   --color-row-info-bar: var(--badge-text-info);
   --color-row-warning-bar: var(--badge-text-warning);
   --color-row-danger-bar: var(--badge-text-danger);
-  --color-row-neutral: #94a3b8;
-  --color-row-neutral-bar: #94a3b8;
+  --color-row-neutral: #a8a498;
+  --color-row-neutral-bar: #a8a498;
   --color-row-violet: #a78bfa;
   --color-row-violet-bar: var(--badge-text-violet);
   --color-warning-50: #2a2010;
@@ -365,7 +368,7 @@
   --color-bg-selected: var(--admin-tint);
   --color-bg-subtle: var(--admin-canvas);
   --color-border-subtle: var(--admin-border);
-  --color-border: var(--admin-rule);
+  --color-border: var(--admin-border);
   --color-border-strong: var(--admin-rule);
   --color-text-primary: #1a1a18;
   --color-text-heading: #1a1a18;
@@ -380,9 +383,14 @@
 }
 :root {
   --font-body: var(--admin-font);
-  --radius-md: 7px;
-  --radius-lg: 10px;
-  --radius-2xl: 10px;
-  --radius-sm: 6px;
+  /* One scale (15 Dec 2026): small parts 8, controls 10, cards 14. */
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-2xl: 14px;
+  --radius-sm: 8px;
   --table-row-height: 46px;
+}
+/* Fingers need the full 44 px; a mouse does not. */
+@media (pointer: coarse), (max-width: 700px) {
+  :root { --control-height: 44px; }
 }

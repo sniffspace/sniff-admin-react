@@ -27,6 +27,9 @@ it('reserves directional colour for real money movements across monthly and annu
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider></MemoryRouter>);
 
   const annual = await screen.findByRole('table', { name: /Year-to-date/ });
+  /* The page is headed like every other screen, and the date and search filters are cleared in one place. */
+  expect(screen.getByRole('heading', { level: 1, name: 'SS Bank' })).not.toHaveClass('visually-hidden');
+  expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
   const { positive, negative, neutral, strong } = styles;
   if (!positive || !negative || !neutral || !strong) throw new Error('Missing SS Bank amount styles');
   const rows = within(annual).getAllByRole('row').slice(1);

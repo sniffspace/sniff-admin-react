@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Loader2 } from 'lucide-react';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'security';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerQuiet' | 'security';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface BaseProps {

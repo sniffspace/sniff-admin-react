@@ -115,15 +115,15 @@ export default function MediaDetailPage() {
         actions={
           canEdit ? (
             <>
-              <Button variant="secondary" icon={item.enabled ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />} loading={status.isPending} onClick={() => status.mutate(item)}>
-                {item.enabled ? 'Hide from the app' : 'Show in the app'}
-              </Button>
-              <Button variant="danger" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
-                Delete
-              </Button>
               <LinkButton to={`/marketing/media/${item.id}/edit`} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>
                 Edit
               </LinkButton>
+              <Button variant="secondary" icon={item.enabled ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />} loading={status.isPending} onClick={() => status.mutate(item)}>
+                {item.enabled ? 'Hide from the app' : 'Show in the app'}
+              </Button>
+              <Button variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
+                Delete
+              </Button>
             </>
           ) : undefined
         }

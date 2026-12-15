@@ -85,8 +85,8 @@ export interface DashboardSummary {
   cached: boolean;
   tiles: {
     customers: { total: number; verified: number; unverified: number; joined_in_period: number } | null;
-    dogs: { total: number; active: number; suspended: number; inactive: number; vaccination_due: number } | null;
-    spaces: { total: number; live: number; not_live: number; drafts: number } | null;
+    dogs: { total: number; active: number; suspended: number; inactive: number; vaccination_due: number; added_in_period?: number } | null;
+    spaces: { total: number; live: number; not_live: number; drafts: number; added_in_period?: number } | null;
     bookings: { upcoming: number; past_date_confirmed: number; completed_in_period: number; cancelled_in_period: number } | null;
     money: { current: MoneyFigures; previous: MoneyFigures | null; comparison?: { commission: number | null; sales: number | null } | null } | null;
   };
@@ -97,6 +97,8 @@ export interface DashboardSummary {
 export interface DashboardIncome {
   filter_options?: FilterOptions;
   scope_label?: string;
+  /** What one step of the chart stands for; absent from an older server, which only knows months. */
+  bucket?: 'day' | 'month';
   chart_months: MonthlyIncome[];
   year: number;
   state: string | null;

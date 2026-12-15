@@ -621,7 +621,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control-height);
   font-size: var(--fs-sm);
 }
 .checkRow input {
@@ -642,7 +642,7 @@
 }
 .toggle {
   position: relative;
-  width: 44px;
+  width: 44px; /* the track, not a control height: the knob travels 20 px in it */
   height: 24px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -684,7 +684,7 @@
 .fieldError {
   margin: var(--space-2, 0.5rem) 0 0;
   font-size: var(--fs-xs);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
   font-weight: var(--fw-medium);
 }
 
@@ -746,7 +746,7 @@
 .creditSource small { display: block; color: var(--color-text-secondary); }
 
 .paymentFacts dd { text-align: right; margin: 0; overflow-wrap: anywhere; }
-.paymentRef { min-height: 44px; border: 0; background: transparent; cursor: pointer; color: var(--color-brand-700); font: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.paymentRef { min-height: var(--control-height); border: 0; background: transparent; cursor: pointer; color: var(--color-brand-700); font: inherit; text-decoration: underline; overflow-wrap: anywhere; }
 
 
 /* The booking's price breakdown ("Price Summary"). Drawn exactly like the ledger rows in the card
@@ -812,12 +812,12 @@
     left: 0;
   }
 }
-.cancelRequester { display: flex; align-items: center; justify-content: center; position: relative; min-height: 44px; }
+.cancelRequester { display: flex; align-items: center; justify-content: center; position: relative; min-height: var(--control-height); }
 .cancelRequester input { position: absolute; opacity: 0; }
 .cancelRequester:focus-within { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
 .settlementChoices { display: grid; gap: var(--space-2); min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 .settlementChoices legend { padding: 0; margin-bottom: var(--space-2); font-weight: 650; }
-.settlementChoice { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .55rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; }
+.settlementChoice { display: flex; align-items: center; gap: .75rem; min-height: var(--control-height); padding: .55rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; }
 .settlementChoice:has(input:checked) { border-color: var(--color-brand-600); background: var(--color-bg-subtle); }
 .settlementChoice:focus-within { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
 .settlementChoice input { accent-color: var(--color-brand-600); margin: 0; width: 1.1rem; height: 1.1rem; flex: none; }

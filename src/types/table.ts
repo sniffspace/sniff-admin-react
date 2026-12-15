@@ -54,7 +54,7 @@ export type FilterDef =
   | {key:string; label:string; type:'ratingmin' | 'starrange'}
   | { key: string; label: string; type: 'id'; placeholder?: string }
   | { key: string; label: string; type: 'suggest'; options: OptionInput[]; maxLength: number; placeholder?: string }
-  | { key: string; label: string; type: 'text' | 'number' | 'date' | 'daterange' | 'numberrange' | 'boolean'; placeholder?: string; hint?: string; min?: number; max?: number; step?: number }
+  | { key: string; label: string; type: 'text' | 'number' | 'date' | 'daterange' | 'numberrange' | 'boolean'; placeholder?: string; hint?: string; /** A date range that also covers days to come (a visit date). */ ahead?: boolean; min?: number; max?: number; step?: number }
   | { key: string; label: string; type: 'select' | 'multiselect'; options: OptionInput[]; placeholder?: string; hint?: string }
   /* Options that come from the API (states, hosts, breeds): the panel loads them once. */
   | { key: string; label: string; type: 'select' | 'multiselect'; optionsFrom: string; placeholder?: string; hint?: string }

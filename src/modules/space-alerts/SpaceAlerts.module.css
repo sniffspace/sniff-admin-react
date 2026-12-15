@@ -1,28 +1,28 @@
 .toolbar { margin: 20px 0 16px; max-width: 460px; }
+.filters { margin-bottom: var(--space-4); }
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
 /* The form fills the page beside the sidebar (owner, 30 Nov 2026: it sat in the left half of a wide
    screen); its cards sit two across when there is room and one across on a narrow screen. */
-.formLayout { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: 96px; }
+.formLayout { display: flex; flex-direction: column; gap: var(--space-4); }
 .formLayout .stack { gap: var(--space-5); }
-.formLayout .actions { position: fixed; right: 0; bottom: 0; left: var(--sidebar-width); z-index: 700; justify-content: flex-end; align-items: center; margin: 0; padding: var(--space-3) var(--space-6); border-top: 1px solid var(--color-border); background: var(--color-bg-glass, var(--color-bg-surface)); backdrop-filter: saturate(180%) blur(16px); }
-:global(.app-body--sidebar-sm) .formLayout .actions { left: var(--sidebar-width-collapsed); }
+.saveBar { composes: bar from '../../components/ui/FormBar.module.css'; }
+
 .stack { display: grid; gap: 20px; min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .full { grid-column: 1 / -1; min-width: 0; }
 .field { display: grid; gap: 7px; min-width: 0; }
-.field label { font-weight: 600; font-size: var(--fs-sm); }
+.field label { color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }
 .hint { color: var(--color-text-muted); font-size: var(--fs-sm); }
-.error { color: var(--color-danger-700); font-size: var(--fs-sm); }
+.error { color: var(--badge-text-danger); font-size: var(--fs-sm); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 .facts { display: grid; gap: 12px; margin: 0; }
 .facts div { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr; gap: 12px; }
 .facts dt { color: var(--color-text-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .options { display: grid; gap: 8px; max-height: 240px; overflow: auto; }
-.option { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.option { display: flex; gap: 8px; align-items: center; min-height: var(--control-height); }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-@media (max-width: 900px) { .formLayout .actions { left: 0; padding: var(--space-3) var(--space-4); } }
-@media (max-width: 600px) { .grid, .facts div { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .grid, .facts div { grid-template-columns: 1fr; } .facts div { gap: 2px; } }
 .formLayout .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: var(--space-4); align-items: start; }

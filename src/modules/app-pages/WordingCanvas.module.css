@@ -39,6 +39,6 @@
 .words button { cursor: pointer; }
 .words li button:is(:hover, :focus-visible) { background: var(--color-bg-subtle); }
 .words button:focus-visible, .search:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
-.search, .more { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 44px; border-radius: var(--radius-md); border: 1px solid var(--color-text-muted); color: inherit; background: var(--color-bg-surface); }
-.search input { min-height: 44px; border: 0; background: transparent; color: inherit; outline: none; min-width: 0; flex: 1; font: inherit; }
+.search, .more { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: var(--control-height); border-radius: var(--radius-md); border: 1px solid var(--admin-control-edge); color: inherit; background: var(--color-bg-surface); }
+.search input { min-height: var(--control-height); border: 0; background: transparent; color: inherit; outline: none; min-width: 0; flex: 1; font: inherit; }
 .more { justify-content: center; }

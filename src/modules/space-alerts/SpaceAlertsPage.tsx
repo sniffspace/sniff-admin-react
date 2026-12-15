@@ -44,7 +44,7 @@ export default function SpaceAlertsPage() {
     <PageHead title="Space alerts" subtitle="Saved searches for customers looking for a nearby space." crumbs={[{ label: 'Marketing' }, { label: 'Space alerts' }]}
       actions={can('alerts.edit') ? <LinkButton to="/marketing/space-alerts/new" variant="primary" icon={<Plus size={17} aria-hidden="true" />}>Add alert</LinkButton> : undefined} />
     <IdentityAccessBar />
-    <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Search space alerts" placeholder="Alert, customer or location" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} />
+    <div className={styles.filters}><FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Search space alerts" placeholder="Alert, customer or location" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} /></div>
     {list.data?.notice ? <p role="status">{list.data.notice}</p> : null}
     <Card flush><ServerTable<SpaceAlert> columns={columns} result={list.data} isLoading={list.isPending} isFetching={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
       sortBy={table.params.sort} sortOrder={table.params.order} onSort={table.sort} onPage={table.setPage} onPerPage={table.setPerPage} rowActions={actions}

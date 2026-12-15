@@ -1,0 +1,36 @@
+/* The month a calendar shows, and the year of months it opens. The card itself is the DatePicker's. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--admin-button-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-heading);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.trigger svg { flex: none; color: var(--color-text-muted); }
+.trigger:hover, .trigger[aria-expanded='true'] { border-color: var(--color-brand-500); }
+.trigger:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+.popover { width: 288px; }
+.year { flex: 1; text-align: center; color: var(--color-text-heading); font-variant-numeric: tabular-nums; }
+.months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.month {
+  min-height: var(--control-height);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-primary);
+  font-size: var(--fs-sm);
+}
+.month:hover:not(:disabled) { background: var(--color-bg-hover); }
+.month:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 1px; }
+.month:disabled { color: var(--color-text-muted); opacity: 0.45; cursor: not-allowed; }
+.month[aria-current] { color: var(--color-text-link); font-weight: var(--fw-semibold); box-shadow: inset 0 0 0 1px var(--color-brand-500); }
+.month[aria-pressed='true'], .month[aria-pressed='true']:hover { background: var(--admin-bank); color: var(--color-text-on-brand); font-weight: var(--fw-semibold); box-shadow: none; }
+.footer { justify-content: flex-end; }

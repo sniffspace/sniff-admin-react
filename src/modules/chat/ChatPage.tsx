@@ -44,8 +44,7 @@ export default function ChatPage() {
   const actions: RowActionDef<ChatRow>[] = [{ key: 'open', label: 'Open conversation', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/communication/chat/${r.id}` }];
   return <>
     <PageHead title="Chat" subtitle="Guest and host conversations, grouped across linked chat records." crumbs={[{ label: 'Communication' }, { label: 'Chat' }]} />
-    <div className={styles.toolbar}><SearchInput value={table.search} onChange={table.setSearch} label="Search conversations" placeholder="Name, message, booking or chat ID" /></div>
-    <FilterPanel filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(CHAT_STATUS)} />} />
+    <div className={styles.filters}><FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Search conversations" placeholder="Name, message, booking or chat ID" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(CHAT_STATUS)} />} /></div>
     {list.data?.notice ? <p role="status">{list.data.notice}</p> : null}
     <Card flush><ServerTable<ChatRow> columns={columns} result={list.data} isLoading={list.isPending} isFetching={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
       sortBy={table.params.sort} sortOrder={table.params.order} onSort={table.sort} onPage={table.setPage} onPerPage={table.setPerPage} rowActions={actions} rowTone={(r) => chatStatus(r).tone}

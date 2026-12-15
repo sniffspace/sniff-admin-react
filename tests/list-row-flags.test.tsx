@@ -279,7 +279,7 @@ describe('Customers list row colours', () => {
     mount(<CustomersPage />, ['customers.view']);
     const key = await keyOf();
     expect(toolbarRow()).toContainElement(key);
-    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Verified', 'Amber: Unverified', 'Red: Suspended', 'Red: Deleted']);
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Verified', 'Amber: Unverified', 'Red: Suspended or deleted']);
   });
 });
 

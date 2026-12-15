@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -126,7 +126,7 @@ describe('Media', () => {
   it('add: a chosen picture is checked, then uploaded to the new item right after it is created, and the item’s page opens', async () => {
     const router = mount('/marketing/media/new');
     await userEvent.type(await screen.findByLabelText(/^Title/), 'New item');
-    fireEvent.change(screen.getByLabelText(/^Publish date/), { target: { value: '2026-12-01' } });
+    await userEvent.type(screen.getByRole('textbox', { name: /^Publish date/ }), '01/12/2026{Tab}');
     await userEvent.upload(screen.getByLabelText('Add picture'), new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The picture is too large. The limit is 5 MB.');
     await userEvent.upload(screen.getByLabelText('Add picture'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));

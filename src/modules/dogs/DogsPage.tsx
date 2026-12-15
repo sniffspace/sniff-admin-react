@@ -78,7 +78,7 @@ export default function DogsPage() {
     finally { setExporting(false); }
   };
   return <>
-    <PageHead title="Dogs" subtitle="Dog profiles and vaccination status across all owners." crumbs={[{ label: 'Listings' }, { label: 'Dogs' }]}
+    <PageHead title="Dogs" subtitle="Dog profiles and vaccination status across all owners." crumbs={[{ label: 'Operations' }, { label: 'Dogs' }]}
       actions={<>{can('dogs.export') ? <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} loading={exporting} onClick={() => void exportCsv()}>Export CSV</Button> : null}
         {can('dogs.edit') ? <LinkButton to="/dogs/new" variant="primary" icon={<Plus size={16} />}>Add dog</LinkButton> : null}</>} />
     <IdentityAccessBar />

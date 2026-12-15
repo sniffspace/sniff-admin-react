@@ -27,8 +27,8 @@
 .participantFilters [role='group'][id] { position: static; box-shadow: none; }
 .sortRow { padding: 0 var(--space-4); justify-content: space-between; border-bottom: 1px solid var(--color-border-subtle); }
 .sortRow label { display: flex; align-items: center; gap: var(--space-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-text-muted); }
-.sortRow select { min-height: 44px; min-width: 0; border: 0; background: var(--color-bg-surface); color: var(--color-text-primary); font-weight: var(--fw-medium); }
-.tool, .back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-1); min-width: 44px; min-height: 44px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); font-size: var(--fs-sm); }
+.sortRow select { min-height: var(--control-height); min-width: 0; border: 0; background: var(--color-bg-surface); color: var(--color-text-primary); font-weight: var(--fw-medium); }
+.tool, .back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--control-height); min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); font-size: var(--fs-sm); }
 .tool:hover, .back:hover { background: var(--color-bg-hover); color: var(--color-text-primary); text-decoration: none; }
 .tool[aria-expanded='true'] { color: var(--color-text-link); background: var(--color-bg-sidebar-active); }
 .tool:disabled { opacity: .45; cursor: default; }
@@ -87,14 +87,14 @@
 .bubbleHost .bubbleHead strong { color: var(--color-chat-name-out); }
 .bubbleHead small { font-size: inherit; }
 .bubbleHead:has(button) { padding-inline-end: 36px; }
-.bubbleHead > button { position: absolute; inset: 0 0 auto auto; width: 44px; height: 44px; }
+.bubbleHead > button { position: absolute; inset: 0 0 auto auto; width: var(--control-height); height: var(--control-height); }
 .bubbleText { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.5; }
 .bubbleFoot { justify-content: flex-end; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .readTicks { color: var(--color-chat-tick); }
 .reply { margin: var(--space-1) 0 var(--space-2); padding: var(--space-1) var(--space-2); border-inline-start: 3px solid var(--color-text-link); border-radius: 3px; background: color-mix(in srgb, var(--color-text-link) 7%, transparent); color: var(--color-text-secondary); font-size: var(--fs-xs); }
 .reply p { white-space: pre-wrap; }
 .editor { display: grid; gap: var(--space-2); min-width: min(240px, 50cqi); }
-.editor [role=alert] { color: var(--color-danger-700); }
+.editor [role=alert] { color: var(--badge-text-danger); }
 .photoButton { display: block; width: clamp(120px, 28cqi, 250px); max-width: 100%; padding: 0; margin-block: var(--space-1); border: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--color-bg-subtle); cursor: zoom-in; }
 .photo { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .photoMissing { display: inline-flex; align-items: center; gap: 6px; }
@@ -136,5 +136,5 @@
 }
 
 .inboxTabs { composes: group from '../../components/common/FilterNav.module.css'; margin: 0 var(--space-4) var(--space-2); align-self: stretch; width: auto; }
-.inboxTabs > button { flex: 1; min-height: 44px; }
+.inboxTabs > button { flex: 1; min-height: var(--control-height); }
 @media (max-height: 500px) and (orientation: landscape) { .inboxTabs { margin-bottom: 0; } }

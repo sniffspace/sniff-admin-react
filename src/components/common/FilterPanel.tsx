@@ -203,7 +203,7 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
     case 'picker':
       return <PickerFilter label={def.label} source={def.source} value={typeof value === 'string' ? value : undefined} onChange={(v) => onChange(v)} placeholder={placeholder} />;
     case 'daterange':
-      return <DateRangePicker label={def.label} value={value && typeof value === 'object' && !Array.isArray(value) ? (value as DateRange) : undefined} onChange={(v) => onChange(v)} />;
+      return <DateRangePicker label={def.label} ahead={def.ahead} value={value && typeof value === 'object' && !Array.isArray(value) ? (value as DateRange) : undefined} onChange={(v) => onChange(v)} />;
     case 'sliderrange': {
       const range = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as NumberRange;
       return <SliderFilter label={def.label} floor={def.floor} ceiling={def.ceiling} limit={def.limit} step={def.step} range={range} onChange={onChange} />;

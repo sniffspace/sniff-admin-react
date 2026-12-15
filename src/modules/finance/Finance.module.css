@@ -142,7 +142,7 @@
 .error {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 .ok {
   font-size: var(--fs-sm);
@@ -215,7 +215,7 @@
   color: var(--color-text-heading);
 }
 .balanceNegative {
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 
 .bulkBar {

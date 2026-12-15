@@ -29,7 +29,6 @@
   scroll-padding-block: 44px 42px;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 .table {
   width: 100%;
@@ -45,7 +44,7 @@
   box-shadow: inset 0 1px var(--admin-rule);
   height: 52px;
   color: var(--color-text-primary);
-  font-size: .8125rem;
+  font-size: var(--fs-label);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
   z-index: 1;
@@ -69,7 +68,7 @@
   padding: 0 10px;
   background: var(--admin-canvas);
   color: var(--admin-grey);
-  font-size: .6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   letter-spacing: .012em;
   white-space: nowrap;
@@ -93,19 +92,19 @@
   min-width: 220px;
 }
 .table td {
-  background: var(--color-bg-surface);
+  background: var(--row-bg, var(--color-bg-surface));
   transition: background-color 180ms var(--ease-out);
 }
-.row:hover td, .row:focus-within td {
-  background: var(--color-bg-hover);
+.row:hover, .row:focus-within {
+  --row-bg: var(--color-bg-hover);
 }
-.rowSelected td, .rowSelected:hover td {
-  background: var(--color-bg-selected);
+.rowSelected, .rowSelected:hover, .rowSelected:focus-within {
+  --row-bg: var(--color-bg-selected);
 }
 /* A row with a status colour (rowTone, global.css) keeps its colour when ticked, one shade deeper,
    the sticky actions cell included; its bar stays. */
-.table tr.rowSelected[data-row-tone] > td {
-  background: color-mix(in srgb, var(--row-color) var(--row-tint-selected), var(--color-bg-surface));
+.table tr.rowSelected[data-row-tone] {
+  --row-bg: color-mix(in srgb, var(--row-color) var(--row-tint-selected), var(--color-bg-surface));
 }
 /* The placeholder grey drops under 4.5:1 on the light tints; the muted grey keeps an empty value's dash at AA. */
 .table tr[data-row-tone] .muted {
@@ -180,7 +179,6 @@
   width: 56px;
   min-width: 52px;
   text-align: center;
-  box-shadow: inset 1px 0 0 var(--color-border-subtle), -10px 0 12px -12px rgba(16, 24, 40, 0.35);
 }
 .table th.actionsHead {
   z-index: 2;
@@ -203,9 +201,9 @@
   position: relative;
   place-items: center;
   vertical-align: middle;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 var(--control-height);
+  width: var(--control-height);
+  height: var(--control-height);
   box-sizing: border-box;
   padding: 0;
   border: 0;
@@ -226,7 +224,7 @@
   box-sizing: border-box;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--admin-control-edge);
+  border: 1px solid var(--admin-button-edge);
   border-radius: var(--radius-sm);
   background: var(--color-bg-surface);
   pointer-events: none;
@@ -276,7 +274,7 @@
   gap: var(--space-2);
   width: 100%;
   padding: var(--space-2) var(--space-3);
-  min-height: 44px;
+  min-height: var(--control-height);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -290,7 +288,7 @@
   text-decoration: none;
 }
 .menuDanger {
-  color: var(--color-danger-700);
+  color: var(--badge-text-danger);
 }
 .linkButton {
   border: 0;
@@ -306,7 +304,7 @@
   opacity: 0.55;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
-.recordArea { min-width: 0; position: relative; overflow: clip; }
+.recordArea { min-width: 0; position: relative; overflow: clip; border-radius: calc(var(--radius-lg) - 1px); }
 .recordScroll { min-width: 0; max-height: clamp(12rem, 60dvh, 42rem); overflow: auto; scroll-padding-top: 44px; }
 .recordScroll thead { position: sticky; top: 0; z-index: 1; background: var(--color-bg-surface); }
 .recordScroll thead th { background: var(--color-bg-surface); }
@@ -350,7 +348,7 @@
   inset-inline-end: 100%;
   width: 14px;
   pointer-events: none;
-  background: linear-gradient(to left, var(--color-bg-surface), transparent);
+  background: linear-gradient(to left, var(--row-bg, var(--color-bg-surface)), transparent);
 }
 .table th.actionsHead::before { background: linear-gradient(to left, var(--admin-canvas), transparent); }
 .table .groupHead th {
@@ -367,11 +365,11 @@
 .table :is(th, td).checkCell input { vertical-align: middle; }
 .table .row > .actionsCell { border-left: 1px solid var(--admin-border); }
 .table .row > td[data-kind="money"] { font-weight: 500; }
-.table .row > td[data-kind="datetime"] { font-size: .6875rem; }
+.table .row > td[data-kind="datetime"] { font-size: var(--fs-2xs); }
 .table .row > td[data-column="id"] { font: .71875rem var(--font-mono); color: var(--admin-grey); }
 .table tbody tr[data-skeleton] td:first-child { min-width: 30px; }
 .table tbody tr[data-skeleton] td[data-placeholder="check"] span { width: 16px !important; height: 16px; border-radius: 3px; }
-.table tbody tr[data-skeleton] td[data-placeholder="tools"] span { width: 27px !important; height: 27px; margin-inline: auto; border-radius: 6px; }
+.table tbody tr[data-skeleton] td[data-placeholder="tools"] span { width: 27px !important; height: 27px; margin-inline: auto; border-radius: var(--radius-sm); }
 .table tbody tr[data-skeleton] td[data-placeholder="badge"] span { height: 18px; min-width: 38px; border-radius: var(--radius-pill); }
 .table tbody tr[data-skeleton] td[data-placeholder="datetime"] span + span { margin-top: 4px; }
 @media (pointer: coarse), (max-width: 780px) {

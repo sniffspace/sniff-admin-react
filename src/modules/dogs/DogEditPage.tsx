@@ -101,7 +101,7 @@ export default function DogEditPage() {
   return <>
     <PageHead title={`Edit ${dog.name}`} subtitle={`Dog #${dog.id}${dog.dogid ? ` · number ${dog.dogid}` : ''} · Owner #${owner.id}`}
       aside={<Badge tone={state.tone} dot>{state.label}</Badge>}
-      crumbs={[{ label: 'Listings' }, { label: 'Dogs', to: '/dogs' }, { label: dog.name, to: `/dogs/${id}` }, { label: 'Edit' }]} />
+      crumbs={[{ label: 'Operations' }, { label: 'Dogs', to: '/dogs' }, { label: dog.name, to: `/dogs/${id}` }, { label: 'Edit' }]} />
     <IdentityAccessBar />
     <form ref={formRef} className={styles.form} onSubmit={(event) => void submit(event)} noValidate>
       <div className={styles.layout}>

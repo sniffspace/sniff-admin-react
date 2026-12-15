@@ -26,12 +26,20 @@ import { ApiError } from '@/lib/http';
 import { cloneLayers, downloadLayout, layerName, makeLayer } from '../app-pages/nativeDesign';
 import { BlockFields } from './BlockFields';
 import {InspectorTabs} from './InspectorTabs';
-import { builderApi, builderPath, type Catalogue } from './api';
+import { builderApi, builderPath, type BuilderKind, type Catalogue } from './api';
 import { editLayer, findLayer, moveLayer, parentLayer, publicationMessage, type BuilderContent, type Layer } from './layers';
 import { SavedSectionFields } from './SavedSectionFields';
 import { FooterFields } from './FooterFields';
 import { MenuFields, NoticeFields, SocialFields } from './MenuFields';
-import { relocateLayer } from './relocate';
+import { dropLayer, dropSide, relocateLayer, type DropSide } from './relocate';
+import { typedPath } from './typing';
+import { copyLayer, copyStyle, readLayer, readStyle } from './layerClipboard';
+import { useDraftCopy } from './draftCopy';
+import { libraryPath, type LibraryKind } from './library';
+import { useOnline } from './useOnline';
+import { useOtherEditor } from './useOtherEditor';
+import { checkPage, refusedBlocks, type PageProblem } from './pageCheck';
+import { EditorNotices, PageProblems, PublishAdvice } from './EditorNotices';
 import { VisualCanvas, type CanvasDevice } from './VisualCanvas';
 import styles from './Builder.module.css';
 
@@ -45,10 +53,16 @@ function collect(nodes: Layer[]): Layer[] {
   return nodes.flatMap(node => [node, ...collect(node.blocks ?? [])]);
 }
 
-interface Props { alreadyLive?:boolean; defaultNotice?: BuilderContent['notice']; pictureBase?:string|null; canPublish?:boolean; canSaveTemplate?:boolean; publicUrl?:string|null; sharedPart?: 'header'|'footer'; pageName?: string; pageKey: string; initial: BuilderContent; marker: string; catalogue: Catalogue; frameUrl?: string | null }
+interface Props { alreadyLive?:boolean; defaultNotice?: BuilderContent['notice']; pictureBase?:string|null; canPublish?:boolean; canSaveTemplate?:boolean; publicUrl?:string|null; sharedPart?: 'header'|'footer'; entryKind?: LibraryKind; pageName?: string; pageKey: string; initial: BuilderContent; marker: string; catalogue: Catalogue; frameUrl?: string | null }
 
 /** Edits nested page layers while preserving the original content and the draft's optimistic lock. */
-export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, catalogue, frameUrl, pageName, sharedPart, defaultNotice, canPublish=false, canSaveTemplate=false, publicUrl, pictureBase=null }: Props) {
+export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, marker, catalogue: blocks, frameUrl, pageName, sharedPart, defaultNotice, canPublish=false, canSaveTemplate=false, publicUrl, pictureBase=null }: Props) {
+  // The server refuses a Saved section inside a Saved section, so it is not offered there.
+  const catalogue = useMemo(() => entryKind === 'saved_section' ? Object.fromEntries(Object.entries(blocks).filter(([type]) => type !== 'saved_section')) : blocks, [blocks, entryKind]);
+  const kind: BuilderKind = entryKind ?? (sharedPart ? 'shared_part' : 'page');
+  const viewPath = entryKind ? libraryPath(entryKind, pageKey) : sharedPart ? builderPath + '/site/' + sharedPart : builderPath + '/' + encodeURIComponent(pageKey);
+  const store = (token: string, value: BuilderContent) => entryKind ? builderApi.saveEntry(entryKind, pageKey, token, value)
+    : sharedPart ? builderApi.saveShared(pageKey, token, value) : builderApi.save(pageKey, token, value);
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [previewSignedIn, setPreviewSignedIn] = useState(false);
@@ -76,19 +90,28 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
   const [conflict,setConflict] = useState(false);
+  const [problems, setProblems] = useState<PageProblem[]>([]);
   const reportFailure = (failure:unknown, fallback:string) => {
     const changed = failure instanceof ApiError && ((failure.status === 409 && failure.type === 'changed') || failure.type === 'no_draft');
     setConflict(changed);
+    const refused = refusedBlocks(failure, content);
+    setProblems(refused);
+    if (refused.length) { setError(''); return; }
     setError(changed ? 'The saved version has changed. Your edits are still here. Download your layout before opening the latest version.' :
       failure instanceof Error ? failure.message : fallback);
   };
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const leaving = useRef(false);
-  const dragged = useRef<{ parent: string; id: string; index: number } | null>(null);
+  const dragged = useRef('');
+  const [drop, setDrop] = useState<{ id: string; side: DropSide } | null>(null);
+  const typing = useRef({ path: '', at: 0 });
   const [baseMarker,setBaseMarker] = useState(marker);
   const [baseline,setBaseline] = useState(initial);
   const dirty = content !== baseline;
+  const online = useOnline();
+  const other = useOtherEditor(kind, pageKey);
+  const copy = useDraftCopy({ id: kind + ':' + pageKey, value: content, marker: baseMarker, dirty });
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (!dirty) return;
@@ -106,7 +129,13 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
   }, [content.sections]);
   function change(next: BuilderContent) {
     if (next === content || busy.current || trial) return;
-    setPast([...past.slice(-39), content]); setFuture([]); setContent(next); setError('');
+    // Letters typed without a pause are one step, so a sentence never pushes earlier work out of Undo.
+    const path = typedPath(content, next);
+    const now = Date.now();
+    const joined = path !== null && path === typing.current.path && now - typing.current.at < 750 && past.length > 0;
+    typing.current = { path: path ?? '', at: now };
+    if (!joined) setPast([...past.slice(-99), content]);
+    setFuture([]); setContent(next); setError(''); setProblems([]);
   }
   const treeForInsert = { blocks: content.sections, order: content.sections.map(section => section.id) };
   const point: Placement = placement ?? {
@@ -128,33 +157,33 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
   }
   async function save() {
     if (busy.current || trial) return;
-    busy.current = true; setSaving(true); setError('');
+    busy.current = true; setSaving(true); setError(''); setProblems([]);
     try {
-      const saved = sharedPart ? await builderApi.saveShared(pageKey, baseMarker, content)
-        : await builderApi.save(pageKey, baseMarker, content);
+      const saved = await store(baseMarker, content);
       setBaseMarker(saved.draft_token);
       setBaseline(content);
+      copy.forget();
       setConflict(false);
       leaving.current = true;
-      await cache.invalidateQueries({ queryKey: sharedPart ? ['builder-entry','shared_part',pageKey] : ['builder-entry', pageKey], refetchType: sharedPart ? 'active' : 'none' });
+      await cache.invalidateQueries({ queryKey: kind === 'page' ? ['builder-entry', pageKey] : ['builder-entry', kind, pageKey], refetchType: sharedPart ? 'active' : 'none' });
       void cache.invalidateQueries({ queryKey: ['builder-pages'] });
       void cache.invalidateQueries({ queryKey: ['app-pages'] });
-      toast.success('Draft saved'); navigate(sharedPart ? builderPath+'/site/'+sharedPart : `${builderPath}/${pageKey}`, { replace: true });
+      toast.success('Draft saved'); navigate(viewPath, { replace: true });
     } catch (failure) { reportFailure(failure,'The draft could not be saved. Your changes are still here.'); }
     finally { busy.current = false; setSaving(false); }
   }
   async function publishCurrent(){
     if(busy.current || !canPublish || trial)return;
-    busy.current=true;setSaving(true);setError('');
+    busy.current=true;setSaving(true);setError('');setProblems([]);
     try{
       let token=baseMarker;
       if(dirty || token==='none'){
-        const saved=sharedPart?await builderApi.saveShared(pageKey,token,content):await builderApi.save(pageKey,token,content);
-        token=saved.draft_token;setBaseMarker(token);setBaseline(content);
+        const saved=await store(token,content);
+        token=saved.draft_token;setBaseMarker(token);setBaseline(content);copy.forget();
       }
-      const result=sharedPart?await builderApi.publishShared(pageKey,token):await builderApi.publish(pageKey,token);
+      const result=entryKind?await builderApi.publishEntry(entryKind,pageKey,token):sharedPart?await builderApi.publishShared(pageKey,token):await builderApi.publish(pageKey,token);
       setBaseline(content);setBaseMarker('none');setPublished(true);setConflict(false);
-      await Promise.all([['app-pages'],['builder-pages'],['builder-entry']].map(queryKey=>cache.invalidateQueries({queryKey,refetchType:'none'})));
+      await Promise.all([['app-pages'],['builder-pages'],['builder-entry'],['builder-library'],['builder-canvas-parts'],['saved-section-picker']].map(queryKey=>cache.invalidateQueries({queryKey,refetchType:'none'})));
       toast.success('Version '+result.version+' published');
     }catch(failure){reportFailure(failure,'The page could not be published. Your changes are still here.');}
     finally{busy.current=false;setSaving(false);setConfirmPublish(false);}
@@ -164,6 +193,7 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
     const undo = direction === 'undo';
     const next = undo ? past.at(-1) : future[0];
     if (!next || locked || busy.current) return;
+    typing.current = { path: '', at: 0 };
     setPast(undo ? past.slice(0, -1) : [...past, content]);
     setFuture(undo ? [content, ...future] : future.slice(1));
     setContent(next);
@@ -173,29 +203,72 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
     setPlacement(null);
     setChoosing(false);
     setError('');
+    setProblems([]);
     setInsertedTable(undefined);
   };
-  useEditorShortcuts({
-    disabled: locked || preview || Boolean(panel) || choosing || Boolean(menu),
+  const holds = (type: string) => Boolean(catalogue[type]?.holds);
+  const removeLayer = (id: string) => { change(editLayer(content, id, () => null)); setSelected(''); setPanel(null); };
+  const keepCopy = (node: Layer) => {
+    const stored = copyLayer(node);
+    if (stored) toast.success('Copied', layerName(node));
+    else toast.error('Not copied', 'This browser is blocking storage.');
+    return stored;
+  };
+  const pasteAt = (id: string) => {
+    const node = readLayer(catalogue);
+    if (!node) { toast.error('Nothing to paste', 'Copy a section or block first.'); return; }
+    const target = findLayer(content.sections, id);
+    const whole = node.type === 'section' || Boolean(catalogue[node.type]?.top);
+    const at: Placement = !target ? endOfPage : { id, side: !whole && holds(target.type) ? 'inside' : 'after' };
+    change({ ...content, sections: insertLayers(treeForInsert, [node], at, whole).blocks });
+    setSelected(node.id);
+    setInsertedTable(node.id);
+    setPanel(null);
+  };
+  const press = useEditorShortcuts({
+    disabled: locked || preview || Boolean(panel && panel !== 'settings') || choosing || Boolean(menu),
     undo: () => step('undo'), redo: () => step('redo'), save: () => void save(),
+    layer: {
+      copy: () => { if (layer) keepCopy(layer); },
+      cut: () => { if (layer && keepCopy(layer)) removeLayer(layer.id); },
+      paste: () => pasteAt(selected),
+      duplicate: () => { if (layer) duplicate(layer); },
+      remove: () => { if (layer) removeLayer(layer.id); },
+    },
   });
+  const askToPublish = () => {
+    const { errors } = sharedPart ? { errors: [] } : checkPage(content, catalogue, !entryKind);
+    setProblems(errors);
+    if (!errors.length) setConfirmPublish(true);
+  };
   const state = saving ? 'Saving…' : dirty ? 'Unsaved changes' : baseMarker !== 'none' ? 'Draft saved'
     : published || alreadyLive ? 'Published' : 'Original layout';
-  function tree(nodes: Layer[], parent = '') {
-    return <ul className={styles.tree}>{nodes.map((node, i) => <li key={node.id} draggable={!locked} onContextMenu={e=>{e.preventDefault();e.stopPropagation();setSelected(node.id);setMenu({id:node.id,x:e.clientX,y:e.clientY});}}
-      onDragStart={(e) => { e.stopPropagation(); dragged.current = { parent, id: node.id, index: i }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); }}
-      onDragOver={(e) => { if (dragged.current) e.preventDefault(); }}
-      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const source = dragged.current; dragged.current = null; if (!source) return;
-        if (source.parent === parent) change(moveLayer(content, source.id, i - source.index));
-        else if (catalogue[node.type]?.holds) change(relocateLayer(content,source.id,node.id,node.blocks?.length ?? 0,type=>Boolean(catalogue[type]?.holds)));
-        else change(relocateLayer(content,source.id,parent,i,type=>Boolean(catalogue[type]?.holds))); }}
-      onDragEnd={() => { dragged.current = null; }}>
-      <div className={styles.layer}><GripVertical size={15} className={styles.grip} aria-hidden="true" />{Boolean(node.blocks?.length)&&<button type="button" aria-label={(folded.has(node.id)?'Expand ':'Collapse ')+layerName(node)} aria-expanded={!folded.has(node.id)} onClick={()=>setFolded(old=>{const next=new Set(old);if(next.has(node.id))next.delete(node.id);else next.add(node.id);return next;})}>{folded.has(node.id)?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</button>}<button type="button" className={styles.select} title={layerName(node)} aria-pressed={node.id === selected} onClick={() => select(node.id)}><span>{node.advanced?.label ? layerName(node) : catalogue[node.type]?.label || layerName(node)}</span>
+  function tree(nodes: Layer[]) {
+    return <ul className={styles.tree}>{nodes.map(node => <li key={node.id} draggable={!locked} onContextMenu={e=>{e.preventDefault();e.stopPropagation();setSelected(node.id);setMenu({id:node.id,x:e.clientX,y:e.clientY});}}
+      onDragStart={(e) => { e.stopPropagation(); dragged.current = node.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); }}
+      onDragEnd={() => { dragged.current = ''; setDrop(null); }}>
+      <div className={styles.layer} data-drop={drop?.id === node.id ? drop.side : undefined}
+        onDragOver={e => {
+          if (!dragged.current) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          const side = dropSide(content, dragged.current, node.id, (e.clientY - box.top) / (box.height || 1), holds);
+          if (side) e.preventDefault();
+          if (drop?.id !== node.id || drop.side !== side) setDrop(side && { id: node.id, side });
+        }}
+        onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
+        onDrop={e => {
+          e.preventDefault();
+          e.stopPropagation();
+          const id = dragged.current;
+          dragged.current = '';
+          setDrop(null);
+          if (id && drop?.id === node.id) change(dropLayer(content, id, node.id, drop.side, holds));
+        }}><GripVertical size={15} className={styles.grip} aria-hidden="true" />{Boolean(node.blocks?.length)&&<button type="button" aria-label={(folded.has(node.id)?'Expand ':'Collapse ')+layerName(node)} aria-expanded={!folded.has(node.id)} onClick={()=>setFolded(old=>{const next=new Set(old);if(next.has(node.id))next.delete(node.id);else next.add(node.id);return next;})}>{folded.has(node.id)?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</button>}<button type="button" className={styles.select} title={layerName(node)} aria-pressed={node.id === selected} onClick={() => select(node.id)}><span>{node.advanced?.label ? layerName(node) : catalogue[node.type]?.label || layerName(node)}</span>
         {typeof node.props?.text === 'string' && <small>{node.props.text}</small>}</button>
         {node.type === 'section' && <button type="button" aria-label={'Rename section '+layerName(node)} title="Rename section" disabled={saving} onClick={()=>{setSelected(node.id);setRename(layerName(node));setPanel('rename');}}><Pencil size={15} aria-hidden="true"/></button>}
         <MoreActions name={layerName(node)} open={(x,y)=>{setSelected(node.id);setMenu({id:node.id,x,y});}}/>
       </div>
-      {node.blocks?.length && !folded.has(node.id) ? tree(node.blocks, node.id) : null}
+      {node.blocks?.length && !folded.has(node.id) ? tree(node.blocks) : null}
     </li>)}</ul>;
   }
   const layers = useMemo(() => collect(content.sections), [content.sections]);
@@ -265,31 +338,35 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
         <span className={styles.saveState} data-dirty={dirty} role="status">{state}</span>
         <Button className={styles.previewButton} icon={<Eye size={16} />} aria-pressed={preview} onClick={() => { setPanel(null); setPreview(!preview); setPane('canvas'); }}>{preview ? 'Back to editing' : 'Preview'}</Button>
         <Button variant="secondary" loading={saving} disabled={Boolean(trial)} onClick={() => void save()}>Save draft</Button>
-        {canPublish && <Button variant="primary" disabled={saving || Boolean(trial) || (published && !dirty)} onClick={()=>setConfirmPublish(true)}>Publish</Button>}
-        {(published || alreadyLive) && publicUrl && <a href={publicUrl} target="_blank" rel="noopener noreferrer">View live page</a>}
+        {canPublish && <Button variant="primary" disabled={saving || Boolean(trial) || (published && !dirty)} onClick={askToPublish}>Publish</Button>}
+        {(published || alreadyLive) && publicUrl && <a className={styles.liveLink} href={publicUrl} target="_blank" rel="noopener noreferrer">View live page</a>}
       </div>
     </div>
+    <EditorNotices online={online} kept={copy.kept} other={other}
+      found={copy.found && { at: copy.found.at, changed: copy.found.marker !== baseMarker }}
+      restore={() => { if (copy.found && Array.isArray(copy.found.value.sections)) change(copy.found.value); copy.taken(); }} discard={copy.forget} />
+    <PageProblems title="Finish these parts first. Choose one to open it." problems={problems} open={id => { setSelected(id); setPanel('settings'); }} />
     {error && <p role="alert">{error}</p>}
     {conflict && <div className={styles.toolgroup}>
       <Button variant="secondary" onClick={()=>downloadLayout({format:'sniffspace-layout',version:1,name:pageName || 'My layout',sections:content.sections})}>Download my layout</Button>
-      <a href={sharedPart ? builderPath+'/site/'+sharedPart : builderPath+'/'+encodeURIComponent(pageKey)} target="_blank" rel="noopener noreferrer">View saved page</a>
+      <a href={viewPath} target="_blank" rel="noopener noreferrer">View saved page</a>
     </div>}
     {!preview && <div className={styles.mobilePanes} role="group" aria-label="Editor panels">
       {(['layers', 'canvas'] as const).map(next => <button key={next} type="button" aria-pressed={pane === next}
         onClick={() => { setPanel(null); setPane(next); }}>{next === 'layers' ? 'Layers' : 'Canvas'}</button>)}
       {sharedPart
         ? <button type="button" aria-pressed={pane === 'settings'} onClick={() => { setPanel(null); setPane('settings'); setSide('settings'); }}>Menus</button>
-        : <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
+        : !entryKind && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
     </div>}
     {!preview && <CanvasBar separate inline={Boolean(frameUrl)} edit={layer && !trial ? () => select(layer.id) : undefined} label="Edit selection"><div className={styles.sideTabs} role="group" aria-label="Editing panel">
       <button type="button" aria-pressed={side === 'layers'} onClick={() => { setPanel(null); setSide('layers'); }}>Layers</button>
       {sharedPart
         ? <button type="button" aria-pressed={side === 'settings'} onClick={() => { setPanel(null); setSide('settings'); setPane('settings'); }}>Menus</button>
-        : <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
+        : !entryKind && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
     </div></CanvasBar>}
-    {!sharedPart && <PageSeoPanel key={pageKey} open={panel === 'seo'} close={() => setPanel(null)} pageKey={pageKey} builder canSave={canPublish}/>}
+    {kind === 'page' && <PageSeoPanel key={pageKey} open={panel === 'seo'} close={() => setPanel(null)} pageKey={pageKey} builder canSave={canPublish}/>}
     <div className={styles.workspace} data-side={side} data-pane={pane} data-preview={preview}>
-      {!preview && <section inert={Boolean(trial)} className={styles.layerPanel} aria-label="Layers">
+      {!preview && <section inert={Boolean(trial)} className={styles.layerPanel} aria-label="Layers" data-layer-keys="">
         <LayerTreeHeader collapse={()=>setFolded(new Set(layers.filter(n=>n.blocks?.length).map(n=>n.id)))} expand={()=>setFolded(new Set())} choices={() => blockChoices(content.sections, select)}>
         {content.sections.length ? tree(content.sections) : <p>No sections yet.</p>}
         <Button size="sm" icon={<Plus size={15} />} disabled={saving} onClick={() => { setPlacement(endOfPage); add('section'); }}>Add section</Button>
@@ -298,8 +375,8 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
       <section data-builder-canvas="" aria-label="Page canvas" className={styles.canvasPanel}>
         {preview && <h2><LayoutGrid size={17} aria-hidden="true" />Page canvas</h2>}
         {choosing&&<SectionLayoutPicker destination={destination} choose={addStructure} close={()=>setChoosing(false)}/>}
-        {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{setPast([...past.slice(-39),content]);setFuture([]);setContent(trial.doc);setSelected(trial.id);setTrial(null);}}/>}
-        {trial || content.sections.length || sharedPart || frameUrl ? <VisualCanvas key={frameUrl ?? ''} src={frameUrl || ''} device={device} content={trial?.doc??content} reveal={trial?.id ?? insertedTable} onCell={edit=>!trial && change(editLayer(content,edit.id,node=>writeTableCell(node,edit)))} onCanvasInsert={mode=>{if(trial||typeof mode!=='string')return;if(mode==='table'){const node=makeLayer('table');const section={...makeLayer('section'),blocks:[node]};change({...content,sections:[...content.sections,section]});setSelected(node.id);setInsertedTable(node.id);setPanel(null);}else if(mode.startsWith('structure:'))addStructure(mode.slice(10),endOfPage);else if(mode==='section')add('section');else if(mode==='blocks'||mode==='import'||mode==='templates')openLibrary(mode,true);}} onAction={(id,action,x,y)=>{if(trial)return;const n=findLayer(content.sections,id);if(!n)return;setSelected(id);if(action==='insert'){openLibrary('blocks', false, {id,side:catalogue[n.type]?.holds?'inside':'after'});return;}if(action==='edit'){setPanel('settings');return;}if(action==='duplicate'){duplicate(n);return;}if(action==='delete'){change(editLayer(content,id,()=>null));setSelected('');return;}setMenu({id,x,y});}} selected={selected} preview={preview || Boolean(trial)} pageKey={pageKey} pageName={pageName || (sharedPart ? 'Site '+sharedPart : pageKey)} sharedPart={sharedPart} previewSignedIn={previewSignedIn} onSelect={id=>{if(trial)return;if(sharedPart && id==='@site-content'){setSiteControls('canvas');return;}select(id);}} onInsert={trial ? () => {} : insertInto} onText={(id,value)=>{const node=findLayer(content.sections,id); const field=node && catalogue[node.type]?.fields?.text; if (!busy.current && field?.kind === 'text' && value.length <= (field.max ?? 2000)) change(editLayer(content,id,n=>({...n,props:{...n.props,text:value}})));}} />
+        {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{setPast([...past.slice(-99),content]);setFuture([]);setContent(trial.doc);setSelected(trial.id);setTrial(null);}}/>}
+        {trial || content.sections.length || sharedPart || frameUrl ? <VisualCanvas key={frameUrl ?? ''} src={frameUrl || ''} onKey={press} device={device} content={trial?.doc??content} reveal={trial?.id ?? insertedTable} onCell={edit=>!trial && change(editLayer(content,edit.id,node=>writeTableCell(node,edit)))} onCanvasInsert={mode=>{if(trial||typeof mode!=='string')return;if(mode==='table'){const node=makeLayer('table');const section={...makeLayer('section'),blocks:[node]};change({...content,sections:[...content.sections,section]});setSelected(node.id);setInsertedTable(node.id);setPanel(null);}else if(mode.startsWith('structure:'))addStructure(mode.slice(10),endOfPage);else if(mode==='section')add('section');else if(mode==='blocks'||mode==='import'||mode==='templates')openLibrary(mode,true);}} onAction={(id,action,x,y)=>{if(trial)return;const n=findLayer(content.sections,id);if(!n)return;setSelected(id);if(action==='insert'){openLibrary('blocks', false, {id,side:catalogue[n.type]?.holds?'inside':'after'});return;}if(action==='edit'){setPanel('settings');return;}if(action==='duplicate'){duplicate(n);return;}if(action==='delete'){change(editLayer(content,id,()=>null));setSelected('');return;}setMenu({id,x,y});}} selected={selected} preview={preview || Boolean(trial)} pageKey={pageKey} pageName={pageName || (sharedPart ? 'Site '+sharedPart : pageKey)} sharedPart={sharedPart} previewSignedIn={previewSignedIn} onSelect={id=>{if(trial)return;if(sharedPart && id==='@site-content'){setSiteControls('canvas');return;}select(id);}} onInsert={trial ? () => {} : insertInto} onText={(id,value)=>{const node=findLayer(content.sections,id); const field=node && catalogue[node.type]?.fields?.text; if (!busy.current && field?.kind === 'text' && value.length <= (field.max ?? 2000)) change(editLayer(content,id,n=>({...n,props:{...n.props,text:value}})));}} />
           : <div className={styles.emptyCanvas}><LayoutGrid size={28} aria-hidden="true" /><p>This page has no sections yet.</p>
             {!preview && <Button onClick={() => { setPlacement(endOfPage); add('section'); }} disabled={saving}>Add first section</Button>}</div>}
       </section>
@@ -335,20 +412,23 @@ export function BuilderCanvas({ pageKey, alreadyLive=false, initial, marker, cat
     {library&&<DesignLibrary key={library} mode={library} destination={destination} onTry={(sections,name)=>{setTrial({doc:withSections(sections),name,id:sections[0]?.id??''});setPane('canvas');}} catalogue={catalogue} initialName={scope && layer?layerName(layer):pageName||'Page template'} canSave={canSaveTemplate} onClose={()=>setPanel(current => current === library ? null : current)} onAdd={add} onInsert={sections=>{change(withSections(sections));setSelected(sections[0]?.id??'');setInsertedTable(sections[0]?.id);}} makeFile={()=>({format:'sniffspace-layout',version:1,name:pageName||'Page template',sections:fileSections()})}/>}
     {menu&&menuLayer&&<LayerActions point={menu} close={()=>setMenu(null)} actions={[
       {name:'Edit',run:()=>setPanel('settings')},{name:'Rename',run:()=>{setRename(layerName(menuLayer));setPanel('rename');}},{name:'Duplicate',run:()=>duplicate(menuLayer)},
+      {name:'Copy',run:()=>keepCopy(menuLayer)},{name:'Paste',run:()=>pasteAt(menuLayer.id)},
+      {name:'Copy style',run:()=>{if(copyStyle(menuLayer))toast.success('Style copied',layerName(menuLayer));}},
+      {name:'Paste style',run:()=>{const style=readStyle();if(style)change(editLayer(content,menuLayer.id,n=>({...n,style})));else toast.error('Nothing to paste','Copy a style first.');}},
       {name:'Add above',run:()=>openLibrary('blocks',false,{id:menuLayer.id,side:'before'})},
       ...(catalogue[menuLayer.type]?.holds ? [{name:'Add inside',run:()=>openLibrary('blocks',false,{id:menuLayer.id,side:'inside'})}] : []),
       {name:'Add below',run:()=>openLibrary('blocks',false,{id:menuLayer.id,side:'after'})},
       {name:'Move up', disabled: position <= 0, run: () => change(moveLayer(content, menuLayer.id, -1))},
       {name:'Move down', disabled: position < 0 || position >= (siblings?.length ?? 0) - 1, run: () => change(moveLayer(content, menuLayer.id, 1))},
       {name:'Save as template',run:()=>{setScope(menuLayer.id);setPanel('save');}},
-      {name:'Delete '+(menuLayer.type==='section'?'section':'block'),danger:true,run:()=>{change(editLayer(content,menuLayer.id,()=>null));setSelected('');}}
+      {name:'Delete '+(menuLayer.type==='section'?'section':'block'),danger:true,run:()=>removeLayer(menuLayer.id)}
     ]}/>}
-    {inspecting && layer && <Modal open title={layerName(layer) + ' settings'} backLabel={pane === 'canvas' ? 'Back to canvas' : 'Back to Layers'} onClose={() => setPanel(null)}>
+    {inspecting && layer && <Modal open layerSettings title={layerName(layer) + ' settings'} backLabel={pane === 'canvas' ? 'Back to canvas' : 'Back to Layers'} onClose={() => setPanel(null)}>
       {settings}
       {layerActions}
     </Modal>}
     {panel==='rename' && layer && <RenameLayer section={layer.type==='section'} value={rename} change={setRename} close={()=>setPanel(null)} save={clean=>{change(editLayer(content,layer.id,n=>({...n,advanced:{...n.advanced,label:clean}})));setPanel(null);}}/>}
-    <ConfirmDialog open={confirmPublish} title={'Publish '+(pageName||'page')+'?'} message={publicationMessage(sharedPart ? undefined : content, 'Visitors will see this version when they open the page.')} confirmLabel="Publish" busy={saving} onCancel={()=>setConfirmPublish(false)} onConfirm={()=>void publishCurrent()}/>
-    <ConfirmDialog open={blocker.state === 'blocked'} title="Leave without saving?" message="Your unsaved changes will be lost." confirmLabel="Leave" tone="danger" onCancel={() => blocker.reset?.()} onConfirm={() => blocker.proceed?.()} />
+    <ConfirmDialog open={confirmPublish} title={'Publish '+(pageName||'page')+'?'} message={<PublishAdvice message={entryKind === 'saved_section' ? 'This changes every page that shows it.' : entryKind ? 'New pages can start from this version. Pages made from it earlier stay as they are.' : publicationMessage(sharedPart ? undefined : content, 'Visitors will see this version when they open the page.')} warnings={confirmPublish && !sharedPart ? checkPage(content, catalogue, !entryKind).warnings : []} />} confirmLabel="Publish" busy={saving} onCancel={()=>setConfirmPublish(false)} onConfirm={()=>void publishCurrent()}/>
+    <ConfirmDialog open={blocker.state === 'blocked'} title="Leave without saving?" message="Your unsaved changes will be lost." confirmLabel="Leave" tone="danger" onCancel={() => blocker.reset?.()} onConfirm={() => { copy.forget(); blocker.proceed?.(); }} />
   </PictureBase.Provider></MediaRights.Provider>;
 }

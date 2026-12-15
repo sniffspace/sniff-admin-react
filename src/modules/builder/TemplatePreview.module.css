@@ -18,9 +18,9 @@
 }
 .caption { display: flex; align-items: center; gap: var(--space-2); color: var(--admin-accent); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 .preview p { color: var(--color-text-secondary); font-size: var(--fs-sm); margin: 0; }
-.paper { display: grid; align-content: start; gap: 12px; min-width: 0; max-height: min(37dvh, 320px); overflow: hidden; padding: 12px; background: #fff; color: #234243; border: 1px solid #ccd9d6; border-radius: 6px; line-height: 1.45; font-size: 11px; }
+.paper { display: grid; align-content: start; gap: 12px; min-width: 0; max-height: min(37dvh, 320px); overflow: hidden; padding: 12px; background: #fff; color: #234243; border: 1px solid #ccd9d6; border-radius: var(--radius-sm); line-height: 1.45; font-size: var(--fs-2xs); }
 .paper * { min-width: 0; overflow-wrap: anywhere; }
-.paper strong { font-size: 13px; line-height: 1.25; color: #123638; }
+.paper strong { font-size: var(--fs-label); line-height: 1.25; color: #123638; }
 .paper :is(ul, ol) { margin: 0; padding-inline-start: 14px; }
 .cover { position: relative; isolation: isolate; padding: 10px; background: #edf6f2; border-radius: 5px; }
 .cover > .picture { position: absolute; z-index: -1; inset: 0; aspect-ratio: auto; max-height: none; opacity: .2; }
@@ -29,9 +29,9 @@
 .table th { background: #e1eee9; }
 .quote, .quote blockquote { margin: 0; }
 .quote { border-inline-start: 3px solid #147562; padding-inline-start: 9px; }
-.quote blockquote { font-size: 13px; font-style: italic; }
+.quote blockquote { font-size: var(--fs-label); font-style: italic; }
 .quote figcaption { margin-block-start: 6px; }
-.position { justify-self: center; font-size: 11px; color: #345650; }
+.position { justify-self: center; font-size: var(--fs-2xs); color: #345650; }
 .labels { display: flex; gap: 9px; border-bottom: 1px solid #c0d5cf; }
 .labels span:first-child { border-bottom: 2px solid #147562; font-weight: var(--fw-semibold); }
 .group { display: grid; gap: 6px; align-items: center; }
@@ -40,7 +40,7 @@
 .picture { display: grid; place-items: center; overflow: hidden; background: #deece7; color: #456660; border-radius: 5px; aspect-ratio: 3 / 2; }
 .picture img { width: 100%; height: 100%; object-fit: cover; }
 .divider { border-block-start: 1px solid #d1dfda; }
-.action { justify-self: start; background: #064d4a; color: white; padding: 4px 9px; border-radius: 12px; }
+.action { justify-self: start; background: #064d4a; color: white; padding: 4px 9px; border-radius: var(--radius-lg); }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .cards i { display: block; background: #a0b9b6; height: 4px; width: 82%; margin-top: 5px; border-radius: 2px; }
 .list > h3 { margin-block: var(--space-5) var(--space-2); font-size: var(--fs-md); }
@@ -66,12 +66,12 @@
   .preview { position: static; }
 }
 
-.feed { color: #205d4a; font-weight: var(--fw-semibold); font-size: 12px; }
+.feed { color: #205d4a; font-weight: var(--fw-semibold); font-size: var(--fs-xs); }
 
 .offlineBlock { margin: var(--space-2); text-align: left; min-width: 0; }
 .offlineBlock .offlineBlock { margin-inline: 0; border-left: 2px solid var(--admin-border); padding-left: var(--space-2); }
 .offlineBlock .offlineBlock .offlineBlock { padding-left: 0; border-left: none; }
-.blockPart { position: relative; display: grid; align-items: center; min-height: 44px; padding: var(--space-2); border-radius: var(--radius-md); color: var(--color-text-primary); background: var(--color-bg-surface); }
+.blockPart { position: relative; display: grid; align-items: center; min-height: var(--control-height); padding: var(--space-2); border-radius: var(--radius-md); color: var(--color-text-primary); background: var(--color-bg-surface); }
 .blockPart > button { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .blockPart > button:is(:hover,:focus-visible) { box-shadow: inset 0 0 0 2px var(--color-text-link); }
 .blockPart .paper { max-height: none; font-size: var(--fs-md); }

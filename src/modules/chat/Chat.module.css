@@ -1,4 +1,4 @@
-.toolbar { margin: 20px 0 16px; max-width: 460px; }
+.filters { margin-bottom: var(--space-4); }
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 .hint { color: var(--color-text-muted); font-size: var(--fs-sm); }

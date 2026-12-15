@@ -24,6 +24,19 @@ export function periodName(period: Period, day: string, long = false): string {
 }
 
 /**
+ * Says when something happened within a reporting period, as the end of a sentence.
+ *
+ * @param period - The server period key.
+ * @param day - A calendar day within the period.
+ * @returns Words such as "in Mar", "in the last 7 days" or "in these dates".
+ */
+export function withinPeriod(period: Period, day: string): string {
+  if (period === 'custom') return 'in these dates';
+  if (period === 'last_7_days' || period === 'last_30_days') return 'in the ' + periodName(period, day, true).toLowerCase();
+  return 'in ' + periodName(period, day);
+}
+
+/**
  * Escapes a dashboard cell for a spreadsheet without changing numeric values.
  *
  * @param value - An aggregate or a reporting label.

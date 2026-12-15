@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
@@ -74,5 +74,38 @@ describe('DateRangePicker', () => {
   it('a label with spaces still names the button (ids come from useId, not the label)', () => {
     render(<DateRangePicker label="Went live" value={undefined} onChange={() => {}} />);
     expect(screen.getByRole('button', { name: 'Went live' })).toBeInTheDocument();
+  });
+});
+
+describe('DateRangePicker quick ranges for days to come', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([
+    ['Today', '2026-12-15', '2026-12-15'],
+    ['Tomorrow', '2026-12-16', '2026-12-16'],
+    ['Next 7 days', '2026-12-15', '2026-12-21'],
+    ['Next 30 days', '2026-12-15', '2027-01-13'],
+    ['This month', '2026-12-01', '2026-12-31'],
+    ['Next month', '2027-01-01', '2027-01-31'],
+    ['Last month', '2026-11-01', '2026-11-30'],
+    ['This year', '2026-01-01', '2026-12-31'],
+  ])('%s covers the whole of its days, not only those up to today', async (name, from, to) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T02:00:00Z') });
+    const onChange = vi.fn();
+    render(<DateRangePicker label="Visit dates" ahead value={undefined} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Visit dates' }));
+    /* The calendar's own arrows are also called Next month and Previous month, so look in the list of ranges. */
+    await userEvent.click(within(screen.getByRole('list', { name: 'Quick ranges' })).getByRole('button', { name }));
+    expect(onChange).toHaveBeenCalledWith({ from, to });
+  });
+
+  it('a record of the past keeps ranges that end today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T02:00:00Z') });
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Joined' }));
+    expect(screen.queryByRole('button', { name: 'Tomorrow' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'This month' }));
+    expect(onChange).toHaveBeenCalledWith({ from: '2026-12-01', to: '2026-12-15' });
   });
 });

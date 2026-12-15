@@ -87,7 +87,6 @@ export const reviewKeys = {
   one: (id: Id) => ['reviews', 'one', id] as const,
 };
 
-export const KIND_TONE: Record<ReviewKind, 'info' | 'neutral' | 'warning'> = { space: 'info', guest: 'neutral', dog: 'warning' };
 
 /** Every status a review can have: the word on its badge and the colour of the badge, the list row and the colour key (owner, 3 Dec 2026). */
 export const REVIEW_STATUS = {

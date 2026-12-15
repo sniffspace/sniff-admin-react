@@ -93,8 +93,8 @@
 .starHit input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .filterStars { border: 0; padding: 0; margin: 0; min-width: 0; }
 .filterStars legend { margin: 0 0 var(--space-1); padding: 0; font-size: var(--fs-xs); color: var(--color-text-secondary); font-weight: var(--fw-medium); }
-.filterStars .starPicker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; align-items: center; width: 100%; min-height: 44px; padding: 0 var(--space-1); background: var(--color-bg-input); border-color: var(--color-border); border-radius: var(--radius-md); }
-.filterStars .editStar { width: 100%; height: 44px; }
+.filterStars .starPicker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; align-items: center; width: 100%; min-height: var(--control-height); padding: 0 var(--space-1); background: var(--color-bg-input); border-color: var(--color-border); border-radius: var(--radius-md); }
+.filterStars .editStar { width: 100%; height: var(--control-height); }
 .filterStars .starOff { color: var(--color-text-muted); }
 .filterStars .starOn, .filterStars .editHalf { color: var(--color-text-link); fill: currentColor; }
 .filterValue { margin-inline: 3px; min-width: 2.5ch; color: var(--color-text-link); font-size: var(--fs-xs); text-align: center; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
@@ -204,7 +204,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  min-height: 44px;
+  min-height: var(--control-height);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border-subtle);
   font-size: var(--fs-sm);
@@ -268,7 +268,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  width: min(100%, 880px);
 }
 .check {
   display: flex;
@@ -283,12 +282,7 @@
   accent-color: var(--color-brand-500);
 }
 .formActions {
-  justify-content: flex-end;
-  border-top: 1px solid var(--color-border-subtle);
-  padding-top: var(--space-4);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  composes: bar from '../../components/ui/FormBar.module.css';
 }
 
 

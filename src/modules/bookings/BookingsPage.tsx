@@ -32,7 +32,7 @@ const TABLE = {
 
 const FILTERS: FilterDef[] = [
   { key: 'state', label: 'State', type: 'select', options: [...STATE_OPTIONS] },
-  { key: 'date', label: 'Visit date', type: 'daterange' },
+  { key: 'date', label: 'Visit date', type: 'daterange', ahead: true },
   { key: 'booked', label: 'Booked on', type: 'daterange' },
   {
     key: 'payment',
@@ -251,7 +251,7 @@ export default function BookingsPage() {
       <PageHead
         title="Bookings"
         subtitle="Every booking: upcoming, completed and cancelled - who, where, when and what was paid."
-        crumbs={[{ label: 'Bookings' }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Bookings' }]}
         actions={
           canExport ? (
             <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>

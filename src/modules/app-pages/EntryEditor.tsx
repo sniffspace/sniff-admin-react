@@ -223,7 +223,7 @@ function EntryTools({ field, list, entry, index, actions, onList, onPick }: Entr
         <Button size="sm" icon={<Copy size={16} aria-hidden="true" />} disabled={off || full} onClick={() => add(copyOf(entry))}>
           Duplicate
         </Button>
-        <Button size="sm" variant="danger" icon={<Trash2 size={16} aria-hidden="true" />} disabled={off || last} onClick={() => setAsking(true)}>
+        <Button size="sm" variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} disabled={off || last} onClick={() => setAsking(true)}>
           Delete
         </Button>
       </div>

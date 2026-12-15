@@ -4,7 +4,7 @@ import styles from './Badge.module.css';
 
 export function Badge({ tone = 'neutral', children, dot = false }: { tone?: BadgeTone; children: ReactNode; dot?: boolean }) {
   return (
-    <span className={`${styles.badge} ${styles[tone] ?? ''}`}>
+    <span className={`${styles.badge} ${styles[tone] ?? ''}`} data-badge={tone}>
       {dot ? <span className={styles.dot} aria-hidden="true" /> : null}
       {children}
     </span>

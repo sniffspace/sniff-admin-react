@@ -94,7 +94,7 @@ export default function CouponFormPage() {
         </Card>
         <Card title="Availability"><Field label="Coupon status">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.status} onChange={(e) => set('status', Number(e.target.value) as 0 | 1)}><option value={1}>Enabled</option><option value={0}>Disabled</option></select>}</Field></Card>
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
-        <div className={styles.actions}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/coupons/${id}` : '/marketing/coupons')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save coupon</Button></div>
+        <div className={styles.saveBar}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/coupons/${id}` : '/marketing/coupons')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save coupon</Button></div>
       </div>
       <Card title="Checkout behaviour"><p>Fixed amounts and percentages apply to the booking subtotal. A coupon that covers the whole booking cost may also cover the guest booking fee under the current checkout rule.</p><p>The selected customer and space limits are checked when the code is applied. Existing bookings keep their recorded values.</p></Card>
     </form>

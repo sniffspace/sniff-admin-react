@@ -16,6 +16,7 @@ type Props = {
   pageKey: string; pageName: string; sharedPart?: 'header'|'footer'; onText: (id: string, value: string) => void;
   onCell?:(edit:CellChange)=>void;
   history?:{side:'before'|'after';ids:string[]};reveal?:string;onCanvasInsert?:(mode:string)=>void;onAction?:(id:string,action:string,x:number,y:number)=>void;
+  onKey?: (key: string, shift: boolean) => void;
   preview: boolean; onSelect: (id: string) => void; onInsert: (id: string) => void;
 };
 
@@ -40,7 +41,7 @@ function visitorOrigin(address: string) {
  * @param props - Configured visitor URL, draft content, viewport and selection.
  * @returns The scaled visitor page and its connection status.
  */
-export function VisualCanvas({ src, device, content, selected, preview, onSelect, onInsert, pageKey, pageName, sharedPart, previewSignedIn, onText, onCell,onCanvasInsert,onAction,reveal,history }: Props) {
+export function VisualCanvas({ src, device, content, selected, preview, onSelect, onInsert, pageKey, pageName, sharedPart, previewSignedIn, onText, onCell,onCanvasInsert,onAction,onKey,reveal,history }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
@@ -56,6 +57,7 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
       if (event.data?.type === 'sniff:builder-ready') setReady((version) => version + 1);
       if(!preview && event.data?.type==='sniff:canvas-insert'){onCanvasInsert?.(event.data.mode);return;}
+      if (!preview && event.data?.type === 'sniff:builder-key' && typeof event.data.key === 'string') { onKey?.(event.data.key, event.data.shift === true); return; }
       if (preview || typeof event.data?.id !== 'string') return;
       if(event.data.type==='sniff:table-cell'){onCell?.(event.data);return;}
       if(event.data.type==='sniff:builder-action'){const r=frame.current!.getBoundingClientRect();onAction?.(event.data.id,event.data.action,r.left+Number(event.data.x||0)*scale,r.top+Number(event.data.y||0)*scale);return;}
@@ -65,7 +67,7 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [origin, onSelect, onInsert, onText, preview,onCell,onCanvasInsert,onAction,scale]);
+  }, [origin, onSelect, onInsert, onText, preview,onCell,onCanvasInsert,onAction,onKey,scale]);
   useEffect(() => {
     if (!ready || !origin) return;
     frame.current?.contentWindow?.postMessage({ type: 'sniff:builder-document', sections: content.sections, selected, preview, device, name:pageName, parts:references.data, sharedPart, navigation:content.navigation, notice:content.notice, brand:content.brand, social:content.social, footerSettings:content.footer_settings, phoneMenus:content.phone_menus, previewSignedIn, history }, origin);
