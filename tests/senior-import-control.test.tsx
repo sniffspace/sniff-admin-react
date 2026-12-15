@@ -53,3 +53,18 @@ it.each([
   expect(screen.queryByRole('button',{name:/Replace this draft/})).toBeNull();
   expect(onTry).not.toHaveBeenCalled();
 });
+
+it('identifies the chosen file, confirms before replacing and supports cancelling', async () => {
+  const {upload, onRestore} = mount();
+  upload({...layout, native:{key:'about', fields:{}, design}});
+  const replace = await screen.findByRole('button',{name:/Replace this draft/});
+  expect(screen.getByText('Page.json')).toBeVisible();
+  expect(screen.getByText('Choose another file')).toBeVisible();
+  fireEvent.click(replace);
+  expect(onRestore).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+  expect(onRestore).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:/Replace this draft/}));
+  fireEvent.click(screen.getByRole('button',{name:'Replace draft'}));
+  expect(onRestore).toHaveBeenCalledTimes(1);
+});

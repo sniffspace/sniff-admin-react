@@ -81,7 +81,7 @@ export default function BuilderEntryPage() {
   });
   const catalogue = useQuery({ queryKey: ['builder-catalogue'], queryFn: ({ signal }) => builderApi.catalogue(signal), enabled: editorReady, staleTime: 300000 });
   // Once the canvas opens, later query updates must not remount it with another version.
-  if (!current && editorReady && entry && document.isSuccess && catalogue.isSuccess) setOpened({ key, entry });
+  if (!current && record.isSuccess && editorReady && entry && document.isSuccess && catalogue.isSuccess) setOpened({ key, entry });
   const publish = useMutation({
     mutationFn: (approved: { key: string; token: string }) => builderApi.publish(approved.key, approved.token),
     onSettled: () => setApproval(null),

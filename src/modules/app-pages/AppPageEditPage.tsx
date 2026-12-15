@@ -76,7 +76,7 @@ export default function AppPageEditPage() {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const { values, update, reset, replace, travel, canUndo, canRedo } = usePageHistory();
   const [session, setSession] = useState<AppPage>();
-  const [saved, setSaved] = useState<{ token: string; count: number }>();
+  const [saved, setSaved] = useState<{ token: string; count: number; review: boolean }>();
   const [conflict, setConflict] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
   const [baseline, setBaseline] = useState<Values>({});
@@ -110,7 +110,7 @@ export default function AppPageEditPage() {
   const leaving = useRef(false);
 
   // Pin the revision on entry. A list refresh must not rebase unsaved work on someone else's draft.
-  const page = session?.key === key ? session : record.isFetchedAfterMount ? record.data : undefined;
+  const page = session?.key === key ? session : record.isFetchedAfterMount && record.isSuccess ? record.data : undefined;
   const pageRef = useRef<AppPage | undefined>(page);
   const latest = useRef(values);
   useEffect(() => { latest.current = values; }, [values]);
@@ -260,6 +260,10 @@ export default function AppPageEditPage() {
         setFormError('The page could not be reloaded. Your changes are still here.');
         return;
       }
+      if (saved?.review && fresh.data.draft_token === page?.draft_token && fresh.data.draft_token !== saved.token) {
+        setFormError('The updated draft is still loading. Try again shortly. Your edits are still here.');
+        return;
+      }
       setSession(fresh.data);
       setLoadedFor(null);
     } finally {
@@ -308,7 +312,7 @@ export default function AppPageEditPage() {
           `Formatting the app can’t show (such as scripts, pictures or unsafe links) was taken out of ${cleaned} ${cleaned === 1 ? 'part' : 'parts'}. Please check ${cleaned === 1 ? 'it' : 'them'} before publishing.`,
         );
       else toast.success('Draft saved', 'The app keeps showing what it shows now until you publish.');
-      const receipt = { token: result.draft_token, count: result.edit_count };
+      const receipt = { token: result.draft_token, count: result.edit_count, review: cleaned > 0 };
       setSaved(receipt);
       setConflict(false);
       setBaseline(values);
@@ -415,6 +419,10 @@ export default function AppPageEditPage() {
     void navigate(viewPath, { state: { showDraftPreview: true } });
   };
   const askPublish = async () => {
+    if (!dirty && (conflict || saved?.review)) {
+      toast.info('Review the saved version first', 'Open the latest draft to check it before publishing.');
+      return;
+    }
     if (!dirty && !page.draft && !saved) {
       toast.info('Nothing to publish yet', 'Change something on the page first.');
       return;
@@ -489,6 +497,9 @@ export default function AppPageEditPage() {
     onBlock={trial ? undefined : id => { switchPanel(); setCanvasBlock(id); }} />;
   const propertyEditor=<PropertiesPanel setFieldVisibility={(path,shown)=>{if(activeDesign){const hidden=(activeDesign.hiddenFields??[]).filter(id=>id!==path);change(DESIGN_PATH,JSON.stringify({...activeDesign,hiddenFields:shown?hidden:[...hidden,path]}));}}} design={activeDesign} openBlock={id=>{switchPanel();setCanvasBlock(id);}} updateStyle={(id,style)=>{if(activeDesign)change(DESIGN_PATH,JSON.stringify({...activeDesign,styles:{...activeDesign.styles,[id]:style}}));}} onBack={page.builder_layout && !popup?()=>{closeSheet();setLayersOpen(true);}:undefined} page={page} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={select} onClose={closeSheet}/>;
   const status = APP_PAGE_STATUS[saved ? 'draft' : page.status];
+  const needsReload = conflict || saved?.review;
+  const notice = formError || (conflict ? 'A newer draft is available. Keep a copy of your changes before opening it.'
+    : saved?.review ? 'Formatting was removed. Open the saved draft and check it before publishing.' : '');
   const savedAt = page.draft?.updated_date;
   const state = dirty ? 'You have unsaved changes.' : saved ? 'Draft saved.' : page.draft
     ? <>Draft saved{savedAt && <> <Timestamp wall value={savedAt} /></>}.</>
@@ -539,14 +550,14 @@ export default function AppPageEditPage() {
           </div>
         </div>
         {uploadProgress!==undefined&&<UploadProgress value={uploadProgress}/>}
-        {formError ? (
+        {notice ? (
           <p className={styles.formError} role="alert">
-            {formError}
-            {conflict ? (
+            {notice}
+            {needsReload ? (
               <>
                 {' '}
                 {activeDesign && <button type="button" className={shared.smallButton} onClick={() => downloadLayout(exportDesign(page, values, activeDesign, page.name))}>Download my layout</button>}
-                <button type="button" className={shared.smallButton} onClick={() => setConfirmReload(true)}>
+                <button type="button" className={shared.smallButton} disabled={busy} onClick={() => dirty ? setConfirmReload(true) : void reload()}>
                   Open it again
                 </button>
               </>

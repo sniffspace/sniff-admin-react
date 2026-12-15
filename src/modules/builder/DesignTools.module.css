@@ -350,3 +350,21 @@
   text-overflow: ellipsis;
 }
 .insertPosition select:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.importSummary {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.importSummary > div[role='status'] {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+.importSummary bdi { color: var(--color-text-secondary); font-size: .875rem; }
+.importSummary p { margin: 0; }
