@@ -154,7 +154,7 @@
   opacity: 0;
   transition: opacity 150ms var(--ease-out);
 }
-.table th:hover .sortButton svg,
+.table .sortButton:hover svg,
 .sortButton:focus-visible svg {
   opacity: 0.55;
 }
@@ -183,6 +183,16 @@
 .table th.actionsHead {
   z-index: 2;
   padding-inline: var(--space-1);
+}
+.columnTools:not(:empty) {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+}
+.actionsHead .columnTools:not(:empty) { margin-inline: var(--space-1) 0; }
+@media (max-width: 700px) {
+  .actionsHead:has(.columnTools:not(:empty)) .actionsLabel { display: none; }
+  .actionsHead .columnTools:not(:empty) { margin-inline: var(--space-1); }
 }
 .actionsLabel { font-size: var(--fs-xs); color: var(--color-text-muted); }
 .table td.actionsCell {

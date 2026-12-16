@@ -1,5 +1,6 @@
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PER_PAGE_OPTIONS } from '@/types';
 import { Button } from '@/components/ui';
 import { http } from '@/lib/http';
 import styles from './DesignTools.module.css';
@@ -18,6 +19,7 @@ export const MediaRights = createContext({ edit: false, publish: false });
 export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => void }) {
   const rights = useContext(MediaRights),
     cache = useQueryClient();
+  const [input, setInput] = useState('');
   const [search, setSearch] = useState(''),
     [page, setPage] = useState(1),
     [bin, setBin] = useState(false);
@@ -27,13 +29,34 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const flight = useRef(false);
+  const heading = useId();
+  const previousId = useRef<number | null>(null);
+  const gallery = useRef<HTMLDivElement>(null);
+  const selected = active?.id ?? confirm?.id;
+  useEffect(() => {
+    if (selected) {
+      previousId.current = selected;
+      gallery.current?.querySelector<HTMLElement>('[data-picture-details]')?.focus();
+    } else if (previousId.current) {
+      const item = gallery.current?.querySelector<HTMLElement>('[data-picture-id="' + previousId.current + '"] button');
+      (item ?? gallery.current?.querySelector('input'))?.focus();
+      previousId.current = null;
+    }
+  }, [selected]);
+  useEffect(() => {
+    const term = input.trim();
+    if (term === search) return;
+    const timer = window.setTimeout(() => { setSearch(term); setPage(1); }, 220);
+    return () => window.clearTimeout(timer);
+  }, [input, search]);
   const list = useQuery({
-    queryKey: ['builder-picture-library', search, page, bin],
+    queryKey: ['builder-picture-library', search, page, bin, PER_PAGE_OPTIONS[0]],
+    meta: { silent: true },
     queryFn: ({ signal }) =>
       http.get<{ rows: MediaPicture[]; total: number; total_pages: number }>('/builder/media', {
         params: {
           page,
-          per_page: 12,
+          per_page: PER_PAGE_OPTIONS[0],
           type: 'picture',
           state: bin ? 'hidden' : 'active',
           ...(search ? { search } : {}),
@@ -73,55 +96,45 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
     }
   };
   return (
-    <div className={styles.mediaGallery}>
-      <div className={styles.templateToolbar}>
+    <div className={styles.mediaGallery} ref={gallery}>
+      {!selected && <div className={styles.mediaSearch}>
         <label>
-          Search pictures
-          <input
-            type="search"
-            maxLength={80}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
+          <span className="visually-hidden">Search pictures</span>
+          <input type="search" placeholder="Search pictures" maxLength={80} value={input}
+            onChange={event => { setInput(event.target.value); setError(''); setNote(''); }} />
         </label>
-        {rights.publish && (
-          <button
-            type="button"
-            aria-pressed={bin}
-            onClick={() => {
-              setBin(!bin);
-              setPage(1);
-              setActive(null);
-              setConfirm(null);
-              setError('');
-              setNote('');
-            }}
-          >
-            {bin ? 'Back to pictures' : 'Show bin'}
-          </button>
-        )}
-      </div>
+        {rights.publish && <Button variant="secondary" disabled={busy} aria-pressed={bin} onClick={() => {
+          setBin(!bin);
+          setPage(1);
+          setError('');
+          setNote('');
+        }}>{bin ? 'Back to pictures' : 'Show bin'}</Button>}
+      </div>}
       {note && <p role="status">{note}</p>}
-      {(error || list.error) && <p role="alert">{error || list.error?.message}</p>}
-      {list.isPending ? (
+      {error && <p role="alert">{error}</p>}
+      {!selected && list.error && <div role="alert" className={styles.mediaFeedback}>
+        <span>{list.error.message || 'Pictures could not be loaded.'}</span>
+        <Button disabled={list.isFetching} onClick={() => void list.refetch()}>Retry</Button>
+      </div>}
+      {!selected && (list.isPending || input.trim() !== search ? (
         <p role="status">Loading pictures…</p>
       ) : (
         <>
-          {!list.error && !list.data?.rows.length && <p>{bin ? 'The media bin is empty.' : 'No matching pictures.'}</p>}
+          {!list.error && !list.data?.rows.length && <div className={styles.mediaFeedback}>
+            <p role="status">{search ? 'No matching pictures.' : bin ? 'The media bin is empty.' : 'No pictures in the library yet.'}</p>
+            {search && <Button onClick={() => setInput('')}>Clear search</Button>}
+          </div>}
           <div className={styles.mediaGrid}>
             {list.data?.rows.map((pic) => (
-              <article key={pic.id} className={styles.mediaTile}>
+              <article key={pic.id} data-picture-id={pic.id} aria-labelledby={heading + pic.id} className={styles.mediaTile}>
                 <img src={pic.url} alt={pic.alt_text || ''} loading="lazy" />
-                <strong>{pic.title || 'Picture ' + pic.id}</strong>
+                <strong id={heading + pic.id} title={pic.title}>{pic.title || 'Picture ' + pic.id}</strong>
                 <small>
                   {pic.width} × {pic.height} px
                 </small>
                 <div>
                   {choose && !bin && (
-                    <button type="button" onClick={() => choose(pic)}>
+                    <button type="button" className={styles.choosePicture} onClick={() => choose(pic)}>
                       Use picture
                     </button>
                   )}
@@ -157,10 +170,11 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
             ))}
           </div>
         </>
-      )}
+      ))}
       {active && (
-        <fieldset className={styles.mediaDetails}>
+        <fieldset data-picture-details="" tabIndex={-1} className={styles.mediaDetails} disabled={busy}>
           <legend>Edit picture details</legend>
+          <img src={active.url} alt={active.alt_text || ''} />
           <label>
             Title
             <input
@@ -188,7 +202,8 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
         </fieldset>
       )}
       {confirm && (
-        <div className={styles.mediaDetails} role="group" aria-label="Delete picture">
+        <div className={styles.mediaDetails} data-picture-details="" tabIndex={-1} role="group" aria-label="Delete picture">
+          <img src={confirm.url} alt={confirm.alt_text || ''} />
           <strong>Move {confirm.title || 'this picture'} to the bin?</strong>
           <p>It will leave the picker. Pages already using this picture keep their copy.</p>
           <div>
@@ -201,12 +216,12 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
           </div>
         </div>
       )}
-      {(list.data?.total_pages ?? 0) > 1 && (
-        <div className={styles.tools}>
+      {!selected && !list.error && input.trim() === search && (list.data?.total_pages ?? 0) > 1 && (
+        <div className={styles.mediaPages}>
           <Button disabled={page === 1} onClick={() => setPage(page - 1)}>
             Previous
           </Button>
-          <span>
+          <span role="status">
             {page} / {list.data?.total_pages}
           </span>
           <Button disabled={page >= (list.data?.total_pages ?? 1)} onClick={() => setPage(page + 1)}>

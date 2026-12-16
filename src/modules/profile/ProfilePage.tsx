@@ -172,6 +172,7 @@ export default function ProfilePage() {
   };
 
   const submit = async () => {
+    if (save.isPending) return;
     const found = check(form, limits, identityOk);
     setErrors(found);
     if (Object.keys(found).length) {
@@ -218,11 +219,14 @@ export default function ProfilePage() {
     }
   };
 
-  const input = (key: Key, label: string, opts: { required?: boolean; hint?: string; max?: number; type?: string; numeric?: boolean; autoComplete?: string } = {}) => (
+  const input = (key: Key, label: string, opts: { placeholder: string; required?: boolean; hint?: string; max?: number; type?: string; numeric?: boolean; autoComplete?: string }) => (
     <Field label={label} required={opts.required} hint={opts.hint} error={errors[key]}>
       {({ id, describedBy, invalid }) => (
         <input
           id={id}
+          name={key}
+          required={opts.required}
+          placeholder={opts.placeholder}
           className={inputClassName}
           type={opts.type ?? 'text'}
           inputMode={opts.numeric ? 'numeric' : undefined}
@@ -245,17 +249,12 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHead title="My profile" crumbs={[{ label: 'My profile' }]} subtitle="Your own SniffSpace admin account. Saving keeps you on this page." />
+      <PageHead title="My profile" crumbs={[{ label: 'My profile' }]} subtitle="Update your own SniffSpace admin account. Fields marked with an asterisk are required." />
 
       <IdentityAccessBar />
       {data.notice ? (
         <p className={styles.notice} role="status">
           {data.notice}
-        </p>
-      ) : null}
-      {p.identity === 'masked' ? (
-        <p className={styles.notice} role="status">
-          Your surname, mobile and password are kept in the sign-in service. Enter your access code to change your surname, mobile or password; everything else can be saved now.
         </p>
       ) : null}
       {errors.form ? (
@@ -266,61 +265,62 @@ export default function ProfilePage() {
 
       <form
         ref={formRef}
-        className={styles.editStack}
+        className={`${styles.editStack} ${styles.profileForm}`}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <Card title="Your details" description="Your name in the admin, and the address you sign in with.">
+        <Card title="Admin details" aria-label="Admin details">
           <div className={styles.formGrid}>
-            {input('firstname', 'Name', { required: true, max: limits.firstname, autoComplete: 'given-name' })}
-            {identityOk ? input('lastname', 'Surname', { required: true, max: limits.lastname, autoComplete: 'family-name' }) : readOnly('Surname', p.lastname)}
-            {readOnly('Email', p.email, 'Your sign-in address. It cannot be changed here.')}
-            {input('username', 'Username', { required: true, max: limits.username, hint: '6 to 30 letters, numbers or underscores, not starting with one.' })}
+            {input('firstname', 'Name', { required: true, max: limits.firstname, placeholder: 'e.g. John', autoComplete: 'given-name', hint: 'Your first name in the admin area.' })}
+            {input('username', 'Username', { required: true, max: limits.username, placeholder: 'e.g. alex_smith',
+              hint: `Use 6 to ${limits.username} letters, numbers or underscores. Start with a letter or number.` })}
+            {input('phone', 'Phone', { type: 'tel', numeric: true, max: limits.phone + 4, placeholder: 'e.g. 02 1234 5678', hint: 'Optional, 10 digits.' })}
+            {input('fax', 'Fax', { type: 'tel', numeric: true, max: limits.fax + 4, placeholder: 'e.g. 02 1234 5678', hint: 'Optional, 10 digits.' })}
           </div>
         </Card>
 
-        <Card title="Contact" description="Phone and fax are 10 digits.">
+        <Card title="Sign-in details" aria-label="Sign-in details">
+          {p.identity === 'masked' ? (
+            <p className={styles.notice} role="status">Enter your access code to change your surname, mobile or password.</p>
+          ) : null}
           <div className={styles.formGrid}>
-            {input('phone', 'Phone', { type: 'tel', numeric: true, max: limits.phone + 4 })}
-            {identityOk ? input('mobile', 'Mobile', { type: 'tel', required: true, max: 20, hint: 'Australian number, e.g. 0412 345 678.' }) : readOnly('Mobile', p.mobile)}
-            {input('fax', 'Fax', { type: 'tel', numeric: true, max: limits.fax + 4 })}
+            {identityOk ? input('lastname', 'Surname', { required: true, max: limits.lastname, placeholder: 'e.g. Smith', autoComplete: 'family-name' }) : readOnly('Surname', p.lastname)}
+            {identityOk ? input('mobile', 'Mobile', { type: 'tel', required: true, max: 20, placeholder: 'e.g. 0412 345 678', hint: 'Australian number.' }) : readOnly('Mobile', p.mobile)}
+            {readOnly('Email', p.email, 'Your sign-in email is read-only.')}
           </div>
         </Card>
 
-        <Card title="Address">
+        <Card title="Address" aria-label="Address">
           <div className={styles.formGrid}>
-            {input('address', 'Address', { max: limits.address, autoComplete: 'address-line1' })}
-            {input('suburb', 'Suburb', { max: limits.suburb })}
-            {input('state', 'State', { max: limits.state })}
+            {input('address', 'Address', { max: limits.address, placeholder: 'e.g. 12 Park Street', autoComplete: 'address-line1' })}
+            {input('suburb', 'Suburb', { max: limits.suburb, placeholder: 'e.g. Newtown', autoComplete: 'address-level2' })}
+            {input('state', 'State', { max: limits.state, placeholder: 'e.g. NSW', autoComplete: 'address-level1' })}
+            {input('postcode', 'Postcode', { numeric: true, max: limits.postcode, placeholder: 'e.g. 2042', autoComplete: 'postal-code' })}
             <Field label="Country" error={errors.country_id}>
               {({ id, describedBy, invalid }) => (
-                <select id={id} className={selectClassName} value={form.country_id} disabled={save.isPending} onChange={(e) => set('country_id', e.target.value)} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
+                <select id={id} name="country_id" className={selectClassName} value={form.country_id} disabled={save.isPending}
+                  onChange={event => set('country_id', event.target.value)} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
                   <option value="0">Not set</option>
-                  {data.countries.map((c) => (
-                    <option key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {data.countries.map(country => <option key={country.id} value={String(country.id)}>{country.name}</option>)}
                 </select>
               )}
             </Field>
-            {input('postcode', 'Postcode', { numeric: true, max: limits.postcode })}
           </div>
         </Card>
 
-        <Card title="Password" description="Leave both boxes empty to keep your current password.">
-          {identityOk ? (
+        {identityOk ? (
+          <Card title="Change password" aria-label="Change password" description="Leave both fields empty to keep your current password.">
             <div className={styles.formGrid}>
-              {input('password', 'New password', { type: 'password', max: limits.password, autoComplete: 'new-password', hint: '7 to 30 characters, with an uppercase letter, a digit and a special character. No spaces.' })}
-              {input('confirm_password', 'Confirm new password', { type: 'password', max: limits.password, autoComplete: 'new-password' })}
+              {input('password', 'New password', { type: 'password', max: limits.password, placeholder: 'Enter a new password', autoComplete: 'new-password',
+                hint: `Use 7 to ${limits.password} characters with an uppercase letter, a number and a special character. No spaces.` })}
+              {input('confirm_password', 'Confirm new password', { type: 'password', max: limits.password,
+                placeholder: 'Re-enter your new password', autoComplete: 'new-password', required: Boolean(form.password) })}
             </div>
-          ) : (
-            <p className={styles.verifyNote}>Your password is kept in the sign-in service. Enter your access code to change it.</p>
-          )}
-        </Card>
+          </Card>
+        ) : null}
 
         <div className={styles.stickyFooter}>
           <span className="text-muted">{dirty ? 'You have unsaved changes.' : 'No changes yet.'}</span>

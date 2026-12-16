@@ -81,7 +81,7 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
   const offline = <div className={styles.canvasStatus}>
     <p role="status">Content preview · Connect the visitor app to see the live layout.</p>
     {sharedPart && <SiteContentSummary part={sharedPart} document={content} member={previewSignedIn} phone={device === 'phone'}
-      edit={preview || history ? undefined : () => onSelect('@site-content')} />}
+      edit={preview || history ? undefined : target => onSelect('@site:' + target)} />}
     {content.sections.map((block, index) => <ContentBlock key={block.id} block={block} index={index}
       select={preview || history ? undefined : onSelect} />)}
   </div>;

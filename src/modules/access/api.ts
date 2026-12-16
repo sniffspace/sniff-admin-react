@@ -17,6 +17,8 @@ export interface CatalogueEntry {
   /** Whether the permission can be granted individually on this installation. */
   assignable: boolean;
   full_access_only: boolean;
+  /** Other permissions stored by the same action and always changed together. */
+  linked_permissions?: Permission[];
 }
 
 /** masked = no access code yet (the stored masked copy); ok/unavailable/missing/unreadable after one. */
@@ -42,6 +44,29 @@ export interface RoleSave {
   full_access?: boolean;
 }
 
+export interface NewAdmin {
+  firstname: string;
+  lastname: string;
+  email: string;
+  roll_id: Id;
+  password: string;
+  challenge_id: string;
+  verification_code: string;
+}
+
+export interface AdminChallenge {
+  challenge_id: string;
+  expires_in_seconds: number;
+  resend_after_seconds: number;
+}
+
+interface Candidates {
+  rows: { id: Id; label: string; detail: string }[];
+  has_more: boolean;
+  notice: string | null;
+  identity_revealed: boolean;
+}
+
 export const accessApi = {
   roles: (signal?: AbortSignal) => http.get<{ rows: RoleSummary[]; catalogue: CatalogueEntry[] }>('/roles', { signal }),
   role: (id: Id, signal?: AbortSignal) => http.get<{ role: RoleSummary; catalogue: CatalogueEntry[] }>(`/roles/${id}`, { signal }),
@@ -53,6 +78,10 @@ export const accessApi = {
     http.get<ListResult<AdminUser> & { identity_revealed: boolean; notice: string | null }>('/admins', { params, signal }),
   updateAdmin: (id: Id, body: { roll_id?: Id; active?: Flag; is_2fa_enable?: Flag }) => http.patch<AdminUser>(`/admins/${id}`, body),
   grantAdmin: (body: { user_id: Id; roll_id: Id }) => http.post<AdminUser>('/admins', body),
+  candidates: (search: string, page: number, signal?: AbortSignal) =>
+    http.get<Candidates>('/admins/candidates', { params: { search, page }, signal }),
+  verifyAdmin: (email: string) => http.post<AdminChallenge>('/admins/verification', { email }),
+  createAdmin: (body: NewAdmin) => http.post<{ id: Id }>('/admins/new', body),
   revokeAdmin: (id: Id) => http.delete<{ id: Id }>(`/admins/${id}`),
   signOutAdmin: (id: Id) => http.post<{ ended: number }>(`/admins/${id}/sign-out`),
 };

@@ -430,7 +430,115 @@
   composes: bar from '../../components/ui/FormBar.module.css';
 }
 
+@media (max-width: 640px) {
+  button.registrationLink {
+    width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  .registrationLink > span { display: none; }
+  :is(a, button).userAction {
+    min-height: 44px;
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
 
+.profileForm .formGrid,
+.createForm .formGrid,
+.preferences {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+}
+:is(.createForm, .profileForm) :is(input, select, button) {
+  scroll-margin-block: 100px 150px;
+}
+.profileForm .readOnly {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-app);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.profileForm .notice + .formGrid { margin-top: var(--space-4); }
+.optionGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+}
+.optionGrid + :is(.formGrid, .notice) { margin-top: var(--space-4); }
+.optionGrid .choiceGroup {
+  min-width: 0;
+  margin: 0;
+  align-content: flex-start;
+  gap: var(--space-2);
+}
+.optionGrid .choice {
+  min-height: 44px;
+  border: 1px solid var(--admin-control-edge);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+}
+.optionGrid .choice:has(:checked) {
+  color: var(--color-text-link);
+  background: var(--admin-tint);
+  border-color: var(--admin-accent);
+}
+.optionGrid input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--admin-accent);
+}
+.optionGrid .choice:has(:focus-visible) {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 1050px) {
+  .optionGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .optionGrid .choice { width: 100%; }
+  :is(.createForm, .profileForm) :is(select, input:not([type="radio"], [type="checkbox"]), button) { min-height: 44px; }
+}
+.preference {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.preference strong,
+.consent {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: var(--fw-medium);
+  color: var(--color-text-heading);
+}
+.preference p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+.consent {
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.consent input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--admin-accent);
+}
+.consent input:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 3px;
+}
 
 /* ---------- sessions / bank tabs ---------- */
 .tabHead {

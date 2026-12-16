@@ -45,13 +45,34 @@ export function publicationMessage(content: BuilderContent | undefined, fallback
 
 type Change = (siblings: Layer[], index: number) => Layer[];
 
+/**
+ * Keeps each accordion question or tab label with its own content. The renderer
+ * reads parallel arrays, so an index alone cannot identify a moved answer.
+ *
+ * @param before - Original layer and its labels.
+ * @param after - Edited layer, including any explicitly updated labels.
+ * @returns The edited layer with matching labels in the new order.
+ */
+function alignPanels(before: Layer, after: Layer): Layer {
+  if ((before.type !== 'tabs' && before.type !== 'accordion') || before.type !== after.type
+    || before.props?.labels !== after.props?.labels || !after.blocks || before.blocks === after.blocks) return after;
+  const original = before.blocks ?? [];
+  if (original.length === after.blocks.length && original.every((child, i) => child.id === after.blocks?.[i]?.id)) return after;
+  const names = Array.isArray(before.props?.labels) ? before.props.labels : [];
+  const byId = new Map(original.map((child, i) => [child.id, names[i]]));
+  const spare = names.slice(original.length);
+  const labels = after.blocks.map((child, i) => (byId.has(child.id) ? byId.get(child.id) : spare.shift())
+    ?? (before.type === 'tabs' ? 'Tab ' : 'Question ') + (i + 1));
+  return { ...after, props: { ...after.props, labels: [...labels, ...spare] } };
+}
+
 /** Applies one change to the siblings containing the selected layer and preserves untouched branches. */
 function changeLayer(nodes: Layer[], id: string, change: Change): Layer[] {
   for (const [index, node] of nodes.entries()) {
     if (node.id === id) return change(nodes, index);
     if (!node.blocks?.length) continue;
     const blocks = changeLayer(node.blocks, id, change);
-    if (blocks !== node.blocks) return nodes.map((item) => item === node ? { ...node, blocks } : item);
+    if (blocks !== node.blocks) return nodes.map((item) => item === node ? alignPanels(node, { ...node, blocks }) : item);
   }
   return nodes;
 }
@@ -60,7 +81,7 @@ function changeLayer(nodes: Layer[], id: string, change: Change): Layer[] {
 export function editLayer(content: BuilderContent, id: string, edit: (layer: Layer) => Layer | null): BuilderContent {
   const sections = changeLayer(content.sections, id, (nodes, index) => {
     const next = edit(nodes[index]!);
-    return next ? nodes.map((item, position) => position === index ? next : item) : nodes.filter((_, position) => position !== index);
+    return next ? nodes.map((item, position) => position === index ? alignPanels(item, next) : item) : nodes.filter((_, position) => position !== index);
   });
   return sections === content.sections ? content : { ...content, sections };
 }

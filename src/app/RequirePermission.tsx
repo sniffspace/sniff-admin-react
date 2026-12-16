@@ -7,7 +7,7 @@ import { Forbidden } from './RouteError';
 const edits: Record<string, Permission> = {
   customers: 'customers.edit', dogs: 'dogs.edit', spaces: 'spaces.edit', reviews: 'reviews.edit',
   discounts: 'discounts.edit', giftCards: 'discounts.edit', media: 'media.edit', alerts: 'alerts.edit',
-  roles: 'roles.edit',
+  roles: 'roles.edit', admins: 'admins.edit',
 };
 
 /**
@@ -24,6 +24,7 @@ function canOpenScreen(pathname: string, can: AuthState['can']): boolean {
   if (!can(owner.permission)) return false;
   const creating = path === owner.path + '/new';
   const editing = path.endsWith('/edit');
+  if (owner.key === 'customers' && creating) return can('customers.create');
   if (owner.key === 'pages') {
     const builder = can('builder.view');
     if (creating || path.startsWith(owner.path + '/site/')) return builder && ((!creating && !editing) || can('builder.edit'));

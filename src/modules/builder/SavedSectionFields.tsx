@@ -4,10 +4,10 @@ import { Button } from '@/components/ui';
 import { builderApi } from './api';
 import styles from './Builder.module.css';
 
-type Props = { value: string; change: (key: string) => void };
+type Props = { value: string; change: (key: string) => void; disabled?: boolean };
 
 /** Selects a published Saved section by its name, including entries beyond the first result page. */
-export function SavedSectionFields({ value, change }: Props) {
+export function SavedSectionFields({ value, change, disabled = false }: Props) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const list = useQuery({
@@ -16,7 +16,7 @@ export function SavedSectionFields({ value, change }: Props) {
   });
   const rows = list.data?.rows ?? [];
   return (
-    <fieldset className={styles.form}>
+    <fieldset className={styles.form} disabled={disabled}>
       <legend>Saved section</legend>
       <label>
         Find a saved section

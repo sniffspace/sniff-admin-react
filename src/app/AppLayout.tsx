@@ -2,6 +2,7 @@ import { Suspense, useCallback, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import Sidebar from '@/components/layout/Sidebar';
 import { PageCue } from '@/components/common/PageCue';
+import { ColumnProvider } from '@/components/columns/ColumnProvider';
 import Header from '@/components/layout/Header';
 import { GlobalLoader, ScreenLoader } from '@/components/common/ScreenLoader';
 
@@ -43,7 +44,7 @@ export default function AppLayout() {
         <main className="app-main" id="main">
           {/* Each module is its own chunk; the paw shows while one loads. */}
           <Suspense key={pathname} fallback={<ScreenLoader visible label="Opening the page" />}>
-            <Outlet />
+            <ColumnProvider><Outlet /></ColumnProvider>
           </Suspense>
         </main>
       </div>

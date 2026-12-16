@@ -81,6 +81,8 @@
   padding: 0;
   list-style: none;
 }
+a + .banks { margin-top: var(--space-3); }
+
 .bank {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border-subtle);

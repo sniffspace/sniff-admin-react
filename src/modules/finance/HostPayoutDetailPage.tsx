@@ -6,7 +6,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, FileText, Landmark, RefreshCw } from 'lucide-react';
 import { Badge, Button, Card, PageHead } from '@/components/ui';
-import { IdentityAccessBar } from '@/modules/identity';
+import { IdentityAccessBar, useAccessCode, useIdentityAccess } from '@/modules/identity';
 import { ErrorState } from '@/components/common/States';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
@@ -15,8 +15,7 @@ import { upperFirst, formatDateTime, formatDay, formatMoney, formatWallClock } f
 import styles from '../bookings/Bookings.module.css';
 import fin from './Finance.module.css';
 import { SHOW_REMAKE_INVOICE, financeApi, financeKeys } from './api';
-import type { BankAccount } from './api';
-import { MarkPaidDialog } from './PayoutDialogs';
+import { BankBox, MarkPaidDialog } from './PayoutDialogs';
 import type { PayoutTarget } from './PayoutDialogs';
 import { openInvoice } from './openInvoice';
 import { readMonth } from './month';
@@ -40,8 +39,9 @@ export default function HostPayoutDetailPage() {
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState<PayoutTarget | null>(null);
-  const [bank, setBank] = useState<BankAccount[] | null>(null);
-  const [bankBusy, setBankBusy] = useState(false);
+  const [showingBank, setShowingBank] = useState(false);
+  const access = useIdentityAccess();
+  const code = useAccessCode(access.onUnlocked);
 
   const one = useQuery({ queryKey: financeKeys.payout(hostId, month, year), queryFn: ({ signal }) => financeApi.payout(hostId, month, year, signal) });
   const remake = useMutation({ mutationFn: () => financeApi.remakeInvoice(hostId, month, year) });
@@ -54,16 +54,8 @@ export default function HostPayoutDetailPage() {
   const d = one.data;
   const label = d.month.label;
 
-  const showBank = async () => {
-    setBankBusy(true);
-    try {
-      const r = await financeApi.bank(hostId);
-      setBank(r.rows);
-    } catch (error) {
-      toast.error('The bank account could not be shown', messageOf(error));
-    }
-    setBankBusy(false);
-  };
+  /* The code first, then the account: one press does both. */
+  const showBank = () => (access.revealed ? setShowingBank(true) : code.ask(() => setShowingBank(true)));
   const remakeInvoice = async () => {
     try {
       const made = await remake.mutateAsync();
@@ -202,39 +194,11 @@ export default function HostPayoutDetailPage() {
             </dl>
             {can('customers.view') && can('customers.bank') && can('customers.edit') ?
               <Link to={`/customers/${d.host.id}?tab=bank`}>Manage bank details</Link> : null}
-            {bank ? (
-              <ul className={fin.banks}>
-                {bank.map((a) => (
-                  <li key={a.id} className={fin.bank}>
-                    <span className={fin.bankHead}>{a.is_default ? 'Default account' : 'Other account'}</span>
-                    {a.state === 'ok' ? (
-                      <dl className={fin.bankFacts}>
-                        <div>
-                          <dt>Account name</dt>
-                          <dd>{a.account_holder_name || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Bank</dt>
-                          <dd>{a.bank_name || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>BSB</dt>
-                          <dd className={fin.mono}>{a.bsb_code || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Account number</dt>
-                          <dd className={fin.mono}>{a.account_number || '—'}</dd>
-                        </div>
-                      </dl>
-                    ) : (
-                      <span className={styles.whoSub}>The details could not be read.</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+            {showingBank && access.revealed ? (
+              <BankBox hostId={hostId} />
             ) : can('finance.payout') && d.host.bank.on_file ? (
               <div className={styles.cardActions}>
-                <Button variant="secondary" icon={<Landmark size={16} aria-hidden="true" />} onClick={() => void showBank()} loading={bankBusy}>
+                <Button variant="secondary" icon={<Landmark size={16} aria-hidden="true" />} onClick={showBank} loading={code.asking}>
                   Show bank details
                 </Button>
               </div>
@@ -242,6 +206,7 @@ export default function HostPayoutDetailPage() {
           </Card>
         </div>
       </div>
+      {code.dialog}
       {can('finance.payout') ? (
         <MarkPaidDialog
           target={paying}

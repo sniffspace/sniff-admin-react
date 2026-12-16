@@ -85,7 +85,19 @@ export interface HomeCardSelection {key:string;name:string;image:string;value?:s
 export interface Design { rowSlots?:Record<string,string>;slots?:Record<string,string>;cards?:Record<string, HomeCardStyle>;hiddenFields?:string[];version:1;order:string[];blocks:Layer[];names:Record<string,string>;styles:Record<string,Record<string,unknown>>;hidden:string[] }
 export interface LayoutFile { format:'sniffspace-layout';version:1;name:string;sections:Layer[];native?:{key:string;design:Design;fields:Record<string,unknown>} }
 export const freshId = () => 'b_'+crypto.randomUUID().replaceAll('-','').slice(0,18);
-export const cloneLayers = (nodes:Layer[]):Layer[] => nodes.map(node=>({...structuredClone(node),id:freshId(),...(node.blocks ? {blocks:cloneLayers(node.blocks)} : {})}));
+/**
+ * Copies a layout without claiming the original fields used by older app versions.
+ *
+ * @param nodes - Layers to duplicate or insert.
+ * @returns Independent layers with fresh identifiers at every depth.
+ */
+export function cloneLayers(nodes: Layer[]): Layer[] {
+  return nodes.map(({ from: _from, blocks, ...attributes }) => ({
+    ...structuredClone(attributes),
+    id: freshId(),
+    ...(blocks ? { blocks: cloneLayers(blocks) } : {}),
+  }));
+}
 
 /**
  * Restores the saved layout and identifies legacy pages with an implicit original body.
@@ -127,7 +139,14 @@ export function makeLayer(type:string,holds=false):Layer {
     list:{items:[{text:'First item'},{text:'Second item'}]},
     grid:{columns:3},columns:{count:2},accordion:{labels:['Question']},tabs:{labels:['First tab']},badge:{text:'New'},quote:{text:'Add your quotation.'}
   };
-  return {id:freshId(),v:1,type,...(starter[type] ? {props:{...starter[type]}} : {}),...(holds ? {blocks:[]} : {})};
+  const examples: Record<string, string[]> = {
+    accordion: ['Add your answer here.'],
+    tabs: ['Add the content for this tab.'],
+    show_more: ['Add the text to reveal.'],
+    carousel: ['First slide', 'Second slide'],
+  };
+  const blocks: Layer[] = (examples[type] ?? []).map(text => ({ id: freshId(), type: 'text', v: 1, props: { text } }));
+  return {id:freshId(),v:1,type,...(starter[type] ? {props:{...starter[type]}} : {}),...(holds ? {blocks} : {})};
 }
 const sectionFor=(name:string,blocks:Layer[]):Layer=>({...makeLayer('section'),advanced:{label:name},blocks});
 

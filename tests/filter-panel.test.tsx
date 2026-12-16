@@ -72,7 +72,7 @@ describe('Filter panel with the address bar', () => {
     expect(box('Host')).toBeChecked();
     expect(box('Dog owner')).not.toBeChecked();
     expect(screen.getByLabelText('Verification')).toHaveValue('0');
-    expect(screen.getByRole('button', { name: 'Joined' })).toHaveTextContent('01/01/2026 – 31/01/2026');
+    expect(screen.getByRole('button', { name: 'Joined 01/01/2026 – 31/01/2026' })).toHaveTextContent('01/01/2026 – 31/01/2026');
     expect(screen.getByText('01/01/2026 – 31/01/2026', { selector: '[class*="chip"] *' })).toBeInTheDocument();
     expect(sent()).toMatchObject({ account_type: 'space', verified: '0', joined_from: '2026-01-01', joined_to: '2026-01-31' });
     expect(screen.getByText(/Host/, { selector: '[class*="chip"] *, [class*="chip"]' })).toBeInTheDocument();

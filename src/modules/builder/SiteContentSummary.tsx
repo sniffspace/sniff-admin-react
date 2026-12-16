@@ -2,14 +2,16 @@ import { Button } from '@/components/ui';
 import type { BuilderContent, MenuLink } from './layers';
 import styles from './SharedPart.module.css';
 
+type PreviewLink = Omit<MenuLink, 'children'> & { index: number; children: PreviewLink[] };
+
 /**
  * Collects visible links without following destinations or exposing links under a hidden parent.
  * @param links - The configured menu entries.
  * @param member - Whether the preview represents a signed-in member.
  * @returns A filtered tree preserving the draft order and nesting.
  */
-function visibleLinks(links: MenuLink[], member: boolean): MenuLink[] {
-  return links.filter(link => link.enabled !== false &&
+function visibleLinks(links: MenuLink[], member: boolean): PreviewLink[] {
+  return links.map((link, index) => ({ ...link, index })).filter(link => link.enabled !== false &&
     (!link.audience || link.audience === 'everyone' || link.audience === (member ? 'signed_in' : 'signed_out')))
     .map(link => ({ ...link, children: visibleLinks(link.children ?? [], member) }));
 }
@@ -19,12 +21,14 @@ function visibleLinks(links: MenuLink[], member: boolean): MenuLink[] {
  * @param props - The visible links at this level.
  * @returns A nested list with an address for each destination.
  */
-function PreviewLinks({ links }: { links: MenuLink[] }) {
+function PreviewLinks({ links, target, edit }: { links: PreviewLink[]; target: string; edit?: (part: string) => void }) {
   return <ul className={styles.links}>
-    {links.map((link, index) => <li key={index}>
-      <strong>{link.label || 'Untitled link'}</strong>
-      <span>{link.target || 'Destination needed'}</span>
-      {!!link.children?.length && <PreviewLinks links={link.children} />}
+    {links.map(link => <li key={link.index}>
+      {edit ? <button type="button" className={styles.summaryLink} aria-haspopup="dialog"
+        aria-label={'Edit link ' + (link.label || 'Untitled link')} onClick={() => edit(target + link.index)}>
+        <strong>{link.label || 'Untitled link'}</strong><span>{link.target || 'Destination needed'}</span>
+      </button> : <><strong>{link.label || 'Untitled link'}</strong><span>{link.target || 'Destination needed'}</span></>}
+      {!!link.children.length && <PreviewLinks links={link.children} target={target + link.index + '.'} edit={edit} />}
     </li>)}
   </ul>;
 }
@@ -34,7 +38,7 @@ interface Props {
   document: BuilderContent;
   member?: boolean;
   phone: boolean;
-  edit?: () => void;
+  edit?: (target: string) => void;
 }
 
 /**
@@ -71,7 +75,7 @@ export function SiteContentSummary({ part, document, member = false, phone, edit
     </div>}
     {hidden ? <p className={styles.empty}>The standard footer is hidden.</p> : groups.length ? <div className={styles.groups}>
       {groups.map(group => <div key={group.slot}>
-        <h3>{group.title || 'Untitled group'}</h3><PreviewLinks links={group.links} />
+        <h3>{group.title || 'Untitled group'}</h3><PreviewLinks links={group.links} target={'menu:' + group.slot + ':'} edit={edit} />
       </div>)}
     </div> : <p className={styles.empty}>{phoneHidden
       ? 'Footer menus are switched off on phones.' : 'No menu links are visible for this device and audience.'}</p>}
@@ -85,6 +89,6 @@ export function SiteContentSummary({ part, document, member = false, phone, edit
       <li>{settings.tab_bookings || 'Bookings'}</li><li>{settings.tab_chats || 'Chats'}</li>
       <li>{member ? settings.tab_profile || 'Profile' : settings.tab_login || 'Login'}</li>
     </ul>}
-    {edit && <Button variant="secondary" aria-haspopup="dialog" onClick={edit}>{footer ? 'Customise footer' : 'Customise top bar'}</Button>}
+    {edit && <Button variant="secondary" aria-haspopup="dialog" onClick={() => edit('content')}>{footer ? 'Customise footer' : 'Customise top bar'}</Button>}
   </div>;
 }

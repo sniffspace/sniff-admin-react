@@ -1,4 +1,8 @@
 .form, .field { display: grid; gap: var(--space-3); }
+.panelItem { display: grid; gap: var(--space-3); margin: 0; background: var(--color-bg-surface); }
+.panelItem textarea { resize: vertical; }
+.panelItem > span { color: var(--color-text-secondary); font-size: var(--fs-sm); }
+.panelItem > button { justify-self: start; }
 .form label, .field label, .add label { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-weight: var(--fw-medium); }
 .form input:not([type='checkbox']), .form select, .form textarea, .add select {
   min-height: var(--control-height); width: 100%; max-width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3);
@@ -135,7 +139,8 @@
 }
 .layerPanel, .inspector { padding: var(--space-3); }
 .canvasPanel > h2 { margin: 0; padding: var(--space-4); border-bottom: 1px solid var(--admin-border); }
-.canvasPanel { overflow: hidden; }
+/* Clipped, not hidden: a hidden overflow would keep the template bar from following the window. */
+.canvasPanel { overflow: clip; }
 .canvasRoom { position: relative; min-width: 0; min-height: 9rem; background: var(--color-bg-subtle); }
 .frameWindow { margin-inline: auto; max-width: 100%; background: var(--color-bg-input); overflow: clip; }
 .frameWindow iframe { display: block; max-width: none; border: 0; transform-origin: top left; background: var(--color-bg-surface); }

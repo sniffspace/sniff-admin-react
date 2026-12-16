@@ -139,7 +139,7 @@ export function TemplatePreview({ choice }: { choice: Choice | null }) {
   const sections = choice && 'sections' in choice ? choice.sections : version.data?.content?.sections;
   return <section className={css.preview} aria-label="Template preview">
     <div className={css.caption}><LayoutTemplate size={16} aria-hidden="true" />{choice?.name ?? 'Template preview'}</div>
-    {!choice ? <p>Hover or use Tab for a quick look. Select a template to preview it on the page.</p>
+    {!choice ? <p><span className={css.pointerHint}>Hover or use Tab for a quick look. </span>Select a template to preview it on the page.</p>
       : saved && (!enabled || version.isLoading) ? <p role="status">Loading preview…</p>
       : saved && version.isError ? <p>Preview unavailable. Select the template to try again.</p>
       : !Array.isArray(sections) || sections.length === 0 ? <p>This template has no visible sections.</p>

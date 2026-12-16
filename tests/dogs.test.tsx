@@ -10,7 +10,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter } from 'react-router';
+import { AdminRouter } from '@/app/AdminRouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/context/AuthContext';
 import { session } from '@/lib/session';
@@ -107,7 +108,7 @@ function mount(path: string, permissions: Permission[] = ['dogs.view', 'dogs.edi
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthProvider>
-        <RouterProvider router={router} />
+        <AdminRouter router={router} />
         <ToastViewport />
       </AuthProvider>
     </QueryClientProvider>,

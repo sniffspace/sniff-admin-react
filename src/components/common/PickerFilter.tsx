@@ -30,7 +30,7 @@ export function PickerFilter({ label, source, value, onChange, placeholder, erro
   const [active, setActive] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties>({});
   const showList = open && text.trim().length > 0;
   const chosenLabel = usePickerLabel(source, value);
@@ -93,7 +93,10 @@ export function PickerFilter({ label, source, value, onChange, placeholder, erro
     const gap = 4;
     const below = window.innerHeight - rect.bottom - margin - gap;
     const above = rect.top - margin - gap;
-    const flip = below < Math.min(listRef.current?.scrollHeight ?? 0, 280) && above > below;
+    // Include options below the scroll edge when the loading message gives way to a long list.
+    const options = listRef.current?.querySelector('[role="listbox"]');
+    const height = (listRef.current?.scrollHeight ?? 0) + (options ? options.scrollHeight - options.clientHeight : 0);
+    const flip = below < Math.min(height, 280) && above > below;
     setPosition({
       left: Math.max(margin, Math.min(rect.left, window.innerWidth - rect.width - margin)),
       width: rect.width,
@@ -112,6 +115,11 @@ export function PickerFilter({ label, source, value, onChange, placeholder, erro
       window.removeEventListener('resize', dismissOnMove);
     };
   }, [showList, results.data, results.isFetching, results.isError, waiting, choices.length]);
+
+  useLayoutEffect(() => {
+    // Keyboard focus stays in the search field, so the browser cannot scroll the active option for us.
+    if (showList) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [active, showList, choices.length]);
 
   return (
     <div className={styles.control} ref={wrapRef} onBlur={(event) => {
@@ -156,29 +164,38 @@ export function PickerFilter({ label, source, value, onChange, placeholder, erro
       </div>
       {error ? <p id={errorId} className={styles.error} role="alert">{error}</p> : null}
       {showList ? createPortal(
-        <ul ref={listRef} id={listId} role="listbox" aria-label={label} className={styles.list} style={position}>
-          {(waiting || results.isFetching) && !rows.length ? <li className={styles.state}>Searching…</li> : null}
-          {results.isError && !waiting ? <li className={styles.state} role="alert">Options could not be loaded. <button type="button" onClick={() => void results.refetch()}>Try again</button></li> : null}
-          {!waiting && !results.isError && !results.isFetching && query && !choices.length ? <li className={styles.state}>No match. Try a name, number or suburb.</li> : null}
-          {results.data?.notice ? <li className={styles.state}>{results.data.notice}</li> : null}
-          {choices.map((c, i) => (
-            <li
-              key={c.key}
-              id={`${listId}-${c.key}`}
-              role="option"
-              aria-selected={i === active}
-              className={`${styles.option} ${i === active ? styles.optionActive : ''}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                choose(c.id);
-              }}
-              onMouseEnter={() => setActive(i)}
-            >
-              <span className={styles.optionLabel}>{upperFirst(c.label)}</span>
-              {c.detail ? <span className={styles.optionDetail}>{c.detail}</span> : null}
-            </li>
-          ))}
-        </ul>, document.body,
+        <div ref={listRef} className={styles.list} style={position}>
+          {(waiting || results.isFetching) && !rows.length ? <p className={styles.state} role="status">Searching…</p> : null}
+          {results.isError && !waiting ? (
+            <div className={styles.state} role="alert">
+              Options could not be loaded. <button type="button" onClick={() => {
+                inputRef.current?.focus({ preventScroll: true });
+                void results.refetch();
+              }}>Try again</button>
+            </div>
+          ) : null}
+          {!waiting && !results.isError && !results.isFetching && query && !choices.length ? <p className={styles.state} role="status">No match. Try a name, number or suburb.</p> : null}
+          {!waiting && results.data?.notice ? <p className={styles.state} role="status">{results.data.notice}</p> : null}
+          <div id={listId} role="listbox" aria-label={label}>
+            {choices.map((c, i) => (
+              <button
+                key={c.key}
+                type="button"
+                tabIndex={-1}
+                id={`${listId}-${c.key}`}
+                role="option"
+                aria-selected={i === active}
+                className={`${styles.option} ${i === active ? styles.optionActive : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(c.id)}
+                onMouseMove={() => setActive(i)}
+              >
+                <span className={styles.optionLabel}>{upperFirst(c.label)}</span>
+                {c.detail ? <span className={styles.optionDetail}>{c.detail}</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>, document.body,
       ) : null}
     </div>
   );

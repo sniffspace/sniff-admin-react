@@ -116,8 +116,8 @@ export interface DateRangePickerProps {
   emptyText?: string;
   /** Put the label inside the button when it is the only visible date control. */
   compact?: boolean;
-  /** Include the visible date range when it supplies the control name. */
-  announceRange?: boolean;
+  /** Include the visible range. Keep the label for generic prompts shared by several filters. */
+  announceRange?: boolean | 'with-label';
   /** For choosing days to come (a calendar block): open on this month and the next, not last month and this one. */
   ahead?: boolean;
 }
@@ -222,7 +222,7 @@ export function DateRangePicker({ label: title, value, onChange, emptyText = 'An
     ? (value.from === value.to ? label(value.from) : `${label(value.from)} – ${label(value.to)}`)
     : value?.from ? `From ${label(value.from)}` : value?.to ? `Until ${label(value.to)}` : emptyText;
   const hasValue = Boolean(value?.from || value?.to);
-  const summaryNamesControl = announceRange && !hasValue;
+  const summaryNamesControl = announceRange === true && !hasValue;
 
   return (
     <div className={styles.control}>
@@ -236,7 +236,7 @@ export function DateRangePicker({ label: title, value, onChange, emptyText = 'An
           className={`${styles.trigger} ${hasValue ? styles.triggerSet : ''}`}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-labelledby={summaryNamesControl ? `${uid}-value` : (compact || announceRange) && hasValue ? `${uid} ${uid}-value` : uid}
+          aria-labelledby={summaryNamesControl ? `${uid}-value` : announceRange || (compact && hasValue) ? `${uid} ${uid}-value` : uid}
           aria-describedby={compact || announceRange ? undefined : `${uid}-value`}
           onClick={() => (open ? setOpen(false) : openPicker())}
         >

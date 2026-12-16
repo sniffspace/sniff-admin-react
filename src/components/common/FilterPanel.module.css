@@ -50,8 +50,27 @@
 }
 /* The list's colour key (RowLegend) at the far end of the toolbar row; on a phone it takes its own line. */
 .aside {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
   margin-inline-start: auto;
   min-width: 0;
+}
+.columns:empty { display: none; }
+.columns:not(:empty) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.aside:has(.columns:not(:empty)) { flex: 1 1 22rem; }
+.aside .columns:not(:empty) {
+  border-inline-start: 1px solid var(--admin-border);
+  padding-inline-start: var(--space-3);
+}
+.bar:has(> .columns:not(:empty)) .search { flex-basis: 8rem; }
+@media (min-width: 621px) {
+  .bar:has(.aside .columns:not(:empty)) .search { flex: 1 1 12rem; }
 }
 .bar .toggle {
   min-height: var(--control-height);
@@ -181,7 +200,16 @@
   .bar { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
   .search { flex: 1 1 8rem; }
   .controls, .chips { padding-inline: var(--space-3); }
-  .aside { flex-basis: 100%; margin-inline-start: 0; }
+  .aside, .aside:has(.columns:not(:empty)) {
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin-inline-start: 0;
+    gap: var(--space-2);
+  }
+  .aside .columns:not(:empty) { border: 0; padding-inline-start: 0; }
+  .bar:has(> .columns:not(:empty)) .search { flex: 1 1 5rem; }
+  .bar:has(> .columns:not(:empty)) .toggle { padding-inline: var(--space-2); gap: var(--space-1); }
+  .bar:has(> .columns:not(:empty)) .toggle > span { gap: var(--space-1); }
   .starControl:has(.rangeMode) > fieldset:first-child > legend {
     display: flex;
     align-items: center;

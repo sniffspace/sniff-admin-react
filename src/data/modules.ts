@@ -69,7 +69,7 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'comms', label: 'Emails, SMS & push', path: '/communication/messages', group: 'Communication', permission: 'comms.view', icon: 'Send', hideInNav: true },
 
   { key: 'logs', label: 'Activity logs', path: '/system/logs', group: 'System', permission: 'logs.view', icon: 'ScrollText' },
-  { key: 'settings', label: 'Config', path: '/system/settings', group: 'System', permission: 'settings.view', icon: 'Settings2', hideInNav: true },
+  { key: 'settings', label: 'Config', path: '/system/settings', group: 'System', permission: 'settings.view', icon: 'Settings2' },
   { key: 'lookups', label: 'Lookup tables', path: '/system/lookups', group: 'System', permission: 'lookups.view', icon: 'Table2', hideInNav: true },
 ] as const;
 

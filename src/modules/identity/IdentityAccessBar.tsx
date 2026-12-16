@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { calendarPosition } from '@/components/common/calendarPosition';
-import { useMutation } from '@tanstack/react-query';
 import { Info, Clock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { toast } from '@/hooks/useToast';
-import { messageOf } from '@/lib/http';
-import { identityApi, isCodeRequired } from './api';
-import type { CodeRequired } from './api';
-import { IdentityAccessDialog } from './IdentityAccessDialog';
+import { useAccessCode } from './useAccessCode';
 import { useIdentityAccess } from './useIdentityAccess';
 import styles from './IdentityAccess.module.css';
 
@@ -75,21 +70,7 @@ function AccessInformation({ text }: { text: string }) {
  */
 export function IdentityAccessBar() {
   const access = useIdentityAccess();
-  const [challenge, setChallenge] = useState<CodeRequired | null>(null);
-
-  const start = useMutation({
-    mutationFn: identityApi.start,
-    onSuccess: (result) => {
-      if (isCodeRequired(result)) {
-        setChallenge(result);
-        return;
-      }
-      /* Already open for this session - nothing was sent, exactly as the old admin behaves. */
-      access.onUnlocked(result);
-      toast.success('Real details are shown', `For the next ${result.reveal_minutes} minutes - in lists and filters too.`);
-    },
-    onError: (error) => toast.error('Could not ask for your code', messageOf(error)),
-  });
+  const code = useAccessCode(access.onUnlocked);
 
   /* Until the first answer arrives, neither state is known - say nothing. */
   if (access.loading) return null;
@@ -123,14 +104,14 @@ export function IdentityAccessBar() {
               <span className={styles.fullAction}>Hide again</span><span className={styles.shortAction} aria-hidden="true">Hide</span>
             </Button>
           ) : (
-            <Button aria-label="Show real details" variant="secondary" icon={<Eye size={16} aria-hidden="true" />} onClick={() => start.mutate()} loading={start.isPending}>
+            <Button aria-label="Show real details" variant="secondary" icon={<Eye size={16} aria-hidden="true" />} onClick={() => code.ask()} loading={code.asking}>
               <span className={styles.fullAction}>Show real details</span><span className={styles.shortAction} aria-hidden="true">Show</span>
             </Button>
           )}
         </div>
       </section>
 
-      <IdentityAccessDialog challenge={challenge} onClose={() => setChallenge(null)} onUnlocked={access.onUnlocked} />
+      {code.dialog}
     </>
   );
 }

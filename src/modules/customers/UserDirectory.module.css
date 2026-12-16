@@ -61,8 +61,8 @@
 .directory table thead th { font-size: var(--fs-2xs); background: var(--admin-canvas); }
 .directory table thead th[data-column], .directory table tbody td[data-column] { padding-inline: var(--space-2); }
 .directory table tbody td { height: 54px; padding-block: 4px; }
-.directory table thead th button { gap: 2px; min-height: 34px; position: relative; padding-inline-end: 9px; }
-.directory table thead th button svg { position: absolute; right: -3px; width: 12px; }
+.directory table thead th > button { gap: 2px; min-height: 34px; position: relative; padding-inline-end: 9px; }
+.directory table thead th > button svg { position: absolute; right: -3px; width: 12px; }
 .directory table thead tr:last-child th { height: 36px; }
 /* The Guest and Host space columns are marked by one quiet line each. A row keeps its own status colour from
    edge to edge, so no cell here has a colour of its own. */
@@ -173,7 +173,7 @@ button.count:hover, button.count[aria-expanded="true"] { background: var(--admin
 }
 @media (pointer: coarse), (max-width: 780px) {
   .sort button,
-  .directory table thead th button { min-height: var(--control-height); }
+  .directory table thead th > button { min-height: var(--control-height); }
   .popup button { min-width: var(--control-height); min-height: var(--control-height); }
   .rowTools { display: none; }
 }

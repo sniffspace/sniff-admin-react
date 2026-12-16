@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useContext, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
@@ -12,6 +12,8 @@ import { EmptyState, ErrorState, TableSkeletonRows } from './States';
 import { ListScrollCue } from './PageScrollCue';
 import { Pagination } from './Pagination';
 import { useScrollHint } from '@/hooks/useScrollHint';
+import { ColumnControls } from '@/components/columns/ColumnControls';
+import { ColumnContext, hiddenFor, normaliseHidden } from '@/components/columns/columnModel';
 import { RowActionsMenu } from './RowActionsMenu';
 import styles from './ServerTable.module.css';
 
@@ -121,7 +123,20 @@ export function ServerTable<TRow extends Entity>({
   const firstRowId = result?.rows[0]?.id;
   useLayoutEffect(() => { if (viewport) viewport.scrollTop = 0; }, [viewport, result?.page, result?.per_page, firstRowId, sortBy, sortOrder]);
 
-  const visible = columns.filter((c) => !hiddenColumns?.has(c.key));
+  const session = useContext(ColumnContext);
+  const [columnHost, setColumnHost] = useState<HTMLSpanElement | null>(null);
+  // Keep the dialog mounted when hiding its own heading moves the button to another column.
+  const pickerAnchor = session && !session.toolbar ? <span className={styles.columnTools} ref={setColumnHost} /> : null;
+  const [draft, preview] = useState<string[] | null>(null);
+  // Permission filtering comes before preferences, including in the column picker.
+  const permitted = columns.filter(column => !hiddenColumns?.has(column.key));
+  const fields = permitted.map((column, index) => ({
+    key: column.key, label: column.label, group: column.group,
+    alwaysVisible: column.alwaysVisible || (index === 0 && Boolean(rowTo || totals)),
+  }));
+  const hidden = normaliseHidden(fields, session?.state?.enabled ? draft ?? hiddenFor(session) : []);
+  const visible = permitted.filter(column => !hidden.has(column.key));
+  const hiddenSort = permitted.find(column => hidden.has(column.key) && sortBy === (column.sortKey ?? column.key));
   const firstTotal = totals ? visible.findIndex(column => Object.hasOwn(totals.cells, column.key)) : -1;
   const actions = rowActions.filter((a) => !a.permission || can(a.permission as `${string}.${string}`));
   const groups: Array<{ label?: string; span: number }> = [];
@@ -165,6 +180,8 @@ export function ServerTable<TRow extends Entity>({
 
   return (
     <div className={styles.wrap} aria-busy={initialLoad || isFetching || undefined}>
+      {session && <ColumnControls host={session.toolbar ?? columnHost} fields={fields} count={visible.length} preview={preview}
+        sorted={hiddenSort && hiddenSort.label + (sortOrder === 'desc' ? ' ↓' : ' ↑')} />}
       {initialLoad && <span className="visually-hidden" role="status">Loading rows…</span>}
       {isFetching && result ? <div className={styles.refetchBar} aria-hidden="true" /> : null}
       <div className={styles.recordArea} data-scroll-surface="">
@@ -195,7 +212,7 @@ export function ServerTable<TRow extends Entity>({
                   />
                 </th>
               ) : null}
-              {visible.map((column) => {
+              {visible.map((column, index) => {
                 const sortable = Boolean(column.sortable && onSort);
                 const sortKey = column.sortKey ?? column.key;
                 const active = sortBy === sortKey;
@@ -206,8 +223,10 @@ export function ServerTable<TRow extends Entity>({
                     data-column={column.key} data-group={column.group}
                     scope="col"
                     style={{ width: column.width, textAlign: column.align ?? 'left' }}
+                    aria-label={!actions.length && index === 0 && session ? column.label : undefined}
                     aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
                   >
+                    {!actions.length && index === 0 && pickerAnchor}
                     {sortable ? (
                       <button type="button" className={`${styles.sortButton} ${active ? styles.sortActive : ''}`} onClick={() => onSort?.(sortKey)}>
                         {column.label}
@@ -220,8 +239,9 @@ export function ServerTable<TRow extends Entity>({
                 );
               })}
               {actions.length ? (
-                <th scope="col" className={styles.actionsHead}>
+                <th scope="col" className={styles.actionsHead} aria-label="Actions">
                   <span className={styles.actionsLabel}>Actions</span>
+                  {pickerAnchor}
                 </th>
               ) : null}
             </tr>

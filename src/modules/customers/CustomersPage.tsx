@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Eye, Info, Pencil, Power, Trash2, X } from 'lucide-react';
+import { Download, Eye, Info, Pencil, Plus, Power, Trash2, X } from 'lucide-react';
 import type { FilterDef, Id, RowActionDef } from '@/types';
-import { Button, Card, PageHead } from '@/components/ui';
+import { Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ServerTable } from '@/components/common/ServerTable';
@@ -65,6 +65,7 @@ const BULK_TEXT: Record<BulkAction, { label: string; done: string; title: string
 export default function CustomersPage() {
   const { can } = useAuth();
   const canEdit = can('customers.edit');
+  const canCreate = can('customers.view') && can('customers.create');
   const queryClient = useQueryClient();
   const canExport = can('customers.export');
   const table = useServerTable(TABLE);
@@ -199,11 +200,12 @@ export default function CustomersPage() {
     <>
       <PageHead title="Users" subtitle="Every guest and host account, with their dogs, spaces, bookings and wallets."
         crumbs={[{ label: 'Operations' }, { label: 'Users' }]}
-        actions={canExport || canEdit ? <>
+        actions={canExport || canEdit || canCreate ? <>
           {/* The export uses the applied search, so it waits while typed words are still on their way. */}
-          {canExport ? <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}
+          {canExport ? <Button className={canCreate && canEdit ? styles.userAction : undefined} variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}
             disabled={table.search.trim() !== (table.params.search ?? '')}>Export CSV</Button> : null}
-          {canEdit ? <NewUserButton registration={list.data?.registration_url} /> : null}
+          {canEdit ? <NewUserButton registration={list.data?.registration_url} secondary={canCreate} /> : null}
+          {canCreate ? <LinkButton className={styles.userAction} to="/customers/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>New user</LinkButton> : null}
         </> : undefined} />
       <IdentityAccessBar />
       {(list.isPending || list.data?.summary) && <UserMetrics summary={list.data?.summary} finance={finance} />}

@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { LayoutGrid, Paintbrush, Settings2, Type } from 'lucide-react';
 import { LayerAppearance, type AppearanceTab } from './LayerAppearance';
+import { PanelFields } from './PanelFields';
 import type { Layer } from './layers';
 import styles from './DesignTools.module.css';
 
@@ -28,6 +29,9 @@ export function InspectorTabs({
   advanced?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(initial);
+  const previous = useRef<{ id: string; hidden: unknown[] } | null>(null);
+  const hidden = Array.isArray(layer.advanced?.hide_on) ? layer.advanced.hide_on : [];
+  const shown = !['phone', 'tablet', 'desktop'].every(device => hidden.includes(device));
   return (
     <div className={styles.inspectorTabs}>
       {advanced && (
@@ -35,17 +39,15 @@ export function InspectorTabs({
           <input
             role="switch"
             type="checkbox"
-            checked={
-              !['phone', 'tablet', 'desktop'].every(
-                (device) => Array.isArray(layer.advanced?.hide_on) && layer.advanced.hide_on.includes(device),
-              )
-            }
-            onChange={(event) =>
+            checked={shown}
+            onChange={(event) => {
+              if (!event.target.checked) previous.current = { id: layer.id, hidden };
+              const restore = previous.current?.id === layer.id ? previous.current.hidden : [];
               change({
                 ...layer,
-                advanced: { ...layer.advanced, hide_on: event.target.checked ? [] : ['phone', 'tablet', 'desktop'] },
-              })
-            }
+                advanced: { ...layer.advanced, hide_on: event.target.checked ? restore : ['phone', 'tablet', 'desktop'] },
+              });
+            }}
           />{' '}
           Show on page
         </label>
@@ -62,7 +64,10 @@ export function InspectorTabs({
       </div>
       <div key={tab}>
         {tab === 'content' ? (
-          children
+          <>
+            {(layer.type === 'accordion' || layer.type === 'tabs') && <PanelFields layer={layer} change={change} />}
+            {children}
+          </>
         ) : (
           <>
             {tab === 'layout' && layout}

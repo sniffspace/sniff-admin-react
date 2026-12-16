@@ -1,7 +1,8 @@
+import { ColumnContext } from '@/components/columns/columnModel';
 import { formatDay } from '@/lib/format';
 import { SliderFilter } from './SliderFilter';
 import { MinimumRating, ReviewStars } from './StarRatingFilter';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -24,6 +25,8 @@ export interface FilterPanelProps {
   activeCount: number;
   onOpenChange?: (open: boolean) => void;
   embedded?: boolean;
+  /** A separate table heading hosts the column control when it contains the row legend. */
+  separateLegend?: boolean;
   extraChips?: { key: string; label: string; value: number | string }[];
   children?: ReactNode;
   /** The list's search box, shown on the same toolbar row as the Filters button. */
@@ -203,7 +206,7 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
     case 'picker':
       return <PickerFilter label={def.label} source={def.source} value={typeof value === 'string' ? value : undefined} onChange={(v) => onChange(v)} placeholder={placeholder} />;
     case 'daterange':
-      return <DateRangePicker label={def.label} ahead={def.ahead} value={value && typeof value === 'object' && !Array.isArray(value) ? (value as DateRange) : undefined} onChange={(v) => onChange(v)} />;
+      return <DateRangePicker label={def.label} ahead={def.ahead} announceRange="with-label" value={value && typeof value === 'object' && !Array.isArray(value) ? (value as DateRange) : undefined} onChange={(v) => onChange(v)} />;
     case 'sliderrange': {
       const range = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as NumberRange;
       return <SliderFilter label={def.label} floor={def.floor} ceiling={def.ceiling} limit={def.limit} step={def.step} range={range} onChange={onChange} />;
@@ -240,9 +243,12 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
  * removable chips so what is applied is always visible. Changes apply
  * immediately (the table is server-driven and debounced per control).
  */
-export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search, aside, embedded, extraChips, onOpenChange }: FilterPanelProps) {
+export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search, aside, embedded, separateLegend, extraChips, onOpenChange }: FilterPanelProps) {
   const [open, setOpen] = useState(() => activeCount > 0);
   const controlsId = useId();
+  const columns = useContext(ColumnContext);
+  const anchor = columns && !embedded && !separateLegend ? <span ref={columns.setToolbar} className={styles.columns} /> : null;
+  const tools = aside ? <div className={styles.aside}>{aside}{anchor}</div> : anchor;
   const choices = filters.filter((def) => def.type === 'multiselect');
   const fields = filters.filter((def) => def.type !== 'multiselect');
   const renderControl = (def: FilterDef) => (
@@ -255,7 +261,7 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
       <div className={styles.panel}>
         <div className={styles.bar}>
           {search ? <div className={styles.search}>{search}</div> : null}
-          {aside ? <div className={styles.aside}>{aside}</div> : null}
+          {tools}
         </div>
       </div>
     ) : null;
@@ -281,7 +287,7 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
             </span>
           ) : null}
         </Button>
-        {aside ? <div className={styles.aside}>{aside}</div> : null}
+        {tools}
       </div>
       {activeCount ? (
           <ul className={styles.chips} aria-label="Active filters">

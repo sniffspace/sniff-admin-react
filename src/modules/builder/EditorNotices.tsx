@@ -66,10 +66,12 @@ export function PageProblems({ title, problems, open }: { title: string; problem
 /** Adds the advice of the page check to the publish question. */
 export function PublishAdvice({ message, warnings }: { message: string; warnings: PageProblem[] }) {
   if (!warnings.length) return message;
+  // The same link can be in many blocks: it is said once.
+  const advice = [...new Set(warnings.map(warning => warning.message))];
   return <>
     <p>{message}</p>
     <p>Worth checking first:</p>
-    <ul className={styles.advice}>{warnings.slice(0, 8).map((warning, index) => <li key={index}>{warning.message}</li>)}</ul>
-    {warnings.length > 8 && <p>And {warnings.length - 8} more.</p>}
+    <ul className={styles.advice}>{advice.slice(0, 8).map(words => <li key={words}>{words}</li>)}</ul>
+    {advice.length > 8 && <p>And {advice.length - 8} more.</p>}
   </>;
 }

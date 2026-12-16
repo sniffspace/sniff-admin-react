@@ -80,7 +80,10 @@ describe('http - the envelope boundary', () => {
     fetchMock.mockImplementationOnce((_input, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))));
     const promise = http.get('/x', { signal: controller.signal });
     controller.abort();
-    await expect(promise).rejects.toBeInstanceOf(DOMException);
+    // Node and jsdom can supply different DOMException constructors for the same abort.
+    expect(controller.signal.reason).toMatchObject({ name: 'AbortError' });
+    expect(Object.prototype.toString.call(controller.signal.reason)).toBe('[object DOMException]');
+    await expect(promise).rejects.toBe(controller.signal.reason);
   });
 
   it('an unreadable body on a 2xx is an error; a 204 is fine', async () => {

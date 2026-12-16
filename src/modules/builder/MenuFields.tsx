@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { menuPlacement, nextGroup } from './menuSlots';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronRight, EyeOff, Globe2, Link2, ListTree, Megaphone, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -90,31 +91,6 @@ function LinkList({ links, parent = [], selected, onSelect }: {
 }
 
 /**
- * Describes where a group appears, independently of its editable heading.
- * @param slot - Public renderer slot.
- * @returns The fixed menu name or numbered position.
- */
-function placement(slot: string) {
-  const [kind, n] = slot.split('.');
-  if (kind === 'primary') return 'Desktop';
-  if (kind === 'legal') return 'Legal';
-  const index = Number(n) + 1;
-  return kind === 'mobile' ? 'Phone ' + index : 'Column ' + index + (kind === 'sub' ? ' lower' : '');
-}
-
-/**
- * Keeps a new menu in the same position as the visitor layout, before the legal links.
- * @param slot - The visitor layout's fixed or numbered position.
- * @returns Its order, with each lower group after the corresponding column.
- */
-function slotOrder(slot: string) {
-  if (slot === 'primary') return -1;
-  if (slot === 'legal') return Number.MAX_SAFE_INTEGER;
-  const [kind, index] = slot.split('.');
-  return Number(index) * 2 + (kind === 'sub' ? 1 : 0);
-}
-
-/**
  * Shows a named reorder pair with a separate destructive action.
  * @param props - The current sibling position, count and mutation callbacks.
  * @returns Keyboard-operable move and remove buttons.
@@ -134,17 +110,23 @@ function Actions({ kind, index, count, move, remove }: {
  * @param props - The site part, saved slots and the builder's undoable draft callback.
  * @returns Menu selection, ordering and link settings.
  */
-export function MenuFields({ part, groups, change }: {
+export function MenuFields({ part, groups, change, initialSlot = '', initialPath = [] }: {
+  initialSlot?: string; initialPath?: number[];
   part: 'header' | 'footer'; groups: MenuGroup[]; change: (next: MenuGroup[]) => void;
 }) {
-  const [slot, setSlot] = useState('');
-  const [path, setPath] = useState<number[]>([]);
+  const [slot, setSlot] = useState(initialSlot);
+  const [path, setPath] = useState<number[]>(initialPath);
   const [removing, setRemoving] = useState<'link' | 'group' | null>(null);
   const labelRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLInputElement>(null);
   const id = useId();
-  const prefix = part === 'header' ? 'mobile.' : 'column.';
-  const nextSlot = Array.from({ length: 16 }, (_, i) => prefix + i).find(value => !groups.some(group => group.slot === value));
+  const available = nextGroup(part, groups);
+  const [direct] = useState(initialPath.length > 0);
+  useEffect(() => {
+    if (!direct) return;
+    const frame = requestAnimationFrame(() => labelRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [direct]);
   const group = groups.find(item => item.slot === slot) ?? groups[0];
   const trail = group ? trailOf(group.links, path) : [];
   const current = trail.at(-1);
@@ -260,17 +242,16 @@ export function MenuFields({ part, groups, change }: {
     <div className={styles.heading}>
       <h2><ListTree size={18} aria-hidden="true" />Menus</h2>
       <Button size="sm" variant="ghost" icon={<Plus size={16} />}
-        disabled={!nextSlot || groups.length >= 32} onClick={() => {
-          if (!nextSlot) return;
-          const next = [...groups, { slot: nextSlot, title: 'New menu', links: [] }];
-          change(next.sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot)));
-          choose(nextSlot);
+        disabled={!available} onClick={() => {
+          if (!available) return;
+          change(available.groups);
+          choose(available.slot);
           requestAnimationFrame(() => headingRef.current?.select());
-        }}>{part === 'header' ? 'Add mobile menu group' : 'Add footer menu group'}</Button>
+        }}>{available?.label ?? (part === 'header' ? 'Add mobile menu group' : 'Add footer menu group')}</Button>
     </div>
     {!group ? <p>Add a menu group to start adding links.</p> : <>
       <label>Menu group<select value={group.slot} onChange={event => choose(event.target.value)}>
-        {groups.map(item => <option key={item.slot} value={item.slot}>{placement(item.slot)} · {item.title || 'Untitled'}</option>)}
+        {groups.map(item => <option key={item.slot} value={item.slot}>{menuPlacement(item.slot)} · {item.title || 'Untitled'}</option>)}
       </select></label>
       {group.slot.includes('.') && <>
         <label>Menu heading<input maxLength={100} ref={headingRef} value={group.title} aria-invalid={badTitle || undefined}
@@ -321,8 +302,8 @@ export function MenuFields({ part, groups, change }: {
  * @param props - The optional social addresses and the draft updater.
  * @returns Social settings with explicit hidden and inherited states.
  */
-export function SocialFields({ social, onChange }: { social: SiteSocial; onChange: (value: SiteSocial) => void }) {
-  return <details className={styles.extra}>
+export function SocialFields({ social, onChange, expanded }: { expanded?: boolean; social: SiteSocial; onChange: (value: SiteSocial) => void }) {
+  return <details className={styles.extra} open={expanded}>
     <summary><Globe2 size={16} aria-hidden="true" />Social links</summary>
     <div className={styles.fields}>
       <p>Untick a link to use its site default. Leave a custom address empty to hide it.</p>
@@ -351,12 +332,12 @@ export function SocialFields({ social, onChange }: { social: SiteSocial; onChang
  * @param props - The current notice and a draft updater.
  * @returns The notice fields with a readable visibility state.
  */
-export function NoticeFields({ notice, onChange, support = false }: { support?: boolean; notice: SiteNotice; onChange: (value: SiteNotice) => void }) {
+export function NoticeFields({ notice, onChange, support = false, expanded }: { expanded?: boolean; support?: boolean; notice: SiteNotice; onChange: (value: SiteNotice) => void }) {
   const { text, enabled, link_text: phrase, url } = notice;
   const badText = (enabled && !text.trim()) || textError.test(text);
   const badPhrase = (enabled && (!!phrase !== !!url || !text.includes(phrase))) || textError.test(phrase);
   const badUrl = !!url && (!validTarget(url) || /["']/.test(url) || /^http:/i.test(url));
-  return <details className={styles.extra} open={!support}>
+  return <details className={styles.extra} open={!support || expanded}>
     <summary><Megaphone size={16} aria-hidden="true" />{support ? 'Support note' : 'Top bar'} <span>{enabled ? 'Visible' : 'Hidden'}</span></summary>
     <div className={styles.fields}>
       <label className={styles.check}><input type="checkbox" checked={enabled} onChange={e => onChange({ ...notice, enabled: e.target.checked })} />{support ? 'Show support note' : 'Show top bar'}</label>

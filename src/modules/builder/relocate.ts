@@ -38,12 +38,15 @@ export function relocateLayer(
     return 0;
   };
   if (depth(content.sections, 1) + height(moving) > 13) return content;
-  const remaining = editLayer(content, id, () => null);
   const insert = (layers: Layer[]) => {
     const next = [...layers];
     next.splice(Math.max(0, index), 0, moving);
     return next;
   };
+  if (parent?.blocks?.includes(moving)) {
+    return editLayer(content, destination, node => ({ ...node, blocks: insert(node.blocks!.filter(item => item !== moving)) }));
+  }
+  const remaining = editLayer(content, id, () => null);
   return destination
     ? editLayer(remaining, destination, (n) => ({ ...n, blocks: insert(n.blocks ?? []) }))
     : { ...remaining, sections: insert(remaining.sections) };

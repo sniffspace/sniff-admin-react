@@ -106,6 +106,9 @@ export function formatDateTime(value: IsoDateTime | Date | null | undefined, zon
   return `${p.day}/${p.month}/${p.year}, ${hour12}:${p.minute} ${ampm}`;
 }
 
+/** The time part of an instant: "2:05 pm". */
+export const formatClock = (value: IsoDateTime | Date, zone: string = SITE_ZONE): string => formatDateTime(value, zone).split(', ').at(-1)!;
+
 /**
  * Formats the calendar fields written by the site's legacy Sydney clock.
  *

@@ -17,6 +17,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   { key: 'dashboard.view', label: 'See the dashboard', group: 'Dashboard' },
 
   { key: 'customers.view', label: 'See users', group: 'Users' },
+  { key: 'customers.create', label: 'Create customer accounts', group: 'Users', sensitive: true },
   { key: 'customers.edit', label: 'Edit customers (details, flags, status)', group: 'Users' },
   { key: 'customers.delete', label: 'Delete customers', group: 'Users' },
   { key: 'customers.identity', label: 'Reveal real email / mobile (behind the access code)', group: 'Users', sensitive: true },

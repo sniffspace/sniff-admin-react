@@ -15,22 +15,9 @@
   min-height: var(--control-height);
 }
 .editButton { min-height: var(--control-height); }
-.editor [aria-label='Site design settings'] > label:has(input[type='checkbox']) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-}
-.editor [aria-label='Site design settings'] > details > summary {
-  min-height: var(--control-height);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-  align-content: center;
-}
-
 @media (min-width: 761px) {
   .editor [data-side='settings']:not([data-preview='true']) {
-    grid-template-columns: clamp(20rem, 28vw, 25rem) minmax(0, 1fr);
+    grid-template-columns: clamp(270px, 23vw, 330px) minmax(0, 1fr);
   }
   .editor [data-side='settings'] > [aria-label='Layers'] { display: none; }
   .editor [data-side='settings'] > [aria-label='Site design settings'] {
@@ -208,3 +195,44 @@
   .fields :is(input, select, textarea), .previewBar select { font-size: var(--fs-base); }
   .preview { padding: var(--space-3); }
 }
+
+.navigator, .partGroup { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+.navigator { gap: var(--space-3); }
+.navigator h2 {
+  margin: 0;
+  padding: var(--space-2) var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.partGroup { border-top: 1px solid var(--color-border); padding-top: var(--space-1); }
+.navigator button, .summaryLink {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  min-height: max(44px, var(--control-height));
+  padding: var(--space-2);
+  background: transparent;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: start;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.partRow > span { flex: 1; min-width: 0; }
+.partRow svg { color: var(--color-text-link); flex: none; }
+.partRow small { display: block; font-weight: var(--fw-regular); color: var(--color-text-secondary); font-size: var(--fs-xs); }
+.partRow .hiddenLabel { display: inline-flex; gap: var(--space-1); align-items: center; }
+.navigator .newGroup, .summaryLink {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-link);
+  justify-content: center;
+}
+.navigator button:hover, .summaryLink:hover { background: var(--color-bg-hover); }
+.navigator button[aria-current] { background: var(--color-bg-selected); border-color: var(--color-text-link); }
+.navigator :focus-visible, .summaryLink:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: -2px; }
+.summaryLink { width: 100%; flex-direction: column; align-items: flex-start; gap: var(--space-1); }

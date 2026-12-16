@@ -128,7 +128,7 @@ function SitePart({ part, editing }: { part: Part; editing: boolean }) {
 
   const head = <PageHead title={editing ? 'Edit ' + part : name}
     crumbs={[{ label: 'Pages', to: builderPath }, { label: name, to: editing ? path : undefined }]}
-    subtitle={editing ? 'Use Menus to edit links and check the audience. Save draft keeps changes private.' : undefined}
+    subtitle={editing ? 'Select an item on the canvas or in the design panel. Save a private draft before publishing across the site.' : undefined}
     actions={!editing && can('builder.edit') && record && <LinkButton className={styles.editButton} to={path + '/edit'} variant="primary" icon={<FilePenLine size={16} />}>Edit {part}</LinkButton>}
   />;
   if (!opened && editing && record && entry.isSuccess && doc && specs.data && !error) setOpened(record);

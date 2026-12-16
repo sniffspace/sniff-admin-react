@@ -95,6 +95,17 @@ export interface CustomerEdit {
   business_name: string;
 }
 
+export interface CustomerCreateOptions {
+  limits: { name: number; firstname_bytes: number; email: number; mobile: number; business_name: number; abn: number };
+  states: { value: string; label: string }[];
+  blocked_words: { name: string[]; free_text: string[] };
+}
+
+export interface NewCustomer extends CustomerEdit {
+  email: string;
+  is_newsletter: 0 | 1;
+}
+
 export type FlagColumn = 'active' | 'emailverification' | 'mobileverification' | 'idverification' | 'isgreenidverified';
 
 export interface FlagMeta {
@@ -190,6 +201,8 @@ export interface BankRow {
 type Params = Record<string, string | number | string[]>;
 
 export const customersApi = {
+  createOptions: (signal?: AbortSignal) => http.get<CustomerCreateOptions>('/customers/create-options', { signal }),
+  create: (body: NewCustomer) => http.post<{ id: number }>('/customers', body, { quiet: true }),
   list: (params: Params, signal?: AbortSignal) =>
     http.get<ListResult<UserOverviewRow> & { notice: string | null; identity_revealed: boolean; summary?: UsersSummary; registration_url?: string | null }>(
       '/customers', { params: { ...params, overview: 1 }, signal },
@@ -225,6 +238,7 @@ export const customersApi = {
 };
 
 export const customerKeys = {
+  createOptions: ['customers', 'create-options'] as const,
   all: ['customers'] as const,
   list: (key: string) => ['customers', 'list', key] as const,
   upcoming: (id: Id, role: VisitRole, page: number, spaceId?: Id) => ['customers', 'upcoming', id, role, spaceId, page] as const,

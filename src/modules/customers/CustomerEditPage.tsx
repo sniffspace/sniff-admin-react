@@ -74,7 +74,16 @@ function check(form: CustomerEdit, identityOk: boolean): Errors {
  */
 export default function CustomerEditPage() {
   const { id: rawId } = useParams();
-  const id = Number(rawId);
+  return <CustomerEditor key={rawId} id={Number(rawId)} />;
+}
+
+/**
+ * Keeps edits and private values scoped to the customer in the current route.
+ *
+ * @param props - The customer ID from the route.
+ * @returns The editable record or its loading, access or error state.
+ */
+function CustomerEditor({ id }: { id: number }) {
   const valid = Number.isInteger(id) && id > 0;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -87,15 +96,32 @@ export default function CustomerEditPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [dirty, setDirty] = useState(false);
   const leaving = useRef(false);
-  const firstRef = useRef<HTMLInputElement>(null);
+  const [shownIdentity, setShownIdentity] = useState<CustomerDetail['identity'] | null>(null);
+  const [problemTick, setProblemTick] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (c && !form) setForm(formFrom(c));
-  }, [c, form]);
-  const ready = Boolean(form);
+    if (!c || (form && shownIdentity === c.identity)) return;
+    const initial = formFrom(c);
+    // Refresh the protected inputs on unlock and expiry without discarding the account selections.
+    setForm(current => current ? {
+      ...current, firstname: initial.firstname, lastname: initial.lastname, mobile: initial.mobile,
+    } : initial);
+    setErrors(current => ({ ...current, firstname: undefined, lastname: undefined, mobile: undefined }));
+    setShownIdentity(c.identity);
+  }, [c, form, shownIdentity]);
+  const ready = Boolean(form && c && c.identity === shownIdentity);
   useEffect(() => {
-    if (ready) firstRef.current?.focus();
+    // On a phone the first unlocked field may sit far below the customer's name and access controls.
+    if (!ready || window.matchMedia?.('(pointer: coarse)').matches) return;
+    const field = formRef.current?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled)');
+    if (field && field.getBoundingClientRect().bottom <= window.innerHeight) field.focus({ preventScroll: true });
   }, [ready]);
+  useEffect(() => {
+    if (!problemTick) return;
+    const invalid = '[aria-invalid="true"]:not(:disabled), input[type="radio"][data-error]:checked:not(:disabled)';
+    formRef.current?.querySelector<HTMLElement>(invalid)?.focus();
+  }, [problemTick]);
   const name = c ? [c.firstname, c.lastname].filter(Boolean).join(' ') || `Customer ${c.id}` : 'Customer';
   useEffect(() => {
     document.title = `Edit ${name} · Users · SniffSpace Admin`;
@@ -115,7 +141,7 @@ export default function CustomerEditPage() {
 
   if (!valid) return <ErrorState error={new Error('That customer does not exist.')} />;
   if (record.error) return <ErrorState error={record.error} onRetry={() => void record.refetch()} />;
-  if (!c || !form) return <PawLoader label="Loading the customer…" />;
+  if (!ready || !c || !form) return <PawLoader label="Loading the customer…" />;
   if (!canEdit) return <ErrorState error={new Error('Your role cannot edit customers.')} />;
   if (c.deleted) return <ErrorState error={new Error('This account has been deleted, so it can no longer be edited.')} />;
 
@@ -127,9 +153,13 @@ export default function CustomerEditPage() {
   };
 
   const submit = async () => {
+    if (save.isPending) return;
     const found = check(form, identityOk);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      setProblemTick(n => n + 1);
+      return;
+    }
     /* Surname and mobile go only when their real values could be read; otherwise the server keeps them as they are. */
     const { lastname, mobile, ...rest } = form;
     const body: Partial<CustomerEdit> = { ...rest, firstname: rest.firstname.trim(), ...(identityOk ? { lastname: lastname.trim(), mobile: mobile.trim() } : {}) };
@@ -144,18 +174,23 @@ export default function CustomerEditPage() {
         return;
       }
       const field = error instanceof ApiError ? ((error.body as { data?: { field?: FieldKey } } | undefined)?.data?.field ?? null) : null;
-      if (field && field in form) setErrors({ [field]: messageOf(error) });
-      else setErrors({ form: messageOf(error) });
+      if (field && Object.hasOwn(form, field)) {
+        setErrors({ [field]: messageOf(error) });
+        setProblemTick(n => n + 1);
+      } else setErrors({ form: messageOf(error) });
       toast.error('Not saved', messageOf(error));
     }
   };
 
-  const text = (key: 'firstname' | 'lastname' | 'mobile' | 'abn' | 'business_name', label: string, opts: { required?: boolean; hint?: string; max?: number; disabled?: boolean; type?: string } = {}) => (
+  const text = (key: 'firstname' | 'lastname' | 'mobile' | 'abn' | 'business_name', label: string, opts: { placeholder: string; required?: boolean; hint?: string; max?: number; disabled?: boolean; type?: string }) => (
     <Field label={label} required={opts.required} hint={opts.hint} error={errors[key]}>
       {({ id: fieldId, describedBy, invalid }) => (
         <input
           id={fieldId}
-          ref={key === 'firstname' ? firstRef : undefined}
+          name={key}
+          placeholder={opts.placeholder}
+          required={opts.required && !opts.disabled}
+          inputMode={key === 'abn' ? 'numeric' : undefined}
           className={inputClassName}
           type={opts.type ?? 'text'}
           value={form[key]}
@@ -175,18 +210,16 @@ export default function CustomerEditPage() {
       <PageHead
         title={`Edit ${name}`}
         crumbs={[{ label: 'Operations' }, { label: 'Users', to: '/customers' }, { label: name, to: `/customers/${id}` }, { label: 'Edit' }]}
-        subtitle={`Customer ${c.id}. Saving takes you back to the customer’s page.`}
+        subtitle={`Customer ${c.id}. Saving returns you to the customer’s page and leaves verification unchanged.`}
       />
 
+      <IdentityAccessBar />
       {c.identity === 'masked' ? (
-        <>
-          <IdentityAccessBar />
-          <p className={styles.notice} role="status">
-            The first name, surname and mobile are kept in the sign-in service too, so they can only be changed after you enter your access code. They are left exactly as they are when you save; the other details can be saved now.
-          </p>
-        </>
+        <p data-cue-clear className={styles.notice} role="status">
+          Select Show and enter your access code to edit the name and mobile. You can change the state and account settings now.
+        </p>
       ) : !identityOk ? (
-        <p className={styles.notice} role="status">
+        <p data-cue-clear className={styles.notice} role="status">
           {c.identity === 'missing'
             ? 'This customer has no record in the sign-in service, so the surname and mobile cannot be changed. The other details can.'
             : 'The sign-in service could not be read, so the surname, mobile and first name cannot be changed right now. The other details can.'}
@@ -199,26 +232,27 @@ export default function CustomerEditPage() {
       ) : null}
 
       <form
-        className={styles.editStack}
+        ref={formRef}
+        className={`${styles.editStack} ${styles.profileForm}`}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <Card title="Name and contact" description="As in the app’s Personal Details. The surname and mobile are saved in the sign-in service too.">
+        <Card title="Customer details" aria-label="Customer details">
           <div className={styles.formGrid}>
-            {text('firstname', 'First name', { required: true, max: 50, disabled: c.identity === 'unavailable' || c.identity === 'masked' })}
-            {identityOk ? text('lastname', 'Surname', { max: 50 }) : <Field label="Surname">{({ id }) => <output id={id} className={styles.readOnly}>{unreadableText(c.identity)}</output>}</Field>}
+            {text('firstname', 'First name', { required: true, max: 50, placeholder: 'e.g. John', disabled: c.identity === 'unavailable' || c.identity === 'masked' })}
+            {identityOk ? text('lastname', 'Surname', { max: 50, placeholder: 'e.g. Smith' }) : <Field label="Surname">{({ id }) => <output id={id} className={styles.readOnly}>{unreadableText(c.identity)}</output>}</Field>}
             {identityOk
-              ? text('mobile', 'Mobile', { type: 'tel', max: 20, hint: 'Australian number, e.g. 0412 345 678.' })
+              ? text('mobile', 'Mobile', { type: 'tel', max: 20, placeholder: 'e.g. 0412 345 678', hint: 'Australian number.' })
               : <Field label="Mobile">{({ id }) => <output id={id} className={styles.readOnly}>{unreadableText(c.identity)}</output>}</Field>}
-            <Field label="Email" hint="Their sign-in address. Only the customer can change it, in the app.">
+            <Field label="Email" hint="Only the customer can change it in the app.">
               {({ id, describedBy }) => <output id={id} aria-describedby={describedBy} className={styles.readOnly}>{c.email ?? unreadableText(c.identity)}</output>}
             </Field>
             <Field label="State" error={errors.state}>
               {({ id: fieldId, describedBy, invalid }) => (
-                <select id={fieldId} className={selectClassName} value={form.state} disabled={save.isPending} onChange={(e) => set('state', e.target.value)} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
+                <select id={fieldId} name="state" className={selectClassName} value={form.state} disabled={save.isPending} onChange={(e) => set('state', e.target.value)} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
                   <option value="">Not set</option>
                   {STATE_OPTIONS.map((s) => (
                     <option key={s.value} value={s.value}>
@@ -231,43 +265,44 @@ export default function CustomerEditPage() {
           </div>
         </Card>
 
-        <Card title="Account" description="How they use SniffSpace, and whether it is a business.">
-          <fieldset className={styles.choiceGroup}>
-            <legend>Uses SniffSpace as</legend>
-            {USES.map((u) => (
-              <label key={u.value} htmlFor={`uses-${u.value}`} className={styles.choice}>
-                <input id={`uses-${u.value}`} type="radio" name="account_type" value={u.value} checked={form.account_type === u.value} onChange={() => set('account_type', u.value)} disabled={save.isPending} />
-                {u.label}
+        <Card title="Account settings" aria-label="Account settings">
+          <div className={styles.optionGrid}>
+            <fieldset className={styles.choiceGroup}>
+              <legend>How do they use SniffSpace?</legend>
+              {USES.map((u) => (
+                <label key={u.value} htmlFor={`uses-${u.value}`} className={styles.choice}>
+                  <input id={`uses-${u.value}`} type="radio" name="account_type" value={u.value} checked={form.account_type === u.value}
+                    onChange={() => set('account_type', u.value)} disabled={save.isPending}
+                    data-error={errors.account_type ? true : undefined} aria-describedby={errors.account_type ? 'uses-error' : undefined} />
+                  {u.label}
+                </label>
+              ))}
+              {errors.account_type && <span id="uses-error" className={styles.choiceError} role="alert">{errors.account_type}</span>}
+            </fieldset>
+            <fieldset className={styles.choiceGroup}>
+              <legend>Account type</legend>
+              <label htmlFor="kind-personal" className={styles.choice}>
+                <input id="kind-personal" type="radio" name="user_type" value="2" checked={form.user_type === '2'} onChange={() => set('user_type', '2')}
+                  disabled={save.isPending} data-error={errors.user_type ? true : undefined} aria-describedby={errors.user_type ? 'kind-error' : undefined} />
+                Personal
               </label>
-            ))}
-            {errors.account_type ? (
-              <span className={styles.choiceError} role="alert">
-                {errors.account_type}
-              </span>
-            ) : null}
-          </fieldset>
-          <fieldset className={styles.choiceGroup}>
-            <legend>Personal or business</legend>
-            <label htmlFor="kind-personal" className={styles.choice}>
-              <input id="kind-personal" type="radio" name="user_type" value="2" checked={form.user_type === '2'} onChange={() => set('user_type', '2')} disabled={save.isPending} />
-              Personal
-            </label>
-            <label htmlFor="kind-business" className={styles.choice}>
-              <input id="kind-business" type="radio" name="user_type" value="1" checked={form.user_type === '1'} onChange={() => set('user_type', '1')} disabled={save.isPending} />
-              Business
-            </label>
-          </fieldset>
+              <label htmlFor="kind-business" className={styles.choice}>
+                <input id="kind-business" type="radio" name="user_type" value="1" checked={form.user_type === '1'} onChange={() => set('user_type', '1')}
+                  disabled={save.isPending} data-error={errors.user_type ? true : undefined} aria-describedby={errors.user_type ? 'kind-error' : undefined} />
+                Business
+              </label>
+              {errors.user_type && <span id="kind-error" className={styles.choiceError} role="alert">{errors.user_type}</span>}
+            </fieldset>
+          </div>
           {form.user_type === '1' ? (
             <div className={styles.formGrid}>
-              {text('business_name', 'Business name', { required: true, max: 100 })}
-              {text('abn', 'ABN', { required: true, max: 11, hint: '11 digits.' })}
+              {text('business_name', 'Business name', { required: true, max: 100, placeholder: 'Enter the business name' })}
+              {text('abn', 'ABN', { required: true, max: 11, placeholder: 'e.g. 12345678901', hint: 'Enter all 11 digits.' })}
             </div>
-          ) : (
-            <p className={styles.verifyNote}>Changing to Personal clears the business name and ABN when you save.</p>
-          )}
+          ) : c.user_type === 'business' ? (
+            <p data-cue-clear className={styles.notice} role="status">Changing to Personal clears the business name and ABN when you save.</p>
+          ) : null}
         </Card>
-
-        <p className={styles.verifyNote}>Verification is not changed by an edit: it stays the customer’s own, as in the app.</p>
 
         <div className={styles.stickyFooter}>
           <span className="text-muted">{dirty ? 'You have unsaved changes.' : 'No changes yet.'}</span>

@@ -1,4 +1,5 @@
 import { cloneLayers } from '../app-pages/nativeDesign';
+import { session } from '@/lib/session';
 import type { Catalogue } from './api';
 import type { Layer } from './layers';
 
@@ -9,7 +10,7 @@ const STYLE_KEY = 'sniff-admin-style-clipboard';
 /** Stores a value for the other tabs of this browser. Returns false when the browser refuses. */
 function store(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(key, JSON.stringify({ owner: session.user?.id ?? null, value }));
     return true;
   } catch {
     return false;
@@ -19,7 +20,8 @@ function store(key: string, value: unknown): boolean {
 /** Reads a stored value back, or null when it is missing or damaged. */
 function load(key: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null');
+    const copy: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return isRecord(copy) && copy.owner === (session.user?.id ?? null) ? copy.value : null;
   } catch {
     return null;
   }
@@ -33,11 +35,13 @@ function withoutOrigin({ from: _from, ...node }: Layer): Layer {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Checks a stored tree against the blocks this editor can draw. */
-function known(value: unknown, catalogue: Catalogue): value is Layer {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.type !== 'string') return false;
+function known(value: unknown, catalogue: Catalogue, depth = 0): value is Layer {
+  if (depth > 12 || !isRecord(value) || typeof value.id !== 'string' || typeof value.type !== 'string') return false;
   const spec = Object.hasOwn(catalogue, value.type) ? catalogue[value.type] : undefined;
-  if (!spec?.versions.includes(Number(value.v))) return false;
-  return value.blocks === undefined || (Array.isArray(value.blocks) && value.blocks.every(child => known(child, catalogue)));
+  if (typeof value.v !== 'number' || !spec?.versions.includes(value.v)) return false;
+  if ([value.props, value.style, value.advanced].some(field => field !== undefined && !isRecord(field))) return false;
+  return value.blocks === undefined || (spec.holds && Array.isArray(value.blocks)
+    && value.blocks.every(child => known(child, catalogue, depth + 1)));
 }
 
 /**

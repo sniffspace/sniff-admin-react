@@ -88,6 +88,8 @@
 }
 .list {
   position: fixed;
+  display: flex;
+  flex-direction: column;
   z-index: 1250;
   max-width: calc(100vw - var(--space-4));
   margin: 0;
@@ -101,8 +103,18 @@
   box-shadow: var(--shadow-md);
   font-size: var(--fs-sm);
 }
+.list [role='listbox'] {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .option {
   display: grid;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  font: inherit;
   align-content: center;
   min-height: var(--control-height);
   gap: 1px;
@@ -123,9 +135,19 @@
   font-size: var(--fs-xs);
 }
 .state {
+  flex: none;
   padding: 8px 10px;
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
+}
+.state button {
+  min-height: var(--control-height);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--admin-control-edge);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-input);
+  color: var(--color-text-link);
+  font-weight: var(--fw-medium);
 }
 
 /* In a form (the new dog's owner): the required mark and the message under the picker, as Field shows them. */

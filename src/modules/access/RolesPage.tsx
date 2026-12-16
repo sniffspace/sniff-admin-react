@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Plus, ShieldCheck } from 'lucide-react';
 import { Badge, Card, LinkButton, PageHead } from '@/components/ui';
+import { ColumnVisibilitySwitch } from '@/components/columns/RoleColumns';
+import { SearchInput } from '@/components/common/SearchInput';
 import { ErrorState, TableSkeleton, EmptyState } from '@/components/common/States';
 import { useAuth } from '@/context/useAuth';
 import { PERMISSIONS } from '@/data/permissions';
@@ -11,8 +13,12 @@ import { accessApi, accessKeys } from './api';
 import styles from './Access.module.css';
 
 export default function RolesPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const [search, setSearch] = useState('');
   const roles = useQuery({ queryKey: accessKeys.roles, queryFn: ({ signal }) => accessApi.roles(signal) });
+  const term = search.trim().toLowerCase();
+  const rows = roles.data?.rows ?? [];
+  const matches = term ? rows.filter(role => role.name.toLowerCase().includes(term)) : rows;
 
   useEffect(() => {
     document.title = 'Roles · SniffSpace Admin';
@@ -26,15 +32,24 @@ export default function RolesPage() {
         crumbs={[{ label: 'System' }, { label: 'Roles' }]}
         actions={
           <>
-          <LinkButton to="/admins">Admin users</LinkButton>
-          {can('roles.edit') && (
-            <LinkButton to="/roles/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>
-              New role
-            </LinkButton>
-          )}
+            <LinkButton to="/admins">Admin users</LinkButton>
+            {can('roles.edit') && (
+              <LinkButton to="/roles/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>
+                New role
+              </LinkButton>
+            )}
           </>
         }
       />
+      <ColumnVisibilitySwitch />
+      {rows.length > 0 && !roles.error && (
+        <div className={styles.roleTools}>
+          <SearchInput value={search} onChange={setSearch} label="Search roles" placeholder="Search roles by name" />
+          <span role="status">
+            {term ? `Showing ${matches.length} of ${rows.length} roles` : pluralise(rows.length, 'role', 'roles')}
+          </span>
+        </div>
+      )}
       {roles.error ? (
         <ErrorState error={roles.error} onRetry={() => void roles.refetch()} />
       ) : roles.isPending ? (
@@ -43,14 +58,17 @@ export default function RolesPage() {
         </Card>
       ) : roles.data.rows.length === 0 ? (
         <EmptyState title="No admin roles" />
+      ) : matches.length === 0 ? (
+        <EmptyState title="No matching roles" message="Try another name or clear the search." />
       ) : (
         <ul className={styles.roleGrid}>
-          {roles.data.rows.map((role) => (
+          {matches.map((role) => (
             <li key={role.id}>
               <Link to={`/roles/${role.id}`} className={styles.roleCard}>
                 <div className={styles.roleHead}>
-                  <ShieldCheck size={20} aria-hidden="true" />
+                  <span className={styles.roleIcon}><ShieldCheck size={20} aria-hidden="true" /></span>
                   <h2 className={styles.roleName}>{role.name}</h2>
+                  {user && String(user.role.id) === String(role.id) ? <Badge>Your role</Badge> : null}
                   {role.full_access ? <Badge tone="brand">Full access</Badge> : null}
                   {role.access_type === 'exclude' ? <Badge tone="warning">View only</Badge> : null}
                 </div>

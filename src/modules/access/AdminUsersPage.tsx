@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { LogOut, Pencil, Power, ShieldOff, UserPlus } from 'lucide-react';
 import type { ColumnDef, FilterDef, Flag, Id, RowActionDef } from '@/types';
 import { PageHead, Badge, Button, LinkButton, Card, Field, inputClassName, selectClassName } from '@/components/ui';
-import { IdentityAccessBar } from '@/modules/identity';
+import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
@@ -16,6 +16,7 @@ import { ApiError, messageOf } from '@/lib/http';
 import { ADMIN_STATUS, accessApi, accessKeys, adminStatus } from './api';
 import type { AdminUser } from './api';
 import styles from './Access.module.css';
+import accountStyles from './NewAdmin.module.css';
 
 const TABLE = {
   sortable: ['id', 'firstname', 'last_login_time'] as const,
@@ -176,9 +177,10 @@ export default function AdminUsersPage() {
           <>
           <LinkButton to="/roles">Roles and permissions</LinkButton>
           {canEdit && assignableRoles.length > 0 && (
-            <Button variant="primary" icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => setGranting(true)}>
-              Give admin access
-            </Button>
+            <>
+              <Button onClick={() => setGranting(true)}>Give admin access</Button>
+              <LinkButton to="/admins/new" variant="primary" icon={<UserPlus size={16} aria-hidden="true" />}>New admin user</LinkButton>
+            </>
           )}
           </>
         }
@@ -343,6 +345,65 @@ function EditAdminModal({
   );
 }
 
+/**
+ * Finds a verified account under the current identity access window.
+ * @param {object} props - Selection callback and currently entered account number.
+ * @returns {React.ReactElement} Search and selectable results.
+ */
+function ExistingAccountPicker({ onSelect, selected }: { onSelect: (id: string) => void; selected: string }) {
+  const { revealed } = useIdentityAccess();
+  const [term, setTerm] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const query = term.trim();
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const ready = query.length >= 2 && query === search && !/[<>]/.test(query);
+  const results = useQuery({
+    queryKey: ['admins', 'candidates', search, page, revealed],
+    queryFn: ({ signal }) => accessApi.candidates(search, page, signal),
+    enabled: ready,
+    gcTime: 0,
+  });
+  const data = ready && (!results.data?.identity_revealed || revealed) ? results.data : undefined;
+  return (
+    <div className={accountStyles.picker}>
+      <Field label="Search existing accounts" hint="Enter at least two characters of a name, email or account number."
+        error={/[<>]/.test(query) ? 'Remove angle brackets from your search.' : undefined}>
+        {({ id, describedBy, invalid }) => (
+          <input id={id} type="search" maxLength={100} autoComplete="off" className={inputClassName}
+            value={term} aria-describedby={describedBy} aria-invalid={invalid || undefined}
+            onChange={event => { setTerm(event.target.value); setPage(1); onSelect(''); }} />
+        )}
+      </Field>
+      {ready && results.isPending && <p role="status">Searching accounts…</p>}
+      {ready && results.error && <p role="alert">Search unavailable. <Button onClick={() => void results.refetch()}>Try again</Button></p>}
+      {data?.notice && <p role="status">{data.notice}</p>}
+      {data && !data.rows.length && <p role="status">No active accounts with a verified email on this page.</p>}
+      {data && data.rows.length > 0 && (
+        <ul aria-label="Matching accounts" className={accountStyles.matches}>
+          {data.rows.map(row => (
+            <li key={row.id}>
+              <button type="button" aria-pressed={selected === String(row.id)} onClick={() => onSelect(String(row.id))}>
+                <span><strong>{row.label}</strong> {row.detail}</span>
+                <span>#{row.id}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && (page > 1 || data.has_more) && (
+        <div className={accountStyles.actions}>
+          <Button disabled={page === 1} onClick={() => { setPage(page - 1); onSelect(''); }}>Previous</Button>
+          <Button disabled={!data.has_more} onClick={() => { setPage(page + 1); onSelect(''); }}>Next</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function GrantAdminModal({
   roleOptions,
   onClose,
@@ -384,9 +445,9 @@ function GrantAdminModal({
   return (
     <Modal
       open
-      size="sm"
+      size="md"
       title="Give admin access"
-      description="Choose an existing SniffSpace account by its ID. They keep their own email and password."
+      description="Choose an existing SniffSpace account or enter its ID. They keep their current sign-in details."
       onClose={onClose}
       busy={grant.isPending}
       footer={
@@ -405,6 +466,7 @@ function GrantAdminModal({
           {errors.form}
         </p>
       ) : null}
+      <ExistingAccountPicker selected={userId} onSelect={id => { setUserId(id); setErrors({}); }} />
       <Field label="Account ID" required error={errors.user_id} hint="Shown on the customer's record.">
         {({ id, describedBy, invalid }) => (
           <input

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Save, Trash2 } from 'lucide-react';
 import type { Permission } from '@/types';
 import { Badge, Button, Card, Field, PageHead, inputClassName, selectClassName } from '@/components/ui';
+import { RoleColumnDefaults } from '@/components/columns/RoleColumns';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
@@ -16,6 +17,40 @@ import type { CatalogueEntry } from './api';
 import styles from './Access.module.css';
 
 const NAME_PATTERN = /^[A-Za-z0-9 &'’().,/-]+$/;
+
+interface PermissionSelectionProps {
+  keys: Permission[];
+  checked: (key: Permission) => boolean;
+  onSelect: (keys: Permission[], selected: boolean) => void;
+  disabled: boolean;
+  group?: string;
+  filtered: boolean;
+}
+
+/**
+ * Reflects the current selection for the editable permissions visible in one module or across all modules.
+ * @param props - Eligible keys, checked state, selection handler and the scope of the control.
+ * @returns A native checkbox with a mixed state, or the module name when all its permissions are locked.
+ */
+function PermissionSelection({ keys, checked, onSelect, disabled, group, filtered }: PermissionSelectionProps) {
+  if (!keys.length) return group ?? null;
+  const count = keys.filter(checked).length;
+  const action = filtered ? 'Select all shown' : 'Select all';
+  const name = group ? `${action} in ${group}` : filtered ? 'Select all shown permissions' : 'Select all editable permissions';
+  return (
+    <label className={styles.selectAll}>
+      <input
+        type="checkbox"
+        aria-label={name}
+        checked={count === keys.length}
+        ref={input => { if (input) input.indeterminate = count > 0 && count < keys.length; }}
+        disabled={disabled}
+        onChange={event => onSelect(keys, event.target.checked)}
+      />
+      {group ?? name}
+    </label>
+  );
+}
 
 export default function RoleEditorPage() {
   const params = useParams();
@@ -43,6 +78,7 @@ export default function RoleEditorPage() {
     [existing.data, catalogueQuery.data],
   );
   const assignable = useMemo(() => new Set(catalogue.filter((c) => c.assignable).map((c) => c.key)), [catalogue]);
+  const linked = useMemo(() => new Map(catalogue.map(item => [item.key, item.linked_permissions ?? []])), [catalogue]);
   const fullOnly = useMemo(() => new Set(catalogue.filter(item => item.full_access_only !== false).map(item => item.key)), [catalogue]);
   const allowFull = PERMISSIONS.every(item => can(item.key));
 
@@ -51,6 +87,7 @@ export default function RoleEditorPage() {
   const [chosen, setChosen] = useState<Set<Permission>>(new Set());
   const [errors, setErrors] = useState<{ name?: string; form?: string }>({});
   const [dirty, setDirty] = useState(false);
+  const [closing, setClosing] = useState(false);
   const submitting = useRef(false);
   const leaving = useRef(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -76,7 +113,13 @@ export default function RoleEditorPage() {
   const readOnly = !canEdit || role?.access_type === 'exclude' || Boolean(broader);
 
   const ownAccess = (key: Permission) => isOwnRole && (key === 'admins.view' || key === 'roles.edit');
-  const editable = (key: Permission) => !readOnly && !fullAccess && assignable.has(key) && can(key) && !ownAccess(key);
+  /**
+   * Checks each permission in a linked group against the current administrator's access.
+   * @param key - The permission being considered.
+   * @returns Whether the administrator may change this individual permission.
+   */
+  const canChange = (key: Permission) => assignable.has(key) && can(key) && !ownAccess(key);
+  const editable = (key: Permission) => !readOnly && !fullAccess && canChange(key) && (linked.get(key) ?? []).every(canChange);
   const checked = (key: Permission) => fullAccess || chosen.has(key);
   const term = search.trim().toLowerCase();
   const shown = PERMISSIONS.filter(item =>
@@ -86,10 +129,10 @@ export default function RoleEditorPage() {
       || (scope === 'sensitive' && item.sensitive)),
   );
   const select = (keys: Permission[], on: boolean) => {
-    if (readOnly || fullAccess || save.isPending) return;
+    if (readOnly || fullAccess || save.isPending || remove.isPending) return;
     setChosen(previous => {
       const next = new Set(previous);
-      for (const key of keys.filter(editable)) {
+      for (const key of keys.filter(editable).flatMap(k => [k, ...(linked.get(k) ?? [])])) {
         if (on) next.add(key);
         else next.delete(key);
       }
@@ -107,13 +150,19 @@ export default function RoleEditorPage() {
   });
   const remove = useMutation({ mutationFn: () => accessApi.deleteRole(roleId) });
 
-  const submit = async () => {
+  /**
+   * Saves the selected permissions and optionally returns to the roles list.
+   * @param close - Whether to leave the editor after a successful save.
+   * @returns A promise that settles after the save or validation feedback.
+   */
+  const submit = async (close = false) => {
     if (submitting.current || readOnly || save.isPending || remove.isPending) return;
     const trimmed = name.trim();
     if (!trimmed) return setErrors({ name: 'Please enter a role name.' });
     if (trimmed.length < 2) return setErrors({ name: 'The role name needs at least 2 characters.' });
     if (!NAME_PATTERN.test(trimmed)) return setErrors({ name: "The role name can use letters, numbers, spaces and & ' ( ) . , / - only." });
     setErrors({});
+    setClosing(close);
     submitting.current = true;
     try {
       const saved = await save.mutateAsync();
@@ -125,9 +174,9 @@ export default function RoleEditorPage() {
       ]);
       if (isOwnRole) await refreshSession();
       toast.success(isNew ? `Role “${trimmed}” has been created.` : `Role “${trimmed}” has been saved.`);
-      if (isNew) {
+      if (isNew || close) {
         leaving.current = true;
-        void navigate(`/roles/${saved.role.id}`, { replace: true });
+        void navigate(close ? '/roles' : `/roles/${saved.role.id}`, { replace: true });
       }
     } catch (cause) {
       const type = cause instanceof ApiError ? cause.type : '';
@@ -164,6 +213,8 @@ export default function RoleEditorPage() {
   const total = PERMISSIONS.length;
   const count = PERMISSIONS.filter(item => checked(item.key)).length;
   const locked = save.isPending || remove.isPending;
+  const filtered = Boolean(term || moduleFilter || scope !== 'all');
+  const availableKeys = shown.map(item => item.key).filter(editable);
 
   return (
     <>
@@ -199,6 +250,7 @@ export default function RoleEditorPage() {
               <input
                 id={id}
                 className={inputClassName}
+                placeholder="Enter a role name"
                 value={name}
                 maxLength={100}
                 disabled={readOnly || locked}
@@ -234,7 +286,12 @@ export default function RoleEditorPage() {
           ) : null}
         </div>
       </Card>
+      {!isNew && role && !readOnly && <RoleColumnDefaults role={role} />}
 
+      <div className={styles.permissionHeading}>
+        <h2>Permissions</h2>
+        <span>{PERMISSION_GROUPS.length} modules</span>
+      </div>
       <section className={styles.permissionTools} aria-label="Filter permissions">
         <label>Find a permission
           <input type="search" className={inputClassName} maxLength={100} value={search}
@@ -256,9 +313,12 @@ export default function RoleEditorPage() {
         </label>
         <Button variant="ghost" onClick={() => { setModuleFilter(''); setScope('all'); setSearch(''); }}>Reset filters</Button>
       </section>
-      <p className={styles.results} role="status">
-        {shown.length ? `Showing ${shown.length} of ${total} permissions · ${count} granted` : 'No matching permissions. Try another search or reset the filters.'}
-      </p>
+      <div className={styles.selectionBar}>
+        <PermissionSelection keys={availableKeys} checked={checked} onSelect={select} disabled={locked} filtered={filtered} />
+        <p className={styles.results} role="status">
+          {shown.length ? `Showing ${shown.length} of ${total} permissions · ${count} granted` : 'No matching permissions. Try another search or reset the filters.'}
+        </p>
+      </div>
       <div className={styles.matrix}>
         {PERMISSION_GROUPS.map(group => {
           const items = shown.filter(item => item.group === group);
@@ -268,20 +328,27 @@ export default function RoleEditorPage() {
           const granted = items.filter(item => checked(item.key)).length;
           const verb = allOn ? 'Clear' : 'Select';
           return (
-            <Card key={group} title={group} description={`${granted} of ${items.length} granted`}
-              actions={available.length > 0 && (
-                <Button size="sm" variant="ghost" disabled={locked} aria-label={verb + ' shown in ' + group}
-                  onClick={() => select(available, !allOn)}>
-                  {verb} shown
-                </Button>
-              )}>
+            <Card key={group} flush aria-label={group}>
+              <header className={styles.moduleHead}>
+                <h3 aria-label={group}>
+                  <PermissionSelection group={group} keys={available} checked={checked} onSelect={select}
+                    disabled={locked} filtered={filtered} />
+                </h3>
+                <span className={styles.moduleCount}>{granted} of {items.length} granted</span>
+                {filtered && available.length > 0 && (
+                  <Button size="sm" variant="ghost" disabled={locked} aria-label={verb + ' shown in ' + group}
+                    onClick={() => select(available, !allOn)}>
+                    {verb} shown
+                  </Button>
+                )}
+              </header>
               <ul className={styles.permList}>
                 {items.map(item => {
                   const on = checked(item.key);
                   const enabled = editable(item.key);
                   const reason = ownAccess(item.key) ? 'Required for your role'
                     : !assignable.has(item.key) && !on ? fullOnly.has(item.key) ? 'Full-access roles only' : 'Unavailable in this admin'
-                    : !can(item.key) && !readOnly ? 'Outside your role' : '';
+                    : !readOnly && (!can(item.key) || linked.get(item.key)?.some(key => !can(key))) ? 'Outside your role' : '';
                   return (
                     <li key={item.key}>
                       <label className={styles.perm} data-checked={on} data-locked={!enabled}>
@@ -292,6 +359,11 @@ export default function RoleEditorPage() {
                             {item.sensitive && <Badge tone="warning">Sensitive</Badge>}
                           </span>
                           {reason && <span className={styles.permOnly}><Lock size={12} aria-hidden="true" />{reason}</span>}
+                          {linked.get(item.key)?.map(key => (
+                            <span key={key} className={styles.permOnly}>
+                              Changes together with “{PERMISSIONS.find(permission => permission.key === key)?.label ?? key}”.
+                            </span>
+                          ))}
                         </span>
                       </label>
                     </li>
@@ -305,10 +377,13 @@ export default function RoleEditorPage() {
       {canEdit && !readOnly ? (
         <div className={styles.stickyFooter}>
           <span className="text-muted">{dirty ? 'You have unsaved changes.' : isNew ? 'New role' : 'All changes saved.'}</span>
-          <Button onClick={() => navigate('/roles')} disabled={save.isPending}>
+          <Button variant="ghost" onClick={() => navigate('/roles')} disabled={locked}>
             Cancel
           </Button>
-          <Button variant="primary" icon={<Save size={16} aria-hidden="true" />} onClick={() => void submit()} loading={save.isPending}>
+          <Button onClick={() => void submit(true)} disabled={locked} loading={save.isPending && closing}>
+            Save and close
+          </Button>
+          <Button variant="primary" icon={<Save size={16} aria-hidden="true" />} onClick={() => void submit()} disabled={locked} loading={save.isPending && !closing}>
             {isNew ? 'Create role' : 'Save role'}
           </Button>
         </div>

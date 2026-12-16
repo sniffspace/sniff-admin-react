@@ -24,7 +24,7 @@ function pinnedActions(x: number, y: number) {
 }
 
 /**
- * Checks the centre and both ends of the raised arrow for an underlying form control.
+ * Checks the raised arrow's footprint for a control or its clickable label.
  *
  * @param x - Horizontal centre of the page arrow.
  * @param top - Top edge after allowing for pinned actions.
@@ -32,8 +32,11 @@ function pinnedActions(x: number, y: number) {
  * @returns Whether the arrow would intercept a tap on a form control.
  */
 function coversControl(x: number, top: number, height: number) {
-  return [height / 2, 4, height - 4].some(offset => document.elementsFromPoint?.(x, top + offset)
-    .some(element => element.matches('main :is(button, a[href], input, select, textarea, [contenteditable="true"])')));
+  // The centre can fall in a narrow gutter while both sides cover adjacent fields.
+  const edge = height / 2 - 4;
+  const offsets = [0, -edge, edge];
+  return offsets.some(dx => offsets.some(dy => document.elementsFromPoint?.(x + dx, top + height / 2 + dy)
+    .some(element => element.matches('main :is(button, a[href], input, select, textarea, label, [data-cue-clear], [contenteditable="true"])'))));
 }
 
 /**
@@ -78,7 +81,7 @@ export function PageCue() {
           && baseline.bottom - lift > area.top && baseline.top - lift < area.bottom;
       });
       // Moving fields may pass underneath a raised arrow. Preserve the user's keyboard focus.
-      const obscuresField = bar && !dock.current.contains(document.activeElement)
+      const obscuresField = !ownsScroll && !dock.current.contains(document.activeElement)
         && coversControl(centre, baseline.top - lift, baseline.height);
       dock.current.style.setProperty('--credit-clearance', -lift + 'px');
       dock.current.toggleAttribute('data-surface-overlap', overlapsList || Boolean(obscuresField || (bar && baseline.top - lift < 4)));

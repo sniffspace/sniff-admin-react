@@ -4,6 +4,9 @@ import type {Layer} from './layers';
 /** Lists only the settings that can affect this layer's current arrangement. */
 export function layerFields(node:Layer,catalogue:Catalogue):Record<string,BlockField>{
   const fields=catalogue[node.type]?.fields??{};
+  if (node.type === 'tabs' || node.type === 'accordion') {
+    return Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'labels'));
+  }
   if (node.type === 'home_feed') {
     const source = node.props?.source;
     const keys = new Set(['source', 'title', 'show_title']);

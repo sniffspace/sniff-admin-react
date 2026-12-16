@@ -364,6 +364,68 @@ describe('A host’s month', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show bank details' }));
     expect(await screen.findByText('123456789')).toBeInTheDocument();
   });
+
+  const LOCKED: Answer = { status: 403, body: { success: '0', message: 'Enter your access code to see bank details.', type: 'identity_locked', data: null } };
+  const CODE = { status: 'code_required', revealed: false, challenge_id: 'c1', masked_email: 'a***@x', expires_in_seconds: 90, resend_after_seconds: 30, sent: true };
+  /** A server whose window is shut until the code is entered, and which reads no bank account before that. */
+  const codeServer = () => {
+    accessState = CLOSED;
+    handler = (m, p) => {
+      if (m === 'POST' && p === '/identity-access/start') return ok(accessState.revealed ? accessState : CODE);
+      if (m === 'POST' && p === '/identity-access/verify') return ok((accessState = OPEN));
+      if (m === 'POST' && p === '/identity-access/close') return ok((accessState = CLOSED));
+      if (p === '/payouts/501/bank' && !accessState.revealed) return LOCKED;
+      return undefined;
+    };
+  };
+
+  it('Show bank details asks for the access code, then shows the account without a second press', async () => {
+    codeServer();
+    mount('/finance/payouts/completed/501?month=9&year=2026');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show bank details' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(calls.some((c) => c.path === '/payouts/501/bank')).toBe(false);
+    expect(screen.queryByText('The bank account could not be shown')).toBeNull();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /6-digit code/ }), '123456');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Unlock details' }));
+    expect(await screen.findByText('123456789')).toBeInTheDocument();
+    expect(posts('/identity-access/start')).toHaveLength(1);
+  });
+
+  it('closing the code popup shows nothing, and the button asks again', async () => {
+    codeServer();
+    mount('/finance/payouts/501?month=9&year=2026');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show bank details' }));
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.some((c) => c.path === '/payouts/501/bank')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Show bank details' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('Hide again takes the bank details off the page', async () => {
+    codeServer();
+    accessState = OPEN;
+    mount('/finance/payouts/501?month=9&year=2026');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show bank details' }));
+    expect(await screen.findByText('123456789')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide again' }));
+    await waitFor(() => expect(screen.queryByText('123456789')).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Show bank details' })).toBeInTheDocument();
+  });
+
+  it('when the server has already ended the window, the page finds out and offers the code again', async () => {
+    codeServer();
+    accessState = OPEN;
+    mount('/finance/payouts/501?month=9&year=2026');
+    const button = await screen.findByRole('button', { name: 'Show bank details' });
+    expect(await screen.findByRole('button', { name: 'Hide again' })).toBeInTheDocument();
+    accessState = CLOSED;
+    await userEvent.click(button);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show real details' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
 });
 
 describe('Transactions', () => {

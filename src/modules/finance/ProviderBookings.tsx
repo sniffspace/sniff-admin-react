@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Eye, ReceiptText } from 'lucide-react';
@@ -8,6 +8,7 @@ import { FilterPanel } from '@/components/common/FilterPanel';
 import { Modal } from '@/components/common/Modal';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
+import { ColumnContext } from '@/components/columns/columnModel';
 import { RowLegend } from '@/components/common/RowLegend';
 import { useAuth } from '@/context/useAuth';
 import { useServerTable } from '@/hooks/useServerTable';
@@ -97,6 +98,7 @@ export function ProviderBookings({ year, month, selection, renderPeriod, beforeP
   renderPeriod?: (period?: BankPeriod | FilteredPeriod, label?: string) => ReactNode;
 }) {
   const { can } = useAuth();
+  const columnSession = useContext(ColumnContext);
   const table = useServerTable(TABLE);
   const [detail, setDetail] = useState<number | null>(null);
   const key = `${year}-${month}-${selection}`;
@@ -227,7 +229,7 @@ export function ProviderBookings({ year, month, selection, renderPeriod, beforeP
   if (!can('finance.view')) return null;
   return (
     <div className={styles.report}>
-      <FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Booking ID" placeholder="Search booking ID…" />}
+      <FilterPanel separateLegend search={<SearchInput value={table.search} onChange={table.setSearch} label="Booking ID" placeholder="Search booking ID…" />}
         values={table.params.filters} onChange={table.setFilter} onClear={table.resetFilters} activeCount={table.activeFilterCount}
         filters={FILTERS} extraChips={range ? [{ key: 'date', label: 'Booking date', value: invalidDates ? 'Invalid dates' : dates }] : []}
         aside={<DateRangePicker compact label="Custom dates" value={invalidDates ? undefined : range}
@@ -241,7 +243,10 @@ export function ProviderBookings({ year, month, selection, renderPeriod, beforeP
         <div className={styles.title}>
           <h2>Booking payments</h2>
           <p>{periodLabel} · {table.params.filters.booking_state ? 'Filtered by booking status' : 'Upcoming, completed and paid cancellations'}</p>
-          <RowLegend items={Object.values(BOOKING_STATUS).slice(0, 3)} />
+          <div className={styles.colourKey}>
+            <RowLegend items={Object.values(BOOKING_STATUS).slice(0, 3)} />
+            {columnSession && <span ref={columnSession.setToolbar} />}
+          </div>
         </div>
         {visitColumns.length > 0 && <IdentityAccessBar />}
         {report.data?.notice && <p role="status">{report.data.notice}</p>}

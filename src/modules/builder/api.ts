@@ -23,6 +23,11 @@ export interface BlockSpec { label: string; holds: boolean; fields: Record<strin
 export type Catalogue = Record<string, BlockSpec>;
 export type BuilderKind = 'page' | 'shared_part' | 'saved_section' | 'template';
 export interface VersionRow { version: number; state: string; is_live: boolean; published_date: string | null; updated_date: string }
+/** What the server found when a page was checked before publishing. */
+export interface PublishAnswer {
+  links: { address: string; problem: 'bin' | 'unpublished' | 'unknown'; name: string | null }[];
+  seo: { title: boolean; description: boolean; same_title: string[] };
+}
 const at = (kind: BuilderKind, key: string) => `/builder/${kind}/${encodeURIComponent(key)}`;
 const entry = (key: string) => `/builder/page/${encodeURIComponent(key)}`;
 export const builderPath = '/marketing/pages';
@@ -42,6 +47,7 @@ export const builderApi = {
   layoutTemplates: (signal?: AbortSignal) => http.get<{key:string;name:string;category?:string;description?:string;sections:BuilderContent['sections'];variants?:{key:string;name:string;sections:BuilderContent['sections']}[]}[]>('/builder/layout-templates',{signal}),
   styles: (signal?: AbortSignal) => http.get<Record<string, string[]>>('/builder/styles', { signal }),
   save: (key: string, draft_token: string, content: BuilderContent) => http.put<{ draft_token: string }>(`${entry(key)}/draft`, { draft_token, content }, { quiet: true }),
+  publishCheck: (key: string, links: string[]) => http.post<PublishAnswer>(`${entry(key)}/publish-check`, { links }, { quiet: true, timeoutMs: 8000 }),
   pageLocation:(key:string,in_bin:boolean,draft_token:string,live_version:number)=>http.put(entry(key)+'/location',{in_bin,draft_token,live_version},{quiet:true}),
   publish: (key: string, draft_token: string) => http.post<{ version: number }>(`${entry(key)}/publish`, { draft_token }, { quiet: true }),
   entryOf: (kind: BuilderKind, key: string, signal?: AbortSignal) => http.get<BuilderEntry>(at(kind, key), { signal }),

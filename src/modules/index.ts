@@ -10,6 +10,8 @@ import { NotFound } from '@/app/RouteError';
  */
 const DashboardPage = lazy(() => import('./dashboard/DashboardPage'));
 const ProfilePage = lazy(() => import('./profile/ProfilePage'));
+const NewAdminUserPage = lazy(() => import('./access/NewAdminUserPage'));
+const CustomerNewPage = lazy(() => import('./customers/CustomerNewPage'));
 const AdminUsersPage = lazy(() => import('./access/AdminUsersPage'));
 const RolesPage = lazy(() => import('./access/RolesPage'));
 const RoleEditorPage = lazy(() => import('./access/RoleEditorPage'));
@@ -57,6 +59,7 @@ const CouponsPage = lazy(() => import('./coupons/CouponsPage'));
 const CouponDetailPage = lazy(() => import('./coupons/CouponDetailPage'));
 const CouponFormPage = lazy(() => import('./coupons/CouponFormPage'));
 const ChatWorkspace = lazy(() => import('./chat/ChatWorkspace'));
+const SiteConfigPage = lazy(() => import('./site-config/SiteConfigPage'));
 const LogsPage = lazy(() => import('./logs/LogsPage'));
 const LogDetailPage = lazy(() => import('./logs/LogDetailPage'));
 
@@ -64,10 +67,13 @@ export const MODULE_ROUTES: RouteObject[] = [
   { index: true, Component: DashboardPage },
   /* The signed-in admin's own profile (the top bar's "My profile"): every admin may open it. */
   { path: 'profile', Component: ProfilePage },
+  { path: 'system/settings', Component: SiteConfigPage },
   { path: 'admins', Component: AdminUsersPage },
+  { path: 'admins/new', Component: NewAdminUserPage },
   { path: 'roles', Component: RolesPage },
   { path: 'roles/:id', Component: RoleEditorPage },
   { path: 'customers', Component: CustomersPage },
+  { path: 'customers/new', Component: CustomerNewPage },
   { path: 'customers/:id', Component: CustomerDetailPage },
   { path: 'customers/:id/edit', Component: CustomerEditPage },
   { path: 'dogs', Component: DogsPage },

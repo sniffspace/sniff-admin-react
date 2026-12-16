@@ -1,5 +1,27 @@
 .library { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 39%); align-items: start; gap: var(--space-4); }
 .list { min-width: 0; grid-area: 1 / 1; }
+.copyPicker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.copyPicker > button { justify-self: start; min-height: 44px; }
+.copyPicker > p { margin: 0; color: var(--color-text-secondary); }
+.copyPicker > p[role="alert"] { color: var(--color-text-primary); font-weight: var(--fw-medium); }
+.copyPicker > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+}
+.copyPicker legend { padding-inline: var(--space-1); font-weight: var(--fw-medium); }
+.copyPicker > fieldset label { min-width: 0; align-content: start; }
+@media (max-width: 500px) {
+  .copyPicker > button:last-child { justify-self: stretch; }
+}
+.empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-3); background: var(--admin-tint); border-radius: var(--radius-md); font-size: var(--fs-sm); }
 .list button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .list button[data-preview="true"] { background: var(--admin-tint); border-color: var(--admin-accent); }
 .preview {
@@ -64,6 +86,14 @@
 }
 @media (max-height: 470px) {
   .preview { position: static; }
+}
+@media (hover: none), (pointer: coarse) {
+  .pointerHint { display: none; }
+  @container (max-width: 570px) {
+    /* A tap may focus a tile before its click. Keep it under the user's finger. */
+    .preview { height: 116px; }
+    .list :is(button, select) { scroll-margin-top: calc(116px + var(--space-2)); }
+  }
 }
 
 .feed { color: #205d4a; font-weight: var(--fw-semibold); font-size: var(--fs-xs); }

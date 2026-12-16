@@ -15,10 +15,12 @@ describe('hidden menus', () => {
     expect(buildNav(everything).find((s) => s.group === 'Marketing')?.items.map((i) => i.key)).toEqual(['discounts', 'giftCards', 'alerts', 'media', 'pages']);
   });
 
-  it('System shows admin access management and logs while configuration stays hidden', () => {
+  it('System shows admin access management and logs alongside authorised configuration', () => {
     const system = buildNav(everything).find((s) => s.group === 'System');
-    expect(system?.items.map((i) => i.key)).toEqual(['admins', 'roles', 'logs']);
-    expect(system?.items.map((i) => i.label)).toEqual(['Admin users', 'Roles and permissions', 'Activity logs']);
+    expect(system?.items.map((i) => i.key)).toEqual(['admins', 'roles', 'logs', 'settings']);
+    expect(system?.items.map((i) => i.label)).toEqual(['Admin users', 'Roles and permissions', 'Activity logs', 'Config']);
+    expect(MODULE_ROUTES.some(route => route.path === 'system/settings')).toBe(true);
+    expect(buildNav(key => key !== 'settings.view').flatMap(group => group.items).some(item => item.key === 'settings')).toBe(false);
     for (const path of ['/admins', '/roles', '/system/settings', '/system/lookups']) {
       expect(moduleForPath(path), path + ' stays registered').toBeDefined();
     }

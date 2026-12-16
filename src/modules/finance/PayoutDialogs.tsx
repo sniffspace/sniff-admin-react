@@ -6,7 +6,7 @@ import { Button, Field, inputClassName, textareaClassName } from '@/components/u
 import { Modal } from '@/components/common/Modal';
 import { toast } from '@/hooks/useToast';
 import { ApiError, messageOf } from '@/lib/http';
-import { IdentityAccessBar, useIdentityAccess } from '@/modules/identity';
+import { IdentityAccessBar, identityKeys, useIdentityAccess } from '@/modules/identity';
 import { formatMoney, formatWallClock } from '@/lib/format';
 import danger from '@/components/common/DangerDialog.module.css';
 import styles from '../bookings/Bookings.module.css';
@@ -43,11 +43,17 @@ const outcomeLines = (r: PaidResult) => [
 ];
 
 /** The host's real bank details, to pay into. Loading them is recorded in the activity log. */
-function BankBox({ hostId }: { hostId: number }) {
+export function BankBox({ hostId }: { hostId: number }) {
+  const queryClient = useQueryClient();
   const bank = useQuery({ queryKey: ['finance', 'bank', hostId], queryFn: () => financeApi.bank(hostId), staleTime: 60_000 });
+  const locked = bank.error instanceof ApiError && bank.error.type === 'identity_locked';
+  /* The server ended the window before this screen knew (it can restart): ask it, so the code is offered again. */
+  useEffect(() => {
+    if (locked) void queryClient.invalidateQueries({ queryKey: identityKeys.access });
+  }, [locked, queryClient]);
   if (bank.isPending) return <PawLoader layout="section" label="Loading the bank account…" />;
   /* CHANGE-2820 - the access code has not been entered: offer it rather than an error. */
-  if (bank.error instanceof ApiError && bank.error.type === 'identity_locked') return <IdentityAccessBar />;
+  if (locked) return <IdentityAccessBar />;
   if (bank.error) return <p className={styles.notice} role="status">{messageOf(bank.error)}</p>;
   const rows = bank.data.rows;
   if (!rows.length) return <p className={styles.notice} role="status">{bank.data.notice || 'No bank account on file.'}</p>;

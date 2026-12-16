@@ -7,6 +7,7 @@ import { formatMoney, formatNumber } from '@/lib/format';
 import { toast } from '@/hooks/useToast';
 import type { UsersSummary } from './api';
 import css from './UserDirectory.module.css';
+import styles from './Customers.module.css';
 
 /**
  * Displays only server totals for the full filtered population.
@@ -43,8 +44,9 @@ export function UserMetrics({ summary, finance }: { summary?: UsersSummary; fina
  * @param props - The registration address from the server, when it has one.
  * @returns The New user button and its dialog.
  */
-export function NewUserButton({ registration }: { registration?: string | null }) {
+export function NewUserButton({ registration, secondary }: { registration?: string | null; secondary?: boolean }) {
   const [create, setCreate] = useState(false);
+  const label = secondary ? 'Registration link' : 'New user';
   const address = registration && /^https?:\/\//i.test(registration) ? registration : null;
   const copy = async () => {
     try {
@@ -56,8 +58,11 @@ export function NewUserButton({ registration }: { registration?: string | null }
   };
   return (
     <>
-      <Button variant="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setCreate(true)}>New user</Button>
-      {create && <Modal open title="New user" size="sm" onClose={() => setCreate(false)}>
+      <Button variant={secondary ? 'secondary' : 'primary'} className={secondary ? styles.registrationLink : undefined}
+        title={secondary ? label : undefined} aria-label={secondary ? label : undefined}
+        icon={secondary ? <ExternalLink size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+        onClick={() => setCreate(true)}>{label}</Button>
+      {create && <Modal open title={label} size="sm" onClose={() => setCreate(false)}>
         <div className={css.registration}>
           <p>The new user completes registration and verifies their own contact details in SniffSpace.</p>
           {address ? <>

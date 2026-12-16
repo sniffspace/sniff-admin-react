@@ -5,13 +5,15 @@ import { NoticeFields } from './MenuFields';
 import type { FooterSettings } from './layers';
 import styles from './SharedPart.module.css';
 
+export type FooterArea = 'brand' | 'apps' | 'locations' | 'legal' | 'phone' | 'support';
+
 /**
  * Edits footer branding, app buttons and text independently of navigation and social links.
  * @param props - The current draft settings and change handler.
  * @returns Expandable groups that preserve values when visibility changes.
  */
-export function FooterFields({ value, change }: { value: FooterSettings; change: (next: FooterSettings) => void }) {
-  const [picture, setPicture] = useState(false);
+export function FooterFields({ value, change, focus }: { focus?: FooterArea; value: FooterSettings; change: (next: FooterSettings) => void }) {
+  const [picture, setPicture] = useState(focus === 'brand');
   const update = (key: keyof FooterSettings, next: string | boolean) => change({ ...value, [key]: next });
   const toggle = (key: keyof FooterSettings, label: string) => (
     <label className={styles.check}><input type="checkbox" checked={value[key] !== false}
@@ -31,11 +33,11 @@ export function FooterFields({ value, change }: { value: FooterSettings; change:
     </div>;
   };
   return <>
-    <div className={styles.fields}>
+    {!focus && <div className={styles.fields}>
       {toggle('show_footer', 'Show standard footer')}
       <p>Custom sections and phone navigation remain available when the standard footer is hidden.</p>
-    </div>
-    <details className={styles.extra}>
+    </div>}
+    {(!focus || focus === 'brand') && <details className={styles.extra} open={focus === 'brand'}>
       <summary><Image size={16} aria-hidden="true" />Logo and columns</summary>
       <div className={styles.fields}>
         {toggle('show_columns', 'Show menu columns')}
@@ -47,8 +49,8 @@ export function FooterFields({ value, change }: { value: FooterSettings; change:
         {picture && <BuilderPictureField label="Footer logo" value={value.logo ?? ''} change={url => update('logo', url)} />}
         <p>An empty logo uses the site logo.</p>
       </div>
-    </details>
-    <details className={styles.extra}>
+    </details>}
+    {(!focus || focus === 'apps') && <details className={styles.extra} open={focus === 'apps'}>
       <summary><Smartphone size={16} aria-hidden="true" />App downloads</summary>
       <div className={styles.fields}>
         {toggle('show_store', 'Show app downloads')}
@@ -62,8 +64,8 @@ export function FooterFields({ value, change }: { value: FooterSettings; change:
         {field('store_apple_name', 'App Store button', 80)}
         {field('apple_url', 'App Store address', 2048)}
       </div>
-    </details>
-    <details className={styles.extra}>
+    </details>}
+    {(!focus || focus === 'locations') && <details className={styles.extra} open={focus === 'locations'}>
       <summary><MapPin size={16} aria-hidden="true" />Popular locations</summary>
       <div className={styles.fields}>
         {toggle('show_locations', 'Show popular locations')}
@@ -73,8 +75,8 @@ export function FooterFields({ value, change }: { value: FooterSettings; change:
         {field('popular_locations_error', 'Error message', 300)}
         <p>Locations and space counts come from the current listings.</p>
       </div>
-    </details>
-    <details className={styles.extra}>
+    </details>}
+    {(!focus || focus === 'legal') && <details className={styles.extra} open={focus === 'legal'}>
       <summary><Copyright size={16} aria-hidden="true" />Copyright and links</summary>
       <div className={styles.fields}>
         {toggle('show_copyright', 'Show copyright')}
@@ -83,8 +85,8 @@ export function FooterFields({ value, change }: { value: FooterSettings; change:
         {toggle('show_legal', 'Show legal links')}
         {toggle('show_social', 'Show social links')}
       </div>
-    </details>
-    <details className={styles.extra}>
+    </details>}
+    {(!focus || focus === 'phone') && <details className={styles.extra} open={focus === 'phone'}>
       <summary><Smartphone size={16} aria-hidden="true" />Phone navigation</summary>
       <div className={styles.fields}>
         <p>Keep each tab short. A blank label uses the original name. Destinations and sign-in rules stay the same.</p>
@@ -95,8 +97,8 @@ export function FooterFields({ value, change }: { value: FooterSettings; change:
         {field('tab_profile', 'Profile when signed in', 12)}
         {field('tab_login', 'Profile when signed out', 12)}
       </div>
-    </details>
-    <NoticeFields support notice={value.support ?? { enabled:false, text:'', link_text:'', url:'' }}
-      onChange={support => change({ ...value, support })} />
+    </details>}
+    {(!focus || focus === 'support') && <NoticeFields support expanded={focus === 'support'} notice={value.support ?? { enabled:false, text:'', link_text:'', url:'' }}
+      onChange={support => change({ ...value, support })} />}
   </>;
 }
