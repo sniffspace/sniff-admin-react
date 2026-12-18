@@ -58,8 +58,8 @@ it('opens a readable phone canvas on small screens and honours an explicit deskt
   vi.stubGlobal('innerWidth', 390);
   try {
     const user = editor();
-    expect(screen.getByRole('button', { name: 'Phone preview' })).toHaveAttribute('aria-pressed', 'true');
-    const desktop = screen.getByRole('button', { name: 'Desktop preview' });
+    expect(screen.getByRole('button', { name: 'Phone' })).toHaveAttribute('aria-pressed', 'true');
+    const desktop = screen.getByRole('button', { name: 'Desktop' });
     await user.click(desktop);
     expect(desktop).toHaveAttribute('aria-pressed', 'true');
   } finally {
@@ -152,7 +152,8 @@ it('changes library tools from the toolbar and loads appearance settings only wh
     await user.click(tools.getByRole('button', { name: 'Templates' }));
     const dialog = screen.getByRole('dialog', { name: 'Design library' });
     expect(within(dialog).getByRole('button', { name: 'Templates' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await within(dialog).findByText('No saved templates match.')).toBeVisible();
+    // With nothing searched for, an empty list says how templates get there.
+    expect(await within(dialog).findByText('Templates you save appear here, ready for any page.')).toBeVisible();
     expect(templates).toHaveBeenCalledOnce();
     expect(styles).not.toHaveBeenCalled();
   } finally {

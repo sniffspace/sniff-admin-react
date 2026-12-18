@@ -12,7 +12,8 @@ it('keeps phone labels editable when the standard footer is switched off', () =>
   expect(screen.getByLabelText('Show standard footer')).not.toBeChecked();
   expect(screen.getByText('Sign in')).toBeVisible();
   expect(screen.queryByText('Account')).toBeNull();
-  expect(screen.queryByText('Hidden copyright')).toBeNull();
+  // The field keeps the words (a long text is edited in a text area); the preview beside it must not show them.
+  expect(screen.queryByText('Hidden copyright', { ignore: 'textarea' })).toBeNull();
   const label = screen.getByLabelText('Profile when signed out');
   expect(label).toHaveAttribute('maxlength', '12');
   fireEvent.change(label, { target: { value:'Log in' } });

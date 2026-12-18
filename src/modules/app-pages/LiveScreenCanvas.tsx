@@ -1,7 +1,11 @@
 import type { HomeCardSelection } from './nativeDesign';
 import type { CellChange } from '../builder/tableCells';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLinkedLayout } from './linkedLayout';
+import { DESIGN_PATH } from './nativeDesign';
+import { Button } from '@/components/ui';
 import { AppFrame } from './AppFrame';
+import studio from '../builder/Studio.module.css';
 import type { AppPage } from './api';
 import { withoutIds } from './listOps';
 import { currentOf, isChanged, type Device, type Value, type Values } from './pageParts';
@@ -18,6 +22,7 @@ type Props = {
   history?:{side:'before'|'after';ids:string[]};reveal?:string;
   onCell?:(edit:CellChange)=>void;
   onHomeCard?:(card:HomeCardSelection)=>void;
+  onBrochure?: (id: number) => void;
   onInsert?:(mode:string)=>void;
   onAction?:(path:string,action:string,x:number,y:number)=>void;
   onInspect?: (path:string)=>void;
@@ -25,18 +30,19 @@ type Props = {
 };
 
 /** Displays a real visitor route and sends its unsaved field changes to that frame only. */
-export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onInsert,onAction, reveal,history }: Props) {
+export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onBrochure,onInsert,onAction, reveal,history }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(0);
   const origin = new URL(src).origin;
   const original = useMemo(() => currentOf(page), [page]);
+  const linked = useLinkedLayout(page.key, values[DESIGN_PATH]);
   const payload = useMemo(() => {
     const targets = liveTargets(page, values);
     const fields = Object.entries(values)
-      .filter(([path, value]) => isChanged(value, original[path]))
-      .map(([path, value]) => ({ path, value: Array.isArray(value) ? withoutIds(value) : value }));
+      .filter(([path, value]) => (path === DESIGN_PATH && linked) || isChanged(value, original[path]))
+      .map(([path, value]) => ({ path, value: path === DESIGN_PATH && linked ? linked.value : Array.isArray(value) ? withoutIds(value) : value }));
     return { type: 'sniff:screen-fields', key: page.key, fields, targets,history };
-  }, [original, page, values,history]);
+  }, [original, page, values,history,linked]);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
@@ -45,6 +51,14 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
         return;
       }
       if(history)return;
+      if (page.key === 'brochure' && event.data?.type === 'sniff:add-brochure') {
+        onBrochure?.(0);
+        return;
+      }
+      if (page.key === 'brochure' && event.data?.type === 'sniff:edit-brochure') {
+        if (Number.isSafeInteger(event.data.id) && event.data.id > 0) onBrochure?.(event.data.id);
+        return;
+      }
       if(event.data?.type==='sniff:table-cell' && typeof event.data.id==='string'){onCell?.(event.data);return;}
       const card=event.data?.card;
       if(event.data?.type==='sniff:home-card' && page.key==='home' && typeof card?.name==='string' && typeof card.image === 'string' && /^(locations_section|activity_section|stats_section)\.[a-z0-9_-]{1,120}$/.test(card.key)){onHomeCard?.(card);return;}
@@ -71,7 +85,7 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [origin, onSelect, onText, onPicture, onInspect, onHomeCard,onCell,onInsert,onAction, page.key,payload.targets, values,history]);
+  }, [origin, onSelect, onText, onPicture, onInspect, onHomeCard,onBrochure,onCell,onInsert,onAction, page.key,payload.targets, values,history]);
   useEffect(() => {
     if (ready) frame.current?.contentWindow?.postMessage(payload, origin);
   }, [origin, payload, ready]);
@@ -84,15 +98,16 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
     return () => window.clearTimeout(timer);
   }, [ready, useFallback]);
   if (useFallback && fallback) return <>
-    <button type="button" onClick={() => { setLate(false); setUseFallback(false); }}>Reconnect live preview</button>
+    <p className={studio.hint}><Button size="sm" onClick={() => { setLate(false); setUseFallback(false); }}>Reconnect live preview</Button></p>
     {fallback}
   </>;
   return (
     <>
+      {linked?.missing && <p role="alert" className={studio.hint}>A linked section is unavailable. Check its publication in Saved sections before publishing this page.</p>}
       {late && !ready && (
-        <p role="status">
+        <p role="status" className={studio.hint}>
           The visitor app has not connected for live editing. Check its app address and allowed admin origin.
-          {fallback && <button type="button" onClick={() => setUseFallback(true)}>Edit in content preview</button>}
+          {fallback && <Button size="sm" onClick={() => setUseFallback(true)}>Edit in content preview</Button>}
         </p>
       )}
       <AppFrame

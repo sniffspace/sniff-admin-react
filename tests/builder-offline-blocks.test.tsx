@@ -31,6 +31,8 @@ it('keeps added blocks visible and editable in a disconnected blank page editor'
   const canvas=within(screen.getByRole('region',{name:'Page canvas'}));
   expect(canvas.getByText('Neighbourhood guide')).toBeVisible();
   await user.click(canvas.getByRole('button',{name:'Edit Neighbourhood guide'}));
-  expect(screen.getByRole('dialog')).toHaveAccessibleName(/Neighbourhood guide/);
+  // The panel is named for the kind of block, and described by that block's own words.
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('Heading settings');
+  expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Neighbourhood guide');
   expect(screen.queryAllByRole('dialog')).toHaveLength(1);
 });

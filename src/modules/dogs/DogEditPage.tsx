@@ -34,9 +34,17 @@ export default function DogEditPage() {
   // Once the person picks a suspension it stays theirs; until then it follows a changed vaccination due date.
   const [suspensionChosen, setSuspensionChosen] = useState(false);
   const leaving = useRef(false);
+  const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const today = siteToday();
-  const save = useMutation({ mutationFn: ({ body, file }: { body: Partial<DogEdit> & Pick<DogEdit, 'name'>; file: File | null }) => dogsApi.edit(id, body, file) });
+  const save = useMutation({
+    mutationFn: ({ body, file }: { body: Partial<DogEdit> & Pick<DogEdit, 'name'>; file: File | null }) => dogsApi.edit(id, body, file),
+    onSuccess: result => {
+      toast.success(result.changed ? 'Dog profile saved. No message was sent.' : 'Dog profile is already up to date.');
+      // Keep Save and the form disabled until the refreshed record is ready to open.
+      return queryClient.invalidateQueries({ queryKey: dogKeys.all });
+    },
+  });
 
   /* The form starts from the stored dog once, so a background refresh never overwrites what is being typed. */
   useEffect(() => {
@@ -76,7 +84,7 @@ export default function DogEditPage() {
   };
   const submit = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
-    if (busy) return;
+    if (submitting.current || busy) return;
     const found = checkDogForm(values, original, rules, today);
     if (Object.keys(found).length) {
       setErrors(found);
@@ -84,13 +92,14 @@ export default function DogEditPage() {
       showFirstError(formRef.current);
       return;
     }
+    // A second submit event can arrive before React renders the pending state.
+    submitting.current = true;
     try {
-      const result = await save.mutateAsync({ body: dogEditBody(values, original), file: photo });
-      toast.success(result.changed ? 'Dog profile saved. No message was sent.' : 'Dog profile is already up to date.');
-      await queryClient.invalidateQueries({ queryKey: dogKeys.all });
+      await save.mutateAsync({ body: dogEditBody(values, original), file: photo });
       leaving.current = true;
       navigate(`/dogs/${id}`);
     } catch (error) {
+      submitting.current = false;
       const field = dogErrorField(error);
       setErrors(field ? { [field]: messageOf(error) } : {});
       toast.error('Dog profile was not saved', messageOf(error));

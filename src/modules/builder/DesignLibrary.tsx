@@ -1,14 +1,12 @@
 import { parseLayout } from './layoutImport';
 import type { AppPage } from '../app-pages/api';
 import { InsertPosition, type Destination } from './InsertPosition';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowUpDown, Box, Columns2, FileDown, FileUp, Grid2X2, Heading, Image, Images, LayoutGrid,
-  LayoutTemplate, Link2, List, Menu, Minus, PanelTop, Pilcrow, Quote, Search, SquareMousePointer,
-  Star, Table2, Type, Video, type LucideIcon,
-} from 'lucide-react';
-import { EditorPopover as Modal } from './EditorPopover';
+import { ArrowLeft, Bookmark, FileDown, FileUp, Images, LayoutTemplate, Plus, Search } from 'lucide-react';
+import { EditorPopover } from './EditorPopover';
+import { Modal } from '@/components/common/Modal';
+import { groupBlocks } from './blockGroups';
 import { Button } from '@/components/ui';
 import { http } from '@/lib/http';
 import { toast } from '@/hooks/useToast';
@@ -18,7 +16,6 @@ import { TemplatePreview, type Choice } from './TemplatePreview';
 import { SavedSectionFields } from './SavedSectionFields';
 import { copyPublishedSections } from './copyPublishedSections';
 import { templateVersion } from './templateVersion';
-import preview from './TemplatePreview.module.css';
 import {BuilderPictureField} from './BuilderPictureField';
 import {editLayer} from './layers';
 import { recoverArticleSections } from './articleTemplate';
@@ -27,16 +24,14 @@ import { builderApi, type Catalogue } from './api';
 import { LIBRARY, libraryApi, libraryKey, type LibraryKind } from './library';
 import { cloneLayers, downloadLayout, type LayoutFile } from '../app-pages/nativeDesign';
 import type { Layer } from './layers';
-import styles from './DesignTools.module.css';
+import { blockIcon } from './blockIcons';
+import fields from './EditorFields.module.css';
+import styles from './DesignLibrary.module.css';
 
-const blockIcons: Record<string, LucideIcon> = {
-  heading: Heading, text: Type, rich_text: Pilcrow, picture: Image, gallery: Images, button: SquareMousePointer,
-  section: PanelTop, columns: Columns2, box: Box, grid: LayoutGrid, spacer: ArrowUpDown, divider: Minus,
-  menu: Menu, list: List, link: Link2, video: Video, table: Table2, icon: Star, quote: Quote,
-};
-const priority=['heading','rich_text','text','picture','button','box','columns','grid','section'];
-const blockOrder=(kind:string)=>{const index=priority.indexOf(kind);return index<0?priority.length:index;};
 export type LibraryMode='blocks'|'templates'|'import'|'save'|'media';
+const LIBRARY_TABS = [
+  ['blocks', 'Blocks', Plus], ['templates', 'Templates', LayoutTemplate], ['media', 'Media', Images], ['import', 'Import', FileUp], ['save', 'Save template', Bookmark],
+] as const;
 type Props={/** Whole page layouts are offered only where a whole page is built, and first on a new one. */pageTemplates?:'first'|'listed';destination?:Destination;mode:LibraryMode;catalogue:Catalogue;initialName:string;canSave:boolean;onClose:()=>void;
   onTry?:(layers:Layer[],name:string)=>void;onAdd:(kind:string)=>void;onInsert:(layers:Layer[],file?:LayoutFile)=>void;makeFile:()=>LayoutFile;pageKey?:string;originalPage?:AppPage;onRestore?:(file:LayoutFile)=>void};
 
@@ -49,7 +44,15 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
   const [sample,setSample]=useState<{name:string;sections:Layer[];choice?:string;variants?:{key:string;name:string;sections:Layer[]}[]}|null>(null);
 
   const [confirmReplace,setConfirmReplace] = useState(false);
+  const [over, setOver] = useState(false);
   const [savedKey, setSavedKey] = useState<string | null>(null);
+  const [returnTile, setReturnTile] = useState<string>();
+  const focusTarget = useRef<HTMLButtonElement>(null);
+  const showingDetails = sample !== null || savedKey !== null;
+  // The tile and Back button replace each other. Editing a detail must leave focus on the current field.
+  useLayoutEffect(() => {
+    focusTarget.current?.focus();
+  }, [showingDetails]);
   const copyFor = originalPage?.key ?? (pageKey === 'site_header' || pageKey === 'site_footer' ? pageKey : undefined);
   const [selectedFile, setSelectedFile] = useState<{layout: LayoutFile; filename: string} | null>(null);
   const matchingFile = selectedFile?.layout;
@@ -77,12 +80,16 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
       tryTemplate(copies, title + ' (editable copy)');
     } else tryTemplate(sections, title);
   };
-  const previewPublished = async () => {
+  const previewPublished = async (linked = false) => {
     if (!savedKey || busy) return;
     setBusy(true);
     setError('');
     try {
-      await previewCopy([{ id: 'selection', type: 'saved_section', v: 1, props: { key: savedKey } }], 'Saved section');
+      const reference = [{ id: 'selection', type: 'saved_section', v: 1, props: { key: savedKey } }];
+      if (linked && copyFor) {
+        await copyPublishedSections(copyFor, reference, catalogue);
+        tryTemplate(reference, 'Linked section');
+      } else await previewCopy(reference, 'Saved section');
     } catch (failure) {
       fail(failure);
     } finally {
@@ -141,101 +148,182 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
   const dismissPreview = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Escape' && choice) { event.preventDefault(); setChoice(null); }
   };
-  const matchesByType = Object.entries(catalogue).filter(([, spec]) => matches(spec.label))
-    .sort(([a], [b]) => blockOrder(a) - blockOrder(b));
+  const matchesByType = Object.entries(catalogue).filter(([type, spec]) =>
+    matches(spec.label) || (type === 'video' && matches('YouTube Vimeo MP4 WebM MOV')));
   const matchingLayouts = layouts.filter(t => matches([t.name, t.description, ...(t.variants ?? []).map(v => v.name),
     t.key === 'image_text' ? 'zigzag left right' : ''].join(' ')));
   const visibleLayouts = matchingLayouts.filter(t => category === 'All' || t.category === category);
-  return <Modal open backLabel="Back to canvas" title={sample?sample.name:tab==='save'?'Save template':tab==='blocks'?'Add block':'Design library'} onClose={onClose} size="lg" busy={busy}>
-    {tab !== 'save' && tab !== 'media' && !confirmReplace && !(tab === 'templates' && pageTemplates === 'first') && <InsertPosition destination={destination} whole={tab !== 'blocks'} />}
-    {savedKey !== null ? <div className={preview.copyPicker}>
-      <button type="button" className={styles.back} disabled={busy} onClick={() => { setSavedKey(null); setError(''); }}>Back to blocks</button>
-      <p>This page gets an editable copy. Later changes to the saved section will not change this copy.</p>
-      <SavedSectionFields disabled={busy} value={savedKey} change={key => { setSavedKey(key); setError(''); }} />
-      {error && <p role="alert">{error}</p>}
-      <Button variant="primary" disabled={!savedKey || busy} loading={busy} onClick={() => void previewPublished()}>Preview copy on canvas</Button>
-    </div> : sample ? <><button type="button" className={styles.back} onClick={()=>setSample(null)}>Back to templates</button>
-      <div className={styles.sampleActions}><span>See this layout on your page before inserting it.</span><Button variant="primary" onClick={()=>tryTemplate(sample.sections,sample.name)}>Preview on canvas</Button></div>
-      {sample.variants&&<fieldset className={styles.variantChoices}><legend>Layout</legend>{sample.variants.map(v=><label key={v.key}><input type="radio" name="story-layout" checked={sample.choice===v.key} onChange={()=>setSample({...sample,choice:v.key,sections:cloneLayers(v.sections)})}/>{v.name}</label>)}</fieldset>}
-      {flatten(sample.sections).filter(n=>n.type==='columns'&&n.props?.image_position || n.type==='picture').map(layer=>
-        layer.type==='picture'?<details className={styles.pictureDisclosure} key={layer.id}><summary>Change picture · {String(layer.props?.alt||'Picture')}</summary><BuilderPictureField key={layer.id} label={String(layer.props?.alt || 'Picture')} onRemove={()=>setSample({...sample,sections:editLayer({sections:sample.sections},layer.id,()=>null).sections})} value={String(layer.props?.src??'')} change={src=>setSample({...sample,sections:editLayer({sections:sample.sections},layer.id,n=>({...n,props:{...n.props,src}})).sections})}/></details>:
-        <label className={styles.position} key={layer.id}>{String(layer.advanced?.label || 'Card')} · Image position<select value={String(layer.props?.image_position??'auto')} onChange={e=>setSample({...sample,sections:editLayer({sections:sample.sections},layer.id,n=>({...n,props:{...n.props,image_position:e.target.value}})).sections})}><option value="auto">Automatic (alternate)</option><option value="left">Left</option><option value="right">Right</option></select></label>)}
-      </>:<>
-    <div className={styles.tabs} role="group" aria-label="Design library tools">{(['blocks','templates','media','import','save'] as const).map(t=><button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{if (t === tab) return; setTab(t);setSearch('');setLibraryPage(1);setChoice(null);setError('');setConfirmReplace(false);setSelectedFile(null);}}>{t==='save'?'Save template':t[0]!.toUpperCase()+t.slice(1)}</button>)}</div>
-    {(tab==='blocks'||tab==='templates')&&<label className={styles.search}><Search size={16} aria-hidden="true"/><input type="search" maxLength={100} aria-label="Search designs" value={search} onChange={e=>{setSearch(e.target.value);setLibraryPage(1);setChoice(null);}} placeholder={tab==='blocks'?'Search blocks':'Search templates'}/></label>}
-    {error&&<p role="alert">{error}</p>}
-    {tab === 'blocks' && matchesByType.length === 0 && <p role="status">No blocks match. Try a different search.</p>}
-    {tab === 'blocks' && <div className={styles.grid}>{matchesByType.map(([type, spec]) => {
-      const Icon = blockIcons[type] ?? (spec.holds ? Columns2 : Grid2X2);
-      return <button type="button" key={type} className={styles.tile} onClick={() => {
-        if (copyFor && type === 'saved_section') { setSavedKey(''); setError(''); return; }
-        onAdd(type);
-        onClose();
-      }}>
-        <Icon size={20} aria-hidden="true" />{spec.label}
-      </button>;
-    })}</div>}
-    {tab === 'templates' && <div className={preview.library} onMouseLeave={() => {
+  /** Moves to another part of the window, with nothing left over from the last one. */
+  const openTab = (next: LibraryMode) => {
+    if (next === tab) return;
+    setTab(next);
+    setSearch('');
+    setLibraryPage(1);
+    setChoice(null);
+    setError('');
+    setConfirmReplace(false);
+    setSelectedFile(null);
+  };
+  // A new page starts with a whole layout, so there is nothing to place it beside.
+  const placed = tab !== 'save' && tab !== 'media' && !confirmReplace && !(tab === 'templates' && pageTemplates === 'first');
+  const position = placed && <InsertPosition destination={destination} whole={tab !== 'blocks' || savedKey !== null} />;
+  const problem = error && <p role="alert">{error}</p>;
+  // One small window for one small form: the other tools are offered only where a layout is being looked for.
+  const savingOnly = mode === 'save' && tab === 'save';
+
+  const linkedSection = savedKey !== null && <>
+    <button ref={focusTarget} type="button" className={styles.back} disabled={busy} onClick={() => { setSavedKey(null); setError(''); }}>
+      <ArrowLeft size={16} aria-hidden="true" />Back to blocks
+    </button>
+    {position}
+    <p>Link to get future published changes here, or make an independent copy to edit on this page.</p>
+    <SavedSectionFields disabled={busy} value={savedKey} change={key => { setSavedKey(key); setError(''); }} />
+    {problem}
+    <div className={styles.actions}>
+      <Button variant="primary" disabled={!savedKey || busy} onClick={() => void previewPublished(true)}>Preview linked section</Button>
+      <Button disabled={!savedKey || busy} onClick={() => void previewPublished()}>Preview copy on canvas</Button>
+    </div>
+    {busy && <p role="status">Loading published section…</p>}
+  </>;
+
+  const blocks = <>
+    <label className={styles.search}>
+      <Search size={17} aria-hidden="true" />
+      <input type="search" maxLength={100} aria-label="Search designs" placeholder="Search blocks" value={search} onChange={e => setSearch(e.target.value)} />
+    </label>
+    {position}
+    {problem}
+    {matchesByType.length === 0 && <p role="status">No blocks match. Try a different search.</p>}
+    {groupBlocks(matchesByType).map(group => <section key={group.name} className={styles.group} aria-label={group.name}>
+      <h3>{group.name}</h3>
+      <div className={styles.blocks}>{group.blocks.map(([type, spec]) => {
+        const Icon = blockIcon(type);
+        return <button type="button" key={type} ref={returnTile === type ? focusTarget : undefined} className={styles.block} onClick={() => {
+          if (copyFor && type === 'saved_section') { setReturnTile(type); setSavedKey(''); setError(''); return; }
+          onAdd(type);
+          onClose();
+        }}>
+          <Icon size={22} strokeWidth={1.75} aria-hidden="true" /><span>{spec.label}</span>
+        </button>;
+      })}</div>
+    </section>)}
+  </>;
+
+  const chosenSample = sample && <>
+    <button ref={focusTarget} type="button" className={styles.back} onClick={() => setSample(null)}><ArrowLeft size={16} aria-hidden="true" />Back to templates</button>
+    <div className={styles.callout}>
+      <span>See this layout on your page before inserting it.</span>
+      <Button variant="primary" onClick={() => tryTemplate(sample.sections, sample.name)}>Preview on canvas</Button>
+    </div>
+    {position}
+    {sample.variants && <fieldset className={styles.choices}>
+      <legend>Layout</legend>
+      {sample.variants.map(v => <label key={v.key}>
+        <input type="radio" name="story-layout" checked={sample.choice === v.key}
+          onChange={() => setSample({ ...sample, choice: v.key, sections: cloneLayers(v.sections) })} />{v.name}
+      </label>)}
+    </fieldset>}
+    {flatten(sample.sections).filter(n => n.type === 'columns' && n.props?.image_position || n.type === 'picture').map(layer => {
+      const edit = (change: (node: Layer) => Layer | null) =>
+        setSample({ ...sample, sections: editLayer({ sections: sample.sections }, layer.id, change).sections });
+      if (layer.type === 'picture') {
+        const named = String(layer.props?.alt || 'Picture');
+        return <details className={styles.picture} key={layer.id}>
+          <summary>Change picture · {named}</summary>
+          <BuilderPictureField label={named} value={String(layer.props?.src ?? '')} onRemove={() => edit(() => null)}
+            change={src => edit(n => ({ ...n, props: { ...n.props, src } }))} />
+        </details>;
+      }
+      return <label className={fields.field} key={layer.id}>{String(layer.advanced?.label || 'Card')} · Image position
+        <select value={String(layer.props?.image_position ?? 'auto')}
+          onChange={e => edit(n => ({ ...n, props: { ...n.props, image_position: e.target.value } }))}>
+          <option value="auto">Automatic (alternate)</option><option value="left">Left</option><option value="right">Right</option>
+        </select>
+      </label>;
+    })}
+  </>;
+
+  const templates = <>
+    <div className={styles.filters}>
+      <label className={styles.search}>
+        <Search size={17} aria-hidden="true" />
+        <input type="search" maxLength={100} aria-label="Search designs" placeholder="Search templates" value={search}
+          onChange={e => { setSearch(e.target.value); setLibraryPage(1); setChoice(null); }} />
+      </label>
+      <label className={fields.field}>Category<select value={category} onChange={e => { setCategory(e.target.value); setChoice(null); }}>
+        {['All', ...new Set(layouts.map(t => t.category).filter((c): c is string => Boolean(c)))].map(c => <option key={c}>{c}</option>)}
+      </select></label>
+      {position}
+    </div>
+    {problem}
+    <div className={styles.layouts} onMouseLeave={() => {
       if (!document.activeElement?.matches('[data-preview]')) setChoice(null);
     }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setChoice(null); }}>
       <TemplatePreview choice={choice} />
-      <div className={preview.list}>
-        <div className={styles.templateToolbar}>
+      <div className={styles.lists}>
+        <section aria-label="Ready-made templates">
           <h3>Ready-made templates</h3>
-          <label>Category<select value={category} onChange={e => { setCategory(e.target.value); setChoice(null); }}>
-            {['All', ...new Set(layouts.map(t => t.category).filter((c): c is string => Boolean(c)))]
-              .map(c => <option key={c}>{c}</option>)}
-          </select></label>
-        </div>
-        {builtins.isLoading && <p role="status">Loading templates…</p>}
-        {builtins.error && <p role="alert">{builtins.error.message} <Button size="sm" onClick={() => void builtins.refetch()}>Try again</Button></p>}
-        {builtins.isSuccess && !visibleLayouts.length && <div className={preview.empty}>
-          <span role="status">{matchingLayouts.length ? 'Matching templates are in another category.' : 'No ready-made templates match this search.'}</span>
-          {matchingLayouts.length ? <Button size="sm" onClick={() => setCategory('All')}>Search all categories</Button>
-            : search && <Button size="sm" onClick={() => { setSearch(''); setLibraryPage(1); }}>Clear search</Button>}
-        </div>}
-        <div className={styles.grid}>
-          {visibleLayouts.map(t => <button type="button" className={styles.tile} key={t.key} disabled={busy}
+          {builtins.isLoading && <p role="status">Loading templates…</p>}
+          {builtins.error && <div className={styles.empty}><span role="alert">{builtins.error.message}</span><Button size="sm" onClick={() => void builtins.refetch()}>Try again</Button></div>}
+          {builtins.isSuccess && !visibleLayouts.length && <div className={styles.empty}>
+            <span role="status">{matchingLayouts.length ? 'Matching templates are in another category.' : 'No ready-made templates match this search.'}</span>
+            {matchingLayouts.length ? <Button size="sm" onClick={() => setCategory('All')}>Search all categories</Button>
+              : search && <Button size="sm" onClick={() => { setSearch(''); setLibraryPage(1); }}>Clear search</Button>}
+          </div>}
+          <div className={styles.tiles}>
+            {visibleLayouts.map(t => <button type="button" className={styles.tile} key={t.key} disabled={busy}
+              ref={returnTile === t.key ? focusTarget : undefined}
               data-preview={choice && 'sections' in choice && choice.key === t.key ? 'true' : 'false'}
               onKeyDown={dismissPreview} onMouseMove={() => setChoice(t)} onFocus={() => setChoice(t)}
               onClick={() => {
                 setChoice(null);
                 if (flatten(t.sections).some(n => n.type === 'picture')) {
+                  setReturnTile(t.key);
                   setSample({ name: t.name, sections: cloneLayers(t.sections), variants: t.variants, choice: t.variants?.[0]?.key });
                 } else tryTemplate(t.sections, t.name);
               }}>
               <TemplateThumbnail design={t.key} /><strong>{t.name}</strong>{t.description && <small>{t.description}</small>}
             </button>)}
-        </div>
-        <h3>Saved templates</h3>
-        {library.error ? <p role="alert">{library.error.message}</p>
-          : library.isLoading ? <p role="status">Loading saved templates…</p> : <>
-            {!library.data?.rows.length && <p>No saved templates match.</p>}
-            <div className={styles.grid}>{library.data?.rows.map(row => {
-              const version = row.draft_version || row.live_version;
-              const inspect = () => { if (version) setChoice(current => current && current.key === row.key && 'version' in current && current.version === version ? current : { key: row.key, name: row.name, version }); };
-              return <button type="button" key={row.key} className={styles.tile}
-                data-preview={choice && 'version' in choice && choice.key === row.key ? 'true' : 'false'}
-                disabled={!version} aria-disabled={busy || !version} onKeyDown={dismissPreview} onMouseMove={inspect} onFocus={inspect}
-                onClick={() => void openSaved(row.key, version, row.name)}>
-                <LayoutTemplate aria-hidden="true" />{row.name}
-              </button>;
-            })}</div>
-            {(library.data?.total_pages ?? 0) > 1 && <div className={styles.tools}>
-              <Button disabled={libraryPage < 2} onClick={() => { setChoice(null); setLibraryPage(n => n - 1); }}>Previous</Button>
-              <span>{libraryPage} / {library.data?.total_pages}</span>
-              <Button disabled={libraryPage >= (library.data?.total_pages ?? 1)}
-                onClick={() => { setChoice(null); setLibraryPage(n => n + 1); }}>Next</Button>
-            </div>}
-          </>}
+          </div>
+        </section>
+        <section aria-label="Saved templates">
+          <h3>Saved templates</h3>
+          {library.error ? <p role="alert">{library.error.message}</p>
+            : library.isLoading ? <p role="status">Loading saved templates…</p> : <>
+              {!library.data?.rows.length && <p>{search ? 'No saved templates match.' : 'Templates you save appear here, ready for any page.'}</p>}
+              {Boolean(library.data?.rows.length) && <div className={styles.tiles}>{library.data?.rows.map(row => {
+                const version = row.draft_version || row.live_version;
+                const inspect = () => { if (version) setChoice(current => current && current.key === row.key && 'version' in current && current.version === version ? current : { key: row.key, name: row.name, version }); };
+                return <button type="button" key={row.key} className={styles.tile}
+                  data-preview={choice && 'version' in choice && choice.key === row.key ? 'true' : 'false'}
+                  disabled={!version} aria-disabled={busy || !version} onKeyDown={dismissPreview} onMouseMove={inspect} onFocus={inspect}
+                  onClick={() => void openSaved(row.key, version, row.name)}>
+                  <TemplateThumbnail design="saved" /><strong>{row.name}</strong>
+                </button>;
+              })}</div>}
+              {(library.data?.total_pages ?? 0) > 1 && <div className={styles.pager}>
+                <Button size="sm" disabled={libraryPage < 2} onClick={() => { setChoice(null); setLibraryPage(n => n - 1); }}>Previous</Button>
+                <span>Page {libraryPage} of {library.data?.total_pages}</span>
+                <Button size="sm" disabled={libraryPage >= (library.data?.total_pages ?? 1)}
+                  onClick={() => { setChoice(null); setLibraryPage(n => n + 1); }}>Next</Button>
+              </div>}
+            </>}
+        </section>
       </div>
-    </div>}
-    {tab==='media'&&<MediaGallery/>}
-    {tab === 'import' && !confirmReplace && <label className={matchingFile ? styles.uploadButton : styles.upload}>
-      <FileUp size={matchingFile ? 16 : 24} aria-hidden="true" />
-      {matchingFile ? <strong>Choose another file</strong> : <>
-        <strong>Import a page, section or block</strong><span>Choose a Sniffspace layout JSON file.</span>
+    </div>
+  </>;
+
+  const importing = <>
+    {position}
+    {problem}
+    {!confirmReplace && <label className={styles.drop} data-chosen={Boolean(matchingFile)} data-over={over}
+      onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={event => { event.preventDefault(); setOver(false); void importFile(event.dataTransfer.files[0]); }}>
+      {matchingFile ? <span><strong>{matchingFile.name}</strong><bdi>{selectedFile?.filename}</bdi></span> : <>
+        <FileUp size={26} strokeWidth={1.75} aria-hidden="true" />
+        <strong>Import a page, section or block</strong><span>Drop a SniffSpace layout file here, or choose one. JSON, up to 4 MB.</span>
       </>}
+      <span className={styles.dropButton}>{busy ? 'Opening…' : matchingFile ? 'Choose another file' : 'Choose file'}</span>
       <input type="file" accept=".json,application/json" aria-label="Import layout file" disabled={busy}
         onChange={event => {
           const file = event.currentTarget.files?.[0];
@@ -243,29 +331,54 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
           void importFile(file);
         }} />
     </label>}
-    {tab === 'import' && matchingFile && <div className={styles.importSummary}>
-      <div role="status">
-        <strong>{matchingFile.name}</strong>
-        <bdi>{selectedFile?.filename}</bdi>
+    {matchingFile && (confirmReplace ? <>
+      <p role="status">Replace the layout and text in this draft? You can undo the replacement before saving. The published page stays unchanged.</p>
+      <div className={styles.actions}>
+        <Button onClick={() => setConfirmReplace(false)}>Cancel</Button>
+        <Button variant="primary" disabled={busy} onClick={() => { onRestore?.(matchingFile); onClose(); }}>Replace draft</Button>
       </div>
-      {confirmReplace ? <>
-        <p role="status">Replace the layout and text in this draft? You can undo the replacement before saving. The published page stays unchanged.</p>
-        <div className={styles.tools}>
-          <Button onClick={() => setConfirmReplace(false)}>Cancel</Button>
-          <Button variant="primary" disabled={busy} onClick={() => {onRestore?.(matchingFile);onClose();}}>Replace draft</Button>
-        </div>
-      </> : <div className={styles.tools}>
-        {matchingFile.sections.length > 0 && <Button disabled={busy} onClick={() => tryTemplate(matchingFile.sections,matchingFile.name)}>Preview as new sections</Button>}
-        <Button variant="secondary" disabled={busy} onClick={() => setConfirmReplace(true)}>Replace this draft with saved layout</Button>
-      </div>}
-    </div>}
-    {tab==='save'&&<div className={styles.form}>
-      <p>Saving <strong>{initialName}</strong> as a reusable layout.</p>
-      {includesBlog &&
-        <p role="status">Includes the live Blog article cards. Each copy loads the latest articles.</p>}
-      {sources.length > 0 && <p role="status">Live content from Home includes {sources.join(', ')}. Each copy loads the latest data.</p>}
-      {canSave&&<label>Keep as<select value={keepAs} onChange={e=>setKeepAs(e.target.value as LibraryKind)}><option value="template">Template: each page gets its own copy</option><option value="saved_section">Saved section: change it once for every page</option></select></label>}
-      {keepAs==='saved_section'&&<p>{LIBRARY.saved_section.about}</p>}
-      <label>Template name<input value={name} maxLength={50} onChange={e=>setName(e.target.value)}/></label><div className={styles.tools}>{canSave&&<Button variant="primary" loading={busy} onClick={()=>void save()}>Save to library</Button>}<Button variant="secondary" icon={<FileDown size={16}/>} onClick={()=>downloadLayout({...makeFile(),name:name.trim()||initialName})}>Download JSON</Button></div></div>}
-  </>}</Modal>;
+    </> : <div className={styles.actions}>
+      {matchingFile.sections.length > 0 && <Button disabled={busy} onClick={() => tryTemplate(matchingFile.sections, matchingFile.name)}>Preview as new sections</Button>}
+      <Button variant="secondary" disabled={busy} onClick={() => setConfirmReplace(true)}>Replace this draft with saved layout</Button>
+    </div>)}
+  </>;
+
+  const saving = <div className={styles.form}>
+    <p>Saving <strong>{initialName}</strong> as a reusable layout.</p>
+    {includesBlog && <p role="status">Includes the live Blog article cards. Each copy loads the latest articles.</p>}
+    {sources.length > 0 && <p role="status">Live content from Home includes {sources.join(', ')}. Each copy loads the latest data.</p>}
+    <label className={fields.field}>Template name<input value={name} maxLength={50} onChange={e => setName(e.target.value)} /></label>
+    {canSave && <fieldset className={styles.keep}>
+      <legend>Keep as</legend>
+      {([['template', 'Template', 'Each page gets its own copy.'], ['saved_section', 'Saved section', 'Change it once for every page.']] as const).map(([kind, label, about]) =>
+        <label key={kind}>
+          <input type="radio" name="keep-as" value={kind} checked={keepAs === kind} onChange={() => setKeepAs(kind)} />
+          <strong>{label}</strong><small>{about}</small>
+        </label>)}
+    </fieldset>}
+    {keepAs === 'saved_section' && <p>{LIBRARY.saved_section.about}</p>}
+    {problem}
+    <div className={styles.actions}>
+      {canSave && <Button variant="primary" loading={busy} onClick={() => void save()}>Save to library</Button>}
+      <Button variant="secondary" icon={<FileDown size={16} />} onClick={() => downloadLayout({ ...makeFile(), name: name.trim() || initialName })}>Download JSON</Button>
+    </div>
+  </div>;
+
+  // Single blocks are added beside the page. Whole layouts need room to be compared, so they get a window.
+  if (savedKey !== null || (tab === 'blocks' && !sample)) {
+    return <EditorPopover open backLabel="Back to canvas" title="Add block" onClose={onClose} busy={busy}>
+      <div className={`${styles.library} ${fields.fields}`}>{linkedSection || blocks}</div>
+    </EditorPopover>;
+  }
+  return <Modal open size={savingOnly ? 'md' : 'xl'} title={sample ? sample.name : tab === 'save' ? 'Save template' : 'Design library'} onClose={onClose} busy={busy}>
+    <div className={`${styles.library} ${fields.fields}`} data-window={savingOnly ? undefined : ''}>
+      {chosenSample || <>
+        {!savingOnly && <div className={styles.tabs} role="group" aria-label="Design library tools">
+          {LIBRARY_TABS.map(([key, label, Icon]) =>
+            <button type="button" key={key} aria-pressed={tab === key} disabled={busy} onClick={() => openTab(key)}><Icon size={16} aria-hidden="true" />{label}</button>)}
+        </div>}
+        {tab === 'templates' ? templates : tab === 'import' ? importing : tab === 'media' ? <MediaGallery /> : saving}
+      </>}
+    </div>
+  </Modal>;
 }

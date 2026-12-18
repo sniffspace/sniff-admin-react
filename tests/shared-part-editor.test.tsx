@@ -52,7 +52,7 @@ test('one selected menu and link stay identifiable when editing the audience and
   render(<Harness />);
   expect(screen.getByLabelText('Menu group')).toHaveValue('primary');
   await user.click(screen.getByRole('button', { name: 'Edit Learn Everyone' }));
-  expect(screen.getByRole('button', { name: 'Edit Learn Everyone' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Edit Learn Everyone' })).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByLabelText('Link label')).toHaveValue('Learn');
   await user.selectOptions(screen.getByLabelText('Show to'), 'signed_in');
   expect(draft()[0]?.links[0]).toMatchObject({ page: 'learn', audience: 'signed_in' });
@@ -132,11 +132,12 @@ const record: BuilderEntry = {
 /**
  * Opens a real shared part route with test-only data and blocked network calls.
  * @param path - The site part and optional edit suffix.
+ * @param entry - What the server holds for it.
  * @returns The test user's keyboard and pointer.
  */
-function open(path = 'header') {
+function open(path = 'header', entry: BuilderEntry = record) {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network disabled')));
-  vi.spyOn(builderApi, 'shared').mockResolvedValue(record);
+  vi.spyOn(builderApi, 'shared').mockResolvedValue(entry);
   vi.spyOn(builderApi, 'catalogue').mockResolvedValue({});
   vi.spyOn(builderApi, 'sharedVersion').mockImplementation(async (_, version) => ({
     hash: version === 3 ? 'draft' : 'live',
@@ -155,18 +156,19 @@ function open(path = 'header') {
 test('the selected design and audience control preview while publication requires confirmation', async () => {
   const publish = vi.spyOn(builderApi, 'publishShared').mockResolvedValue({ version: 3 });
   const user = open();
-  expect(await screen.findByRole('button', { name: 'Draft version 3' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Published version 2' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Draft' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Published' })).toBeVisible();
   expect(await screen.findByText('Learn')).toBeVisible();
   expect(screen.queryByText('Guides')).toBeNull();
-  await user.selectOptions(screen.getByLabelText('Preview menu as'), 'member');
+  await user.selectOptions(screen.getByLabelText('Preview as'), 'member');
   expect(screen.getByText('Guides')).toBeVisible();
   expect(screen.queryByText('Visit')).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Published version 2' }));
+  await user.click(screen.getByRole('button', { name: 'Published' }));
   expect(await screen.findByText('Live link')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Publish header' })).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Draft version 3' }));
-  await user.click(await screen.findByRole('button', { name: 'Publish header' }));
+  // Publishing is asked with the draft on the screen, never beside the design it would replace.
+  await user.click(screen.getByRole('button', { name: 'Publish header' }));
+  expect(screen.getByText('Guides')).toBeVisible();
+  expect(screen.queryByText('Live link')).toBeNull();
   expect(publish).not.toHaveBeenCalled();
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Publish header' }));
   await waitFor(() => expect(publish).toHaveBeenCalledWith('site_header', '3.1'));
@@ -206,4 +208,17 @@ test('a failed publish preserves the draft, revision choices and recovery contro
   expect(screen.getByRole('link', { name: 'Edit header' })).toBeVisible();
   expect(screen.getByText('Learn')).toBeVisible();
   expect(publish).toHaveBeenCalledTimes(1);
+});
+
+test('the editor names the same state as the view page: published, or the original design', async () => {
+  open('header/edit', { ...record, draft: null, draft_token: 'none' });
+  expect(await screen.findByText('Published')).toBeVisible();
+  expect(screen.queryByText('Original layout')).toBeNull();
+});
+
+test('a header that was never published is the original design in the editor too', async () => {
+  // Nothing saved yet: the editor starts from the menus the site is built with.
+  vi.spyOn(builderApi, 'menus').mockResolvedValue({ site_header: header, site_footer: [], notice: { text: '', link_text: '', enabled: false, url: '' } });
+  open('header/edit', { ...record, live_version: 0, draft: null, draft_token: 'none' });
+  expect(await screen.findByText('Original design')).toBeVisible();
 });

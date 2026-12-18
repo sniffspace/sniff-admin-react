@@ -196,7 +196,7 @@ describe('Customer edit', () => {
   it('before the access code (masked): first name, surname and mobile wait for the code - the first name is locked too, as the server refuses it (26 Nov 2026)', async () => {
     customer = { ...CUSTOMER, identity: 'masked', lastname: 'O******', mobile: '04******78', email: 'sa***@e****.com' } as never;
     mount('/customers/501/edit');
-    expect(await screen.findByText(/first name, surname and mobile are kept in the sign-in service too/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Select Show and enter your access code to edit the name and mobile/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/First name/)).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: /Surname/ })).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText(/State/), 'VIC');

@@ -7,9 +7,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
  * @param height - The device height used for a standalone preview or before the host is measured.
  * @param live - Whether to fit the height to the editing area.
  * @param border - The frame's combined left and right borders.
- * @returns The frame holder, scale and unscaled visitor viewport height.
+ * @param grow - Whether a wider area gives the visitor a wider window, as a larger computer screen does.
+ * @returns The frame holder, its scale, and the unscaled width and height of the visitor's window.
  */
-export function useCanvasFrame(width: number, height: number, live: boolean, border = 0) {
+export function useCanvasFrame(width: number, height: number, live: boolean, border = 0, grow = false) {
   const holder = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
 
@@ -21,8 +22,8 @@ export function useCanvasFrame(width: number, height: number, live: boolean, bor
       const frame = host.querySelector('iframe');
       if (!frame || host.clientWidth <= border) return;
 
-      // A mobile stage grows with its contents. Only a fixed desktop stage limits the window.
-      const fixedStage = stage && window.innerWidth > 760 && getComputedStyle(stage).overflowY === 'auto';
+      // A stage that scrolls by itself has a fixed height, and limits the window.
+      const fixedStage = stage && getComputedStyle(stage).overflowY === 'auto';
       const edge = fixedStage ? stage.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(stage).paddingBottom) || 0) - 1
         : window.innerHeight - window.scrollY - 16;
       const top = frame.getBoundingClientRect().top + (stage?.scrollTop ?? 0);
@@ -41,7 +42,8 @@ export function useCanvasFrame(width: number, height: number, live: boolean, bor
     };
   }, [width, border, live]);
 
-  const scale = room.width ? Math.min(1, room.width / width) : 1;
+  const frameWidth = grow ? Math.max(width, room.width) : width;
+  const scale = room.width ? Math.min(1, room.width / frameWidth) : 1;
   const frameHeight = live && room.height ? Math.ceil(room.height / scale) : height;
-  return { holder, scale, frameHeight };
+  return { holder, scale, frameWidth, frameHeight };
 }

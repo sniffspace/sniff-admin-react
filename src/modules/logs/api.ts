@@ -142,6 +142,7 @@ export interface LogCall {
   path: string;
   status: string;
   outcome: string;
+  message?: string;
   tone: 'success' | 'danger' | 'neutral';
   took: string;
 }

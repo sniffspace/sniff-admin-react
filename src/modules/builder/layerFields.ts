@@ -1,4 +1,5 @@
 import type {BlockField,Catalogue} from './api';
+import { panelTypes } from './layerInsertion';
 import type {Layer} from './layers';
 
 /** Lists only the settings that can affect this layer's current arrangement. */
@@ -22,4 +23,17 @@ export function layerFields(node:Layer,catalogue:Catalogue):Record<string,BlockF
   if(node.blocks?.length!==2)delete result.split;
   if(!imageCard)delete result.image_position;
   return result;
+}
+
+/**
+ * Says why a block's Content tab has no fields, so an empty panel never looks broken.
+ *
+ * @param type - The block's type.
+ * @returns The words to show, or nothing for tabs and questions: those are edited right there.
+ */
+export function emptyNote(type: string): string | undefined {
+  if (panelTypes.has(type)) return undefined;
+  return type === 'columns' || type === 'grid'
+    ? 'This block holds other blocks. How many columns it has is under Layout.'
+    : 'Nothing to fill in here. Its size and look are under Layout and Style.';
 }

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ChevronsDownUp, ChevronsUpDown, FileImage, Search, Type, X } from 'lucide-react';
 import type { ContentChoice } from './blockChoices';
-import styles from './DesignTools.module.css';
+import styles from './Layers.module.css';
 
 interface Props {
   collapse: () => void;
@@ -25,8 +25,8 @@ export function LayerTreeHeader({ collapse, expand, choices, children }: Props) 
     (context + ' ' + value).toLocaleLowerCase().includes(term)) : [];
   const clear = () => { setQuery(''); input.current?.focus(); };
   return <>
-    <div className={styles.treeHeading}>
-      <label className={styles.findField}>
+    <div className={styles.head}>
+      <label className={styles.find}>
         <Search size={16} aria-hidden="true" />
         <input ref={input} type="search" maxLength={160} placeholder="Find content" aria-label="Find content" value={query}
           onChange={event => { setQuery(event.target.value); setLimit(30); }}
@@ -36,7 +36,7 @@ export function LayerTreeHeader({ collapse, expand, choices, children }: Props) 
           }} />
       </label>
       {query ? <button type="button" aria-label="Clear search" onClick={clear}><X size={17} aria-hidden="true" /></button> :
-        <div role="group" aria-label="Layer display">
+        <div className={styles.headTools} role="group" aria-label="Layer display">
           <button type="button" aria-label="Collapse all layers" title="Collapse all" onClick={collapse}>
             <ChevronsDownUp size={17} aria-hidden="true" />
           </button>

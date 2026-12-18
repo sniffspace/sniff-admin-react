@@ -20,13 +20,6 @@ beforeEach(() => {
   vi.spyOn(builderApi, 'schedule').mockResolvedValue({ version: 3 });
   vi.spyOn(builderApi, 'cancelSchedule').mockResolvedValue({ version: 5 });
   vi.spyOn(builderApi, 'discard').mockResolvedValue({ draft_token: 'none' });
-  vi.spyOn(builderApi, 'restore').mockResolvedValue({ draft_token: '4.1', version: 4 });
-  vi.spyOn(builderApi, 'history').mockResolvedValue({ total: 5, rows: [
-    { version: 5, state: 'scheduled', is_live: false, published_date: null, updated_date: '2026-12-14 11:00:00' },
-    { version: 4, state: 'discarded', is_live: false, published_date: null, updated_date: '2026-12-14 10:30:00' },
-    { version: 3, state: 'draft', is_live: false, published_date: null, updated_date: '2026-12-14 10:00:00' },
-    { version: 2, state: 'published', is_live: true, published_date: '2026-12-10 09:00:00', updated_date: '2026-12-10 09:00:00' },
-    { version: 1, state: 'published', is_live: false, published_date: '2026-12-01 09:00:00', updated_date: '2026-12-01 09:00:00' }] });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -80,16 +73,9 @@ it('discards the draft only after a question', async () => {
   expect(builderApi.discard).toHaveBeenCalledWith('page', 'park', '3.4');
 });
 
-it('restores an earlier version as a draft and says what it replaces', async () => {
-  const user = userEvent.setup();
+it('leaves restoring to the History tab, so there is one place for it', () => {
   open(entry());
-  await user.click(screen.getByRole('button', { name: 'Restore a version' }));
-  const choice = await screen.findByRole('combobox', { name: 'Version' });
-  expect(within(choice).getAllByRole('option')).toHaveLength(2);
-  expect(screen.getByRole('dialog')).toHaveTextContent('replaces your open draft');
-  await user.selectOptions(choice, '1');
-  await user.click(screen.getByRole('button', { name: 'Restore as draft' }));
-  expect(builderApi.restore).toHaveBeenCalledWith('page', 'park', '3.4', 1);
+  expect(screen.queryByRole('button', { name: /Restore/ })).toBeNull();
 });
 
 it('offers each action only to a role that may use it, and only when there is something to act on', () => {

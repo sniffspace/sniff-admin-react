@@ -116,7 +116,9 @@ it('keeps no copy after a save and after the admin chooses to leave', async () =
   await user.click(row('Creek path'));
   await user.keyboard('{Delete}');
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
-  await screen.findByText('Elsewhere');
+  // Saving keeps the editor open, as it does for the original pages.
+  expect(await screen.findByText(/^Draft saved/, { selector: '[role=status]' })).toBeInTheDocument();
+  expect(screen.queryByText('Elsewhere')).toBeNull();
   first.unmount();
   expect(Object.keys(localStorage).filter(key => key.startsWith('sniff-admin-draft'))).toEqual([]);
   open();

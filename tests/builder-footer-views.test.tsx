@@ -36,14 +36,14 @@ function openFooter(edit: boolean) {
 
 test('saved footer preview honours column visibility, legal links and desktop copy', async () => {
   openFooter(false);
-  const preview = within(await screen.findByRole('region', { name: 'Menu preview' }));
+  const preview = within(await screen.findByRole('region', { name: 'Page preview' }));
   expect(preview.queryByText('Hidden news')).toBeNull();
   expect(preview.getByText('Privacy')).toBeVisible();
   expect(preview.queryByText('Hidden store')).toBeNull();
   expect(preview.getByText('Test app')).toBeVisible();
   expect(preview.getByText(/Happy dogs \d{4}/)).toBeVisible();
   expect(preview.getByText('Visit Support')).toBeVisible();
-  fireEvent.click(preview.getByRole('button', { name: 'Phone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
   expect(preview.queryByText('Test app')).toBeNull();
   expect(preview.getByText('Privacy')).toBeVisible();
 });

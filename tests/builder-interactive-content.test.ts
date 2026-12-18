@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { makeLayer } from '../src/modules/app-pages/nativeDesign';
 import { editLayer, moveLayer, type Layer } from '../src/modules/builder/layers';
-import { insertLayers } from '../src/modules/builder/layerInsertion';
+import { insertionChoices, insertLayers } from '../src/modules/builder/layerInsertion';
 import { relocateLayer } from '../src/modules/builder/relocate';
 
 const text = (id: string): Layer => ({ id, type: 'text', v: 1, props: { text: id } });
@@ -35,6 +35,23 @@ it.each(['tabs', 'accordion'])('makes every new child in %s visible and preserve
     ...node, blocks: [node.blocks![0]!, text('copy'), node.blocks![1]!],
   }));
   expect(duplicated.sections[0]?.props?.labels).toHaveLength(3);
+});
+
+it.each(['tabs', 'accordion'])('adds a block beside the content of one panel of %s, not as a panel of its own', type => {
+  const tree = { blocks: [panels(type)], order: ['guide'] };
+  const once = insertLayers(tree, [text('extra')], { id: 'late', side: 'with' });
+  const group = once.blocks[0]?.blocks?.[1];
+  expect(once.blocks[0]?.props?.labels).toEqual(['Arrival', 'Departure']);
+  expect(once.blocks[0]?.blocks).toHaveLength(2);
+  expect(group?.type).toBe('box');
+  expect(group?.blocks?.map(block => block.id)).toEqual(['late', 'extra']);
+  // The second one joins the same group instead of nesting a group in a group.
+  const twice = insertLayers(once, [text('more')], { id: group!.id, side: 'with' });
+  expect(twice.blocks[0]?.blocks?.[1]?.blocks?.map(block => block.id)).toEqual(['late', 'extra', 'more']);
+  expect(tree.blocks[0]?.blocks?.[1]?.id).toBe('late');
+  // The place is offered by the panel's own name.
+  expect(insertionChoices(tree, {}, false).filter(choice => choice.point.side === 'with').map(choice => choice.text)).toEqual(['In Arrival', 'In Departure']);
+  expect(insertionChoices(tree, {}, true).some(choice => choice.point.side === 'with')).toBe(false);
 });
 
 it('leaves untouched labels and non-interactive containers alone during text changes', () => {

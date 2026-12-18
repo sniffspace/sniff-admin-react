@@ -232,3 +232,6 @@
   .createButton svg:last-child, .userButton > svg { display: none; }
   .header .createButton, .header .userButton { padding-inline: 4px; }
 }
+
+.cueSlot { flex: none; }
+.cueSlot:empty { display: none; }

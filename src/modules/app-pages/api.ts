@@ -254,8 +254,8 @@ export const appPagesApi = {
 /** Every status a page can have: the word on its badge and its colour (one meaning per colour). */
 export const APP_PAGE_STATUS = {
   draft: { label: 'Draft waiting', tone: 'warning' },
-  live: { label: 'Changed words live', tone: 'success' },
-  original: { label: 'Original words', tone: 'neutral' },
+  live: { label: 'Published', tone: 'success' },
+  original: { label: 'Original page', tone: 'neutral' },
 } as const satisfies Record<AppPageStatus, StatusDef>;
 
 /**

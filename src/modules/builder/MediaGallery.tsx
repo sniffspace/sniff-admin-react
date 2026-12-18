@@ -1,22 +1,33 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Upload } from 'lucide-react';
 import { PER_PAGE_OPTIONS } from '@/types';
 import { Button } from '@/components/ui';
 import { http } from '@/lib/http';
+import { PICTURE_TYPES, uploadPicture, type MediaPicture } from './pictures';
+import { UploadProgress } from './UploadProgress';
+import fields from './EditorFields.module.css';
 import styles from './DesignTools.module.css';
 
-export interface MediaPicture {
-  id: number;
-  url: string;
-  width: number;
-  height: number;
-  title: string;
-  alt_text: string;
-}
 export const MediaRights = createContext({ edit: false, publish: false });
 
-/** Shows searchable media, edits accessible descriptions and restores files previously moved to the bin. */
-export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => void }) {
+interface Props {
+  /** Uses one picture; the gallery is then a picker. */
+  choose?: (picture: MediaPicture) => void;
+  /** Uses several pictures, in the order they were picked. */
+  chooseMany?: (pictures: MediaPicture[]) => void;
+  /** How many pictures there is still room for when several can be picked. */
+  room?: number;
+}
+
+/**
+ * The media library: search and upload pictures, change their titles and descriptions, and move them to the
+ * bin or back. It is also the picker for one picture, or for several at once.
+ *
+ * @param props - What to do with the pictures that are picked. Without it the library is only managed.
+ * @returns The pictures with their buttons.
+ */
+export function MediaGallery({ choose, chooseMany, room = Infinity }: Props) {
   const rights = useContext(MediaRights),
     cache = useQueryClient();
   const [input, setInput] = useState('');
@@ -28,7 +39,10 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
   const [note, setNote] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<MediaPicture[]>([]);
+  const [sending, setSending] = useState<{ value: number | null; place: string } | null>(null);
   const flight = useRef(false);
+  const files = useRef<HTMLInputElement>(null);
   const heading = useId();
   const previousId = useRef<number | null>(null);
   const gallery = useRef<HTMLDivElement>(null);
@@ -66,6 +80,43 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
         signal,
       }),
   });
+  /**
+   * Sends the chosen files one after another, then shows the library from its newest picture.
+   *
+   * @param chosen - The files, in the order the computer gives them.
+   * @returns When every file has been sent or refused.
+   */
+  const upload = async (chosen: File[]) => {
+    if (!chosen.length || flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    setError('');
+    setNote('');
+    const added: MediaPicture[] = [];
+    const refused: string[] = [];
+    for (const [at, file] of chosen.entries()) {
+      const place = chosen.length > 1 ? at + 1 + ' of ' + chosen.length : '';
+      setSending({ value: 0, place });
+      try {
+        added.push(await uploadPicture(file, (value) => setSending({ value, place })));
+      } catch (problem) {
+        const reason = problem instanceof Error ? problem.message : 'The picture could not be uploaded.';
+        refused.push(chosen.length > 1 ? file.name + ': ' + reason : reason);
+      }
+    }
+    setSending(null);
+    flight.current = false;
+    setBusy(false);
+    setError(refused.join(' '));
+    if (!added.length) return;
+    void cache.invalidateQueries({ queryKey: ['builder-picture-library'] });
+    if (choose) return choose(added[0]!);
+    setPicked((now) => (chooseMany ? [...now, ...added].slice(0, room) : now));
+    setInput('');
+    setSearch('');
+    setPage(1);
+    setNote(added.length === 1 ? 'Picture uploaded.' : added.length + ' pictures uploaded.');
+  };
   const save = async (pic: MediaPicture, action: 'edit' | 'hide' | 'show') => {
     if (flight.current) return;
     flight.current = true;
@@ -96,13 +147,18 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
     }
   };
   return (
-    <div className={styles.mediaGallery} ref={gallery}>
+    <div className={`${fields.fields} ${styles.mediaGallery}`} ref={gallery}>
       {!selected && <div className={styles.mediaSearch}>
         <label>
           <span className="visually-hidden">Search pictures</span>
           <input type="search" placeholder="Search pictures" maxLength={80} value={input}
             onChange={event => { setInput(event.target.value); setError(''); setNote(''); }} />
         </label>
+        {rights.edit && !bin && <>
+          <Button icon={<Upload size={16} aria-hidden="true" />} loading={sending !== null} disabled={busy} onClick={() => files.current?.click()}>Upload picture</Button>
+          <input ref={files} type="file" className="visually-hidden" tabIndex={-1} aria-label="Choose a picture file" accept={PICTURE_TYPES}
+            multiple={!choose} disabled={busy} onChange={event => { const chosen = [...(event.target.files ?? [])]; event.target.value = ''; void upload(chosen); }} />
+        </>}
         {rights.publish && <Button variant="secondary" disabled={busy} aria-pressed={bin} onClick={() => {
           setBin(!bin);
           setPage(1);
@@ -110,6 +166,7 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
           setNote('');
         }}>{bin ? 'Back to pictures' : 'Show bin'}</Button>}
       </div>}
+      {sending && <UploadProgress value={sending.value} place={sending.place} />}
       {note && <p role="status">{note}</p>}
       {error && <p role="alert">{error}</p>}
       {!selected && list.error && <div role="alert" className={styles.mediaFeedback}>
@@ -125,8 +182,9 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
             {search && <Button onClick={() => setInput('')}>Clear search</Button>}
           </div>}
           <div className={styles.mediaGrid}>
-            {list.data?.rows.map((pic) => (
-              <article key={pic.id} data-picture-id={pic.id} aria-labelledby={heading + pic.id} className={styles.mediaTile}>
+            {list.data?.rows.map((pic) => {
+              const isPicked = picked.some((one) => one.id === pic.id);
+              return <article key={pic.id} data-picture-id={pic.id} data-picked={isPicked || undefined} aria-labelledby={heading + pic.id} className={styles.mediaTile}>
                 <img src={pic.url} alt={pic.alt_text || ''} loading="lazy" />
                 <strong id={heading + pic.id} title={pic.title}>{pic.title || 'Picture ' + pic.id}</strong>
                 <small>
@@ -136,6 +194,13 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
                   {choose && !bin && (
                     <button type="button" className={styles.choosePicture} onClick={() => choose(pic)}>
                       Use picture
+                    </button>
+                  )}
+                  {chooseMany && !bin && (
+                    <button type="button" className={styles.choosePicture} aria-pressed={isPicked} aria-label={'Select ' + (pic.title || 'Picture ' + pic.id)}
+                      disabled={!isPicked && picked.length >= room}
+                      onClick={() => setPicked(isPicked ? picked.filter((one) => one.id !== pic.id) : [...picked, pic])}>
+                      {isPicked && <Check size={15} aria-hidden="true" />}{isPicked ? 'Selected' : 'Select'}
                     </button>
                   )}
                   {rights.edit && !bin && (
@@ -153,6 +218,7 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
                   {rights.publish && (
                     <button
                       type="button"
+                      data-danger={bin ? undefined : ''}
                       onClick={() => {
                         if (bin) void save(pic, 'show');
                         else {
@@ -166,8 +232,8 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
                     </button>
                   )}
                 </div>
-              </article>
-            ))}
+              </article>;
+            })}
           </div>
         </>
       ))}
@@ -229,6 +295,12 @@ export function MediaGallery({ choose }: { choose?: (picture: MediaPicture) => v
           </Button>
         </div>
       )}
+      {chooseMany && !selected && <div className={styles.mediaPicked}>
+        <span role="status">{picked.length ? picked.length + ' selected' : 'Select the pictures to add.'}{picked.length >= room && ' The gallery is full.'}</span>
+        <Button variant="primary" disabled={!picked.length || busy} onClick={() => chooseMany(picked)}>
+          {picked.length ? 'Add ' + picked.length + (picked.length === 1 ? ' picture' : ' pictures') : 'Add pictures'}
+        </Button>
+      </div>}
     </div>
   );
 }

@@ -1,24 +1,23 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { useCanvasFrame } from '../builder/useCanvasFrame';
-import type { Ref } from 'react';
-import { ExternalLink, RotateCw } from 'lucide-react';
 import type { Device } from './pageParts';
 import styles from './AppFrame.module.css';
 
 /* Pages (owner, 8 Dec 2026: the preview must be the page exactly as the app shows it). The app's own
-   page in a frame, at the size a computer or a phone gives it: a computer's 1440 pixels are scaled
-   down to fit, so the app lays the page out as it does on a computer, not as it would in a narrow box. */
+   page in a frame, at the size each device gives it: a computer's 1440 pixels are scaled down to fit,
+   so the app lays the page out as it does on a computer, not as it would in a narrow box. */
 
-/** The window the app is given on each device: a common laptop and a common phone. */
+/** The window the app is given on each device: a common laptop, tablet and phone. */
 const APP_WINDOW: Record<Device, { width: number; height: number }> = {
-  computer: { width: 1440, height: 900 },
+  desktop: { width: 1440, height: 900 },
+  tablet: { width: 768, height: 1024 },
   phone: { width: 390, height: 844 },
 };
 
 /**
  * Opens the full visitor page and enables editor messages only on the editing canvas.
  *
- * @param {string} src - The page's address.
+ * @param src - The page's address.
  * @param liveEdit - Whether this frame accepts unsaved draft updates.
  * @returns The full visitor address, including any existing draft ticket.
  */
@@ -33,86 +32,51 @@ function frameAddress(src: string, liveEdit: boolean): string {
   }
 }
 
-/**
- * The address as the bar shows it: no scheme, and no preview ticket (it means nothing to a person).
- *
- * @param {string} src - The page's address.
- * @returns {{ host: string, path: string }} The site and the page's path.
- */
-function shownAddress(src: string): { host: string; path: string } {
-  try {
-    const url = new URL(src);
-    return { host: url.host, path: url.pathname };
-  } catch {
-    return { host: '', path: src };
-  }
+interface Props {
+  /** The page's address in the app. */
+  src: string;
+  device: Device;
+  /** What the frame shows, for screen readers. */
+  title: string;
+  liveEdit?: boolean;
+  /** Whether the frame takes all the height it is given, as the page of the editing screen does. */
+  fill?: boolean;
+  frameRef?: Ref<HTMLIFrameElement>;
+  /** Told each time the app's page has loaded. */
+  onLoad?: () => void;
 }
 
 /**
- * The app's own page in a browser-like frame, scaled to fit the space it is given.
+ * The app's own page, scaled to fit the space it is given.
  *
- * @param {object} props - The frame's settings.
- * @param {string} props.src - The page's address in the app.
- * @param {Device} props.device - The device whose window the app is given.
- * @param {string} props.title - What the frame shows, for screen readers.
- * @param {string} [props.tag] - A short word beside the address, such as "Draft".
- * @param {Ref<HTMLIFrameElement>} [props.frameRef] - The frame itself, for a page that talks to it.
- * @param {() => void} [props.onLoad] - Told each time the app's page has loaded.
- * @returns {JSX.Element} The framed page.
+ * @param props - The address, the device and what to tell the editor.
+ * @returns The framed page, with a placeholder until it has loaded.
  */
-export function AppFrame({ src, device, title, tag, frameRef, onLoad, liveEdit = false }: { src: string; device: Device; title: string; tag?: string; liveEdit?: boolean; frameRef?: Ref<HTMLIFrameElement>; onLoad?: () => void }) {
+export function AppFrame({ src, device, title, frameRef, onLoad, liveEdit = false, fill = liveEdit }: Props) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const [reloads, setReloads] = useState(0);
   const size = APP_WINDOW[device];
-
-  const { holder, scale, frameHeight } = useCanvasFrame(size.width, size.height, liveEdit, 2);
-  const frameKey = `${src}#${reloads}`;
-  const loading = loadedSrc !== frameKey;
-  const address = shownAddress(src);
-
+  const { holder, scale, frameWidth, frameHeight } = useCanvasFrame(size.width, size.height, fill, 0, fill && device === 'desktop');
   return (
     <div className={styles.frame} ref={holder}>
-      <div className={styles.window} data-device={device} data-live={liveEdit} style={{ width: Math.round(size.width * scale) + 2 }}>
-        <div className={styles.bar}>
-          <span className={styles.dots} aria-hidden="true">
+      <div className={styles.viewport} data-frame="" data-device={device} style={{ width: Math.round(frameWidth * scale), height: Math.floor(frameHeight * scale) }}>
+        <iframe
+          key={src}
+          ref={frameRef}
+          src={frameAddress(src, liveEdit)}
+          title={title}
+          style={{ width: frameWidth, height: frameHeight, transform: scale === 1 ? undefined : `scale(${scale})` }}
+          onLoad={() => {
+            setLoadedSrc(src);
+            onLoad?.();
+          }}
+        />
+        {loadedSrc === src ? null : (
+          <div className={styles.loading} role="status" aria-label="Opening the page in the app">
             <span />
             <span />
             <span />
-          </span>
-          <span className={styles.address} title={`${address.host}${address.path}`}>
-            {address.host}
-            <strong>{address.path}</strong>
-          </span>
-          {tag ? <span className={styles.tag}>{tag}</span> : null}
-          <button type="button" className={styles.barButton} aria-label="Load the page again" title="Load the page again" onClick={() => setReloads((count) => count + 1)}>
-            <RotateCw size={16} aria-hidden="true" />
-          </button>
-          <a className={styles.barButton} href={src} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={16} aria-hidden="true" />
-            <span className={styles.openLabel}>Open in a new tab</span>
-            <span className={styles.srOnly}> (opens a new tab)</span>
-          </a>
-        </div>
-        <div className={styles.viewport} style={{ width: Math.round(size.width * scale), height: Math.floor(frameHeight * scale) }}>
-          <iframe
-            key={frameKey}
-            ref={frameRef}
-            src={frameAddress(src, liveEdit)}
-            title={title}
-            style={{ width: size.width, height: frameHeight, transform: scale === 1 ? undefined : `scale(${scale})` }}
-            onLoad={() => {
-              setLoadedSrc(frameKey);
-              onLoad?.();
-            }}
-          />
-          {loading ? (
-            <div className={styles.loading} role="status" aria-label="Opening the page in the app">
-              <span />
-              <span />
-              <span />
-            </div>
-          ) : null}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

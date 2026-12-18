@@ -1,64 +1,44 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, X } from 'lucide-react';
-import styles from './DesignTools.module.css';
+import { ArrowLeft } from 'lucide-react';
+import { StudioDockContext } from './studioDock';
+import fields from './EditorFields.module.css';
+import styles from './EditorPopover.module.css';
 
 interface Props {
   open: boolean;
   title: string;
+  /** A small line under the title that says where the part sits on the page. */
+  detail?: string;
   children: ReactNode;
   actions?: ReactNode;
   onClose: () => void;
   busy?: boolean;
-  size?: 'sm' | 'md' | 'lg';
   backLabel?: string;
-  contentHeading?: boolean;
   /** The panel edits the chosen layer, so layer shortcuts keep working beside it. */
   layerSettings?: boolean;
 }
 
 /**
- * Leaves the toolbar and Layers available alongside a non-modal editor.
+ * Opens one editor tool in the side panel, so the page stays in view and every tool is in the same
+ * place. On a phone, where there is no side panel, the same tool is a sheet at the foot of the screen.
  *
- * @param props - The editor heading, content and close controls.
- * @returns An anchored dialog or a phone sheet while the editor is open.
+ * @param props - The tool's heading, content and what closing it does.
+ * @returns A dialog that leaves the page and the bar above it usable, while the tool is open.
  */
-export function EditorPopover({ open, title, contentHeading, children, actions, onClose, busy = false, size = 'md', backLabel = 'Back to Layers', layerSettings = false }: Props) {
+export function EditorPopover({ open, title, detail, children, actions, onClose, busy = false, backLabel = 'Back to Layers', layerSettings = false }: Props) {
   const heading = useId();
   const panel = useRef<HTMLDivElement>(null);
   const startedInside = useRef(false);
-  const [position, setPosition] = useState<{ left: number; width: number; top: number }>();
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    startedInside.current = false;
-    const canvas = document.querySelector<HTMLElement>('[data-builder-canvas]');
-    const measure = (event?: Event) => {
-      if (event?.target instanceof Node && panel.current?.contains(event.target)) return;
-      const rect = canvas?.getBoundingClientRect();
-      const margin = 12;
-      const available = window.innerWidth - margin * 2;
-      const left = Math.max(margin, Math.min((rect?.left ?? 0) + margin, window.innerWidth - 410 - margin));
-      const width = Math.min(available, window.innerWidth - left - margin, size === 'lg' ? 720 : 410);
-      // The editor can open below a wrapped toolbar, with less than one panel height left.
-      const top = Math.max(margin, Math.min((rect?.top ?? 72) + 8, window.innerHeight * 0.25 - margin));
-      setPosition(previous => previous?.left === left && previous.width === width && previous.top === top
-        ? previous : { left, width, top });
-    };
-    measure();
-    const observer = canvas && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
-    if (canvas) observer?.observe(canvas);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
-    };
-  }, [open, size]);
+  const dock = useContext(StudioDockContext);
+  const showPanel = dock?.setHidden;
+  // The side panel is drawn just before the tools that open in it.
+  const ready = open && (!dock || dock.host !== null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!ready) return;
+    showPanel?.(false);
+    startedInside.current = false;
     const previous = document.activeElement;
     panel.current?.focus({ preventScroll: true });
     return () => {
@@ -66,7 +46,7 @@ export function EditorPopover({ open, title, contentHeading, children, actions, 
         previous.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, [ready, showPanel]);
 
   useEffect(() => {
     if (!open) return;
@@ -95,24 +75,22 @@ export function EditorPopover({ open, title, contentHeading, children, actions, 
     }
   }
 
-  if (!open) return null;
+  if (!ready) return null;
   return createPortal(
-    <div ref={panel} className={styles.editPopup} role="dialog" tabIndex={-1} aria-labelledby={heading} style={position} data-layer-settings={layerSettings || undefined}
+    <div ref={panel} className={styles.panel} role="dialog" tabIndex={-1} aria-labelledby={heading} aria-describedby={detail ? heading + '-detail' : undefined} data-layer-settings={layerSettings || undefined}
       onMouseDownCapture={guardOpeningClick} onClickCapture={guardOpeningClick}>
-      <header>
-        <button type="button" disabled={busy} onClick={onClose} className={styles.popBack}>
-          <ArrowLeft size={16} aria-hidden="true" />{backLabel}
+      <header className={styles.head}>
+        <button type="button" disabled={busy} onClick={onClose} className={styles.back} aria-label={backLabel} title={backLabel}>
+          <ArrowLeft size={18} aria-hidden="true" />
         </button>
-        <button type="button" disabled={busy} onClick={onClose} aria-label="Close editor">
-          <X size={17} aria-hidden="true" />
-        </button>
+        <div className={styles.name}>
+          <h2 className={styles.title} id={heading} title={title}>{title}</h2>
+          {detail && <p className={styles.detail} id={heading + '-detail'} title={detail}>{detail}</p>}
+        </div>
       </header>
-      <div className={styles.popBody}>
-        <h2 hidden={contentHeading} className={styles.popTitle} id={heading}>{title}</h2>
-        {children}
-      </div>
-      {actions && <div className={styles.popActions}>{actions}</div>}
+      <div className={`${styles.body} ${fields.fields}`}>{children}</div>
+      {actions && <div className={styles.actions}>{actions}</div>}
     </div>,
-    document.body,
+    dock?.host ?? document.body,
   );
 }

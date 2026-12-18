@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
+import { ArrowDown, ArrowLeft, CircleAlert, CircleCheck, Info, ChevronDown, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ContentSkeleton, ErrorState, PageSkeleton } from '@/components/common/States';
@@ -10,7 +10,7 @@ import { knownStatus } from '@/lib/format';
 import { toast } from '@/hooks/useToast';
 
 import { logApi, logKeys } from './api';
-import type { LogCompareRow, LogFact, LogSection, LogValueGroup, LogValueRow } from './api';
+import type { LogCall, LogCompareRow, LogFact, LogSection, LogValueGroup, LogValueRow } from './api';
 import { AboutCell } from './AboutCell';
 import styles from './Logs.module.css';
 
@@ -29,6 +29,40 @@ async function copyDiagnostic(text: string) {
   }
 }
 
+/**
+ * Offers a specific investigation step without treating an HTTP response as proof of a write.
+ *
+ * @param call - The outcome already interpreted by the service.
+ * @returns Guidance for a recorded failure or an incomplete result.
+ */
+function nextCheck(call?: LogCall | null) {
+  if (!call || call.tone === 'success') return '';
+  if (call.tone === 'neutral') return 'Check the affected record to confirm the outcome.';
+  switch (Number.parseInt(call.status, 10)) {
+    case 400:
+    case 422: return 'Check the submitted fields against the response in Technical details.';
+    case 401: return 'Check whether the person was signed in when this happened.';
+    case 403: return 'Check the person’s role and their access to this record.';
+    case 404: return 'Check that the record still exists and the link points to it.';
+    case 409: return 'Compare the current record with the submitted change before trying again.';
+    case 429: return 'Check for repeated requests around this time.';
+    default: return 'Check the affected record and nearby entries before repeating the action.';
+  }
+}
+
+/**
+ * Keeps the original database key available alongside a readable label.
+ *
+ * @param name - A screened field name from the server.
+ * @returns The label for a comparison or an input field.
+ */
+function FieldName({ name }: { name: string }) {
+  const label = name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\bid\b/gi, 'ID');
+  return label === name ? <span>{name}</span> : (
+    <span className={styles.fieldName}>{label.charAt(0).toUpperCase() + label.slice(1)}<code>{name}</code></span>
+  );
+}
+
 /** Shows the screened copy as formatted JSON or text. */
 function Stored({ text, json, empty }: { text: string; json: boolean; empty?: string }) {
   if (!text) return <p className="text-muted">{empty || 'Nothing was recorded.'}</p>;
@@ -44,7 +78,7 @@ function Stored({ text, json, empty }: { text: string; json: boolean; empty?: st
 /** One stored value: the words Node gave it, or what it says about an empty or hidden one. */
 function Value({ value, state }: { value: string; state: string }) {
   if (state === 'empty') return <span className={styles.valueQuiet}>{value || 'Empty'}</span>;
-  if (state === 'absent') return <span className={styles.valueQuiet}>Not there</span>;
+  if (state === 'absent') return <span className={styles.valueQuiet}>Not recorded</span>;
   if (state === 'hidden') return <span className={styles.valueQuiet}>{value}</span>;
   return <span className={styles.value}>{value}</span>;
 }
@@ -78,7 +112,7 @@ function Values({ group }: { group: LogValueGroup }) {
         <dl className={styles.values}>
           {group.rows.map((row: LogValueRow, index) => (
             <div key={row.name + index}>
-              <dt><code>{row.name}</code></dt>
+              <dt><FieldName name={row.name} /></dt>
               <dd><Value value={row.value} state={row.state} /></dd>
             </div>
           ))}
@@ -108,7 +142,7 @@ function Compare({ rows, empty }: { rows: LogCompareRow[]; empty?: string }) {
           {rows.map((row) => (
             <tr key={row.name} data-changed={row.changed ? 'true' : undefined}>
               <th scope="row">
-                <code>{row.name}</code>
+                <FieldName name={row.name} />
                 {row.changed ? <span className={styles.changedMark}>Changed</span> : null}
               </th>
               <td data-column="Before"><Value value={row.before} state={row.before_state} /></td>
@@ -200,10 +234,19 @@ export default function LogDetailPage() {
   const asStored = unlocked && !sections.length && !copies.length;
   const who = entry.who;
   const report = entry.diagnosis?.report;
+  const person = who.label || who.name || (who.id ? `User #${who.id}` : 'The system');
+  const mainSections = sections.filter(section => ['changes', 'before', 'after'].includes(section.key));
+  const comparison = mainSections.find(section => section.key === 'changes');
+  const technical = sections.filter(section => !mainSections.includes(section));
+  const heading = entry.title || entry.kind || 'Log entry';
+  const message = call?.message && call.message.trim() !== heading.trim() ? call.message.trim() : '';
+  const explanation = entry.diagnosis?.explanation?.trim();
+  const summary = [heading.trim(), message, explanation].includes(entry.summary?.trim()) ? '' : entry.summary;
+  const guidance = nextCheck(call);
   return (
     <>
       <PageHead
-        title={entry.title || entry.kind || 'Log entry'}
+        title={heading}
         subtitle={`Entry #${entry.id}`}
         aside={<Badge tone={status.tone}>{status.label}</Badge>}
         crumbs={[{ label: 'System' }, { label: 'Activity logs', to: back }, { label: `#${entry.id}` }]}
@@ -228,125 +271,115 @@ export default function LogDetailPage() {
         </nav>
       ) : null}
       <div className={styles.layout}>
-        <Card title="At a glance" description="Sydney time, the person and the affected record." actions={report ? (
-          <Button variant="secondary" size="sm" icon={<Copy size={14} aria-hidden="true" />}
-            title="Excludes names, addresses and request values" onClick={() => void copyDiagnostic(report)}>
-            Copy diagnostic
-          </Button>
-        ) : undefined}>
-          {entry.diagnosis && <p className={styles.diagnosis} data-tone={status.tone}>{entry.diagnosis.explanation}</p>}
-          {call ? (
-            <div className={styles.callLine} role="group" aria-label="The request and its result">
-              {call.method && <span className={styles.method}>{call.method}</span>}
-              {call.path && <code className={styles.path}>{call.path}</code>}
-              <Badge tone={call.tone}>{[call.status, call.outcome].filter(Boolean).join(' · ')}</Badge>
-              {call.took ? <span className={styles.took}>{call.took}</span> : null}
+        <section className={styles.outcome} aria-label="Event summary" data-cue-clear>
+          <div className={styles.diagnosis} data-tone={status.tone}>
+            <div className={styles.resultTitle}>
+              {status.tone === 'danger' ? <CircleAlert size={20} aria-hidden="true" /> :
+                status.tone === 'success' ? <CircleCheck size={20} aria-hidden="true" /> : <Info size={20} aria-hidden="true" />}
+              <h2>{status.tone === 'danger' ? 'What went wrong' : 'What happened'}</h2>
             </div>
-          ) : null}
+            {message && <p className={styles.resultMessage}>{message}</p>}
+            {explanation && <p>{explanation}</p>}
+            {summary && <Stored text={summary} json={false} />}
+            {!message && !explanation && !summary && <p>{status.label}</p>}
+            {guidance && <p className={styles.nextCheck}><strong>What to check</strong> {guidance}</p>}
+          </div>
           <dl className={styles.facts}>
             <div>
-              <dt>When</dt>
+              <dt>Affected record</dt>
+              <dd><AboutCell about={entry.about} fallback={entry.space_name} /></dd>
+            </div>
+            <div>
+              <dt>Action by</dt>
+              <dd>
+                {who.id && who.href ? <Link to={who.href} className={styles.link}>{person}</Link> : person}
+                {who.role && <small className={styles.sub}>{who.role}</small>}
+                {unlocked && who.sign_in && <small className={styles.sub}>{who.sign_in}</small>}
+              </dd>
+            </div>
+            <div>
+              <dt>When · Sydney time</dt>
               <dd>{entry.when ? <Timestamp value={entry.when} wall /> : 'No time was recorded'}</dd>
             </div>
             <div>
-              <dt>Who</dt>
-              <dd>
-                {who.id ? (
-                  <Link to={who.href ?? `/customers/${who.id}`} className={styles.link}>{who.label ?? (who.name || `Customer #${who.id}`)}</Link>
-                ) : (
-                  who.label ?? (who.name || 'The system')
-                )}
-                {who.role ? <small className={styles.sub}>{who.role}</small> : null}
+              <dt>Activity</dt>
+              <dd>{entry.full_type || entry.kind || entry.family_label || 'Not recorded'}
+                {entry.device && <small className={styles.sub}>{entry.device}</small>}
               </dd>
             </div>
-            <div>
-              <dt>About</dt>
-              <dd>
-                <AboutCell about={entry.about} fallback={entry.space_name} />
-                {entry.about?.hint ? <small className={styles.sub}>{entry.about.hint}</small> : null}
-              </dd>
-            </div>
-            <div>
-              <dt>Type</dt>
-              <dd>
-                {entry.full_type || entry.kind || 'Not recorded'}
-                <small className={styles.sub}>{entry.family_label}</small>
-              </dd>
-            </div>
-            {unlocked && who.sign_in ? (
-              <div>
-                <dt>Signed in as</dt>
-                <dd>{who.sign_in}</dd>
-              </div>
-            ) : null}
-            {entry.device ? (
-              <div>
-                <dt>Device</dt>
-                <dd>{entry.device}</dd>
-              </div>
-            ) : null}
-            {entry.changed ? (
-              <div>
-                <dt>Columns changed</dt>
-                <dd>{entry.changed}</dd>
-              </div>
-            ) : null}
+            {entry.changed && !comparison && <div><dt>Fields listed in the log</dt><dd>{entry.changed}</dd></div>}
           </dl>
-          {sections.length > 0 && (
-            <nav className={styles.jump} aria-label="Event details">
-              {sections.map(section => <a href={'#log-' + section.key} key={section.key}>{section.title}</a>)}
-              {copies.length > 0 && <a href="#log-stored">As stored</a>}
+          {(comparison || report) && (
+            <nav className={styles.entryActions} aria-label="Event details">
+              {comparison && <a href="#log-changes"><ArrowDown size={16} aria-hidden="true" />{comparison.title}</a>}
+              {report && <Button variant="secondary" size="sm" icon={<Copy size={14} aria-hidden="true" />}
+                title="Excludes names, addresses and request values" onClick={() => void copyDiagnostic(report)}>
+                Copy diagnostic
+              </Button>}
             </nav>
           )}
-        </Card>
+        </section>
+        {entry.stored_notice && <p data-cue-clear className={styles.notice} role="status">{entry.stored_notice}</p>}
+        {mainSections.map(section => <Section key={entry.id + section.key} section={section} />)}
+        {(call || technical.length > 0 || copies.length > 0 || asStored) && (
+          <details className={styles.technical} key={entry.id}>
+            <summary data-cue-clear>
+              <ChevronDown size={18} className={styles.chevron} aria-hidden="true" />
+              <span>Technical details</span>
+              {call && <small>{[call.method, call.status && 'HTTP ' + call.status.split(' ')[0], call.took].filter(Boolean).join(' · ')}</small>}
+            </summary>
+            <div className={styles.layout}>
+              {call && (
+                <div className={styles.callLine} role="group" aria-label="The request and its result">
+                  {call.method && <span className={styles.method}>{call.method}</span>}
+                  {call.path && <code className={styles.path}>{call.path}</code>}
+                  <Badge tone={call.tone}>{[call.status, call.outcome].filter(Boolean).join(' · ')}</Badge>
+                  {call.took && <span className={styles.took}>{call.took}</span>}
+                </div>
+              )}
+              {technical.map(section => <Section key={entry.id + section.key} section={section} />)}
+              {asStored ? (
+                <>
+                  <Card title="Before" description="The copy kept of the values as they were.">
+                    <Stored empty={entry.text_page?.empty} text={entry.before} json={entry.is_json} />
+                  </Card>
+                  <Card title="After" description="The copy kept of the values as they became.">
+                    <Stored empty={entry.text_page?.empty} text={entry.after} json={entry.is_json} />
+                  </Card>
+                  {entry.request ? (
+                    <Card title="The request" description="What the device sent, as recorded.">
+                      <Stored empty={entry.text_page?.empty} text={entry.request} json={false} />
+                    </Card>
+                  ) : null}
+                </>
+              ) : null}
 
-        <Card title="What happened">
-          <Stored empty={entry.text_page?.empty} text={entry.summary} json={false} />
-        </Card>
-
-        {entry.stored_notice ? <p className={styles.notice} role="status">{entry.stored_notice}</p> : null}
-
-        {sections.map((section) => <Section key={entry.id + section.key} section={section} />)}
-
-        {asStored ? (
-          <>
-            <Card title="Before" description="The copy kept of the values as they were.">
-              <Stored empty={entry.text_page?.empty} text={entry.before} json={entry.is_json} />
-            </Card>
-            <Card title="After" description="The copy kept of the values as they became.">
-              <Stored empty={entry.text_page?.empty} text={entry.after} json={entry.is_json} />
-            </Card>
-            {entry.request ? (
-              <Card title="The request" description="What the device sent, as recorded.">
-                <Stored empty={entry.text_page?.empty} text={entry.request} json={false} />
-              </Card>
-            ) : null}
-          </>
-        ) : null}
-
-        {copies.length ? (
-          <div id="log-stored" className={styles.destination} tabIndex={-1}>
-          <Card title="As stored" description="Sensitive fields are hidden. Open a copy to inspect its structure.">
-            <div className={styles.copies}>
-              {copies.map((copy) => (
-                <details key={copy.key} className={styles.copy}>
-                  <summary>
-                    <ChevronDown size={16} aria-hidden="true" className={styles.chevron} />
-                    <span>{copy.title}</span>
-                    <small>{copy.json ? 'JSON' : 'Text'}</small>
-                  </summary>
-                  <div className={styles.copyBody}>
-                    {copy.json ? <pre className={styles.code}>{copy.text}</pre> : <p className={styles.stored}>{copy.text}</p>}
+              {copies.length ? (
+                <div id="log-stored" className={styles.destination} tabIndex={-1}>
+                <Card title="As stored" description="Sensitive fields are hidden. Open a copy to inspect its structure.">
+                  <div className={styles.copies}>
+                    {copies.map((copy) => (
+                      <details key={copy.key} className={styles.copy}>
+                        <summary>
+                          <ChevronDown size={16} aria-hidden="true" className={styles.chevron} />
+                          <span>{copy.title}</span>
+                          <small>{copy.json ? 'JSON' : 'Text'}</small>
+                        </summary>
+                        <div className={styles.copyBody}>
+                          {copy.json ? <pre className={styles.code}>{copy.text}</pre> : <p className={styles.stored}>{copy.text}</p>}
+                        </div>
+                      </details>
+                    ))}
                   </div>
-                </details>
-              ))}
+                </Card>
+                </div>
+              ) : null}
             </div>
-          </Card>
-          </div>
-        ) : null}
+          </details>
+        )}
 
         {entry.related?.length ? (
-          <Card title="Look further" description="Open the log already filtered to what this entry has in common with others.">
+          <Card title="Related activity" description="See other entries for the same person or record.">
             <ul className={styles.related}>
               {entry.related.map((item) => (
                 <li key={item.href}><Link to={item.href}>{item.label}</Link></li>

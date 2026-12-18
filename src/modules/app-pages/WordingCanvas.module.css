@@ -10,6 +10,7 @@
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
+.words[data-device="tablet"] { max-width: 768px; }
 .words[data-device="phone"] { max-width: 390px; }
 .words h2, .words p { margin: 0; }
 .words h2 { font-size: var(--fs-lg); }

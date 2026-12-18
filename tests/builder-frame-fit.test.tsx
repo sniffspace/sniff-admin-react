@@ -10,7 +10,7 @@ afterEach(() => {
 /**
  * Positions a local frame below a toolbar without opening an external page.
  *
- * @param width - The editing area width including the border.
+ * @param width - The width of the editing area.
  * @param height - The available browser height.
  * @param top - The distance from the browser top to the visitor viewport.
  * @returns The live iframe and the editor that owns it.
@@ -25,13 +25,13 @@ function canvas(width: number, height: number, top: number) {
 }
 
 it('fits a long visitor page below its tools at phone width and after resizing', () => {
-  const { frame, editor } = canvas(314, 844, 428);
+  const { frame, editor } = canvas(312, 844, 428);
   expect(frame).toHaveStyle({ width: '390px', height: '500px', transform: 'scale(0.8)' });
   expect(frame.parentElement).toHaveStyle({ width: '312px', height: '400px' });
   vi.stubGlobal('innerHeight', 644);
   act(() => { window.dispatchEvent(new Event('resize')); });
   expect(frame.parentElement).toHaveStyle({ height: '200px' });
-  editor.rerender(<AppFrame src="about:blank" title="Visitor" device="computer" liveEdit />);
+  editor.rerender(<AppFrame src="about:blank" title="Visitor" device="desktop" liveEdit />);
   expect(frame).toHaveStyle({ width: '1440px' });
   expect(frame.parentElement).toHaveStyle({ width: '312px', height: '200px' });
   fireEvent.load(frame);
@@ -41,7 +41,7 @@ it('fits a long visitor page below its tools at phone width and after resizing',
 
 it('preserves the original device dimensions outside the editing canvas', () => {
   const { frame, editor } = canvas(1600, 810, 338);
-  editor.rerender(<AppFrame src="about:blank" title="Visitor" device="computer" />);
+  editor.rerender(<AppFrame src="about:blank" title="Visitor" device="desktop" />);
   expect(frame).toHaveStyle({ width: '1440px', height: '900px' });
   editor.rerender(<AppFrame src="about:blank" title="Visitor" device="phone" />);
   expect(frame).toHaveStyle({ width: '390px', height: '844px' });

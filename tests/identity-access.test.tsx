@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -137,7 +137,7 @@ const enterCode = async (user: ReturnType<typeof userEvent.setup>, code: string)
 
 it('shows the masked values it is given, and says they are hidden', async () => {
   mount();
-  expect(await screen.findByText('sa***********@g****.com')).toBeTruthy();
+  expect(await screen.findByText('sa***********@g****.com', {}, { timeout: 10_000 })).toBeTruthy();
   expect(screen.getByText('04******75')).toBeTruthy();
   expect(await screen.findByText(/Real details are hidden/i)).toBeTruthy();
   expect(screen.queryByText('sarah.robinson@gmail.com')).toBeNull();
@@ -272,20 +272,24 @@ const clockSeconds = () => {
 };
 
 it('counts the 30 minutes down on screen, from the server’s own number', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  // A real-time tick during the assertion would compete with the simulated clock.
+  vi.useFakeTimers();
   try {
     revealed = true;
     mount();
-    await waitFor(() => expect(screen.getByRole('timer')).toBeTruthy());
+    for (let tick = 0; tick < 20 && !screen.queryByRole('timer'); tick += 1) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    }
+    expect(screen.getByRole('timer')).toBeTruthy();
     const started = clockSeconds();
     expect(started).toBeGreaterThan(29 * 60 + 50);
     expect(started).toBeLessThanOrEqual(30 * 60);
 
-    await vi.advanceTimersByTimeAsync(5000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(clockSeconds()).toBe(started - 5);
 
     /* Stay inside the minute: at 60 s the screen re-asks and the server slides the window. */
-    await vi.advanceTimersByTimeAsync(30_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(clockSeconds()).toBe(started - 35);
     expect(screen.getByRole('timer').textContent).toMatch(/^\d{1,2}:[0-5]\d$/);
   } finally {

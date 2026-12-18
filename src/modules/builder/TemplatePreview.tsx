@@ -65,6 +65,10 @@ export function Sample({ node, depth, index, base }: { node: Layer; depth: numbe
   switch (type) {
     case 'heading': return <strong>{text}</strong>;
     case 'rich_text': return <span>{wordsOf(String(props.html ?? '').slice(0, 2500)).slice(0, 220)}</span>;
+    case 'video': return <div>
+      {props.poster ? <Picture src={props.poster} base={base} /> : null}
+      <span className={css.action}>{text ? 'Play ' + text : 'Video'}</span>
+    </div>;
     case 'picture': return <Picture src={props.src} base={base} />;
     case 'button': case 'link': return <span className={css.action}>{text}</span>;
     case 'spacer': case 'divider': return <div className={css.divider} />;

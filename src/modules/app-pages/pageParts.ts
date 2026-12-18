@@ -285,7 +285,7 @@ export function selectionOfPath(page: AppPage, values: Values, path: string): Se
 }
 
 /** Which screen the canvas draws the page for. */
-export type Device = 'computer' | 'phone';
+export type Device = 'desktop' | 'tablet' | 'phone';
 /** The key a part is kept under in the page file: the last step of its path. */
 export const keyOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const parentOf = (path: string): string => path.slice(0, path.lastIndexOf('/'));
@@ -297,8 +297,10 @@ const DRAWN = new Set([
   'kicker', 'title', 'mobile_title', 'description', 'desktop_description', 'body', 'body_highlight', 'text', 'outro', 'name', 'role',
   'final_title', 'final_description', 'button_label', 'link_label', 'image', 'final_image',
 ]);
+const WIDE_BACKGROUNDS = ['web_background_image', 'desktop_background_image', 'background_image', 'mobile_background_image'];
 export const BACKGROUNDS: Record<Device, string[]> = {
-  computer: ['web_background_image', 'desktop_background_image', 'background_image', 'mobile_background_image'],
+  desktop: WIDE_BACKGROUNDS,
+  tablet: WIDE_BACKGROUNDS,
   phone: ['mobile_background_image', 'background_image', 'desktop_background_image', 'web_background_image'],
 };
 
@@ -316,8 +318,8 @@ export function drawnOn(field: AppPageField, device: Device, fields: AppPageAnyF
   if (!DRAWN.has(key)) return false;
   const has = (other: string) => fields.some((item) => item.path === `${parentOf(field.path)}/${other}`);
   if (key === 'mobile_title') return device === 'phone';
-  if (key === 'title') return device === 'computer' || !has('mobile_title');
-  if (key === 'desktop_description') return device === 'computer';
+  if (key === 'title') return device !== 'phone' || !has('mobile_title');
+  if (key === 'desktop_description') return device !== 'phone';
   if (key === 'description') return device === 'phone' || !has('desktop_description');
   return true;
 }

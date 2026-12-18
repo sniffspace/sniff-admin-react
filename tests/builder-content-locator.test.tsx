@@ -70,5 +70,5 @@ it('finds hidden wording by value and opens only the intended field, even for du
   expect(nav.getByRole('status')).toHaveTextContent('No matches');
   await user.keyboard('{Escape}');
   expect(search).toHaveValue('');
-  expect(nav.getByRole('button',{name:'Page details'})).toBeVisible();
+  expect(nav.getByRole('button',{name:'Page settings'})).toBeVisible();
 });

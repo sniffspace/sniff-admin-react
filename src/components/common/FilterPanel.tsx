@@ -165,6 +165,7 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
               <label key={o.value} className={styles.check}>
                 <input
                   type="checkbox"
+                  disabled={o.disabled}
                   checked={chosen.includes(o.value)}
                   onChange={(e) => {
                     const next = e.target.checked ? [...chosen, o.value] : chosen.filter((v) => v !== o.value);
@@ -246,6 +247,25 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
 export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search, aside, embedded, separateLegend, extraChips, onOpenChange }: FilterPanelProps) {
   const [open, setOpen] = useState(() => activeCount > 0);
   const controlsId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const chips = useRef<HTMLUListElement>(null);
+  /**
+   * Keeps focus on the next or previous chip when the active button disappears.
+   *
+   * @param key - Filter to remove, or omitted to clear all filters.
+   * @returns Nothing.
+   */
+  function removeFilter(key?: string) {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLButtonElement && chips.current?.contains(focused)) {
+      const buttons = Array.from(chips.current.querySelectorAll<HTMLButtonElement>('li:not(:last-child) > button'));
+      const index = buttons.indexOf(focused);
+      const neighbour = key === undefined ? null : buttons[index + 1] ?? buttons[index - 1];
+      (neighbour ?? toggle.current)?.focus();
+    }
+    if (key === undefined) onClear();
+    else onChange(key, undefined);
+  }
   const columns = useContext(ColumnContext);
   const anchor = columns && !embedded && !separateLegend ? <span ref={columns.setToolbar} className={styles.columns} /> : null;
   const tools = aside ? <div className={styles.aside}>{aside}{anchor}</div> : anchor;
@@ -272,6 +292,7 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
       <div className={styles.bar}>
         {search ? <div className={styles.search}>{search}</div> : null}
         <Button
+          ref={toggle}
           variant="secondary"
           className={styles.toggle}
           icon={<SlidersHorizontal size={16} aria-hidden="true" />}
@@ -290,17 +311,17 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
         {tools}
       </div>
       {activeCount ? (
-          <ul className={styles.chips} aria-label="Active filters">
-            {extraChips?.map(chip => <li key={chip.key} className={styles.chipItem}><button type="button" className={styles.chip} aria-label={`Remove filter ${chip.label} ${typeof chip.value === 'number' ? '#' : ''}${chip.value}`} onClick={() => onChange(chip.key, undefined)}>
+          <ul ref={chips} className={styles.chips} aria-label="Active filters">
+            {extraChips?.map(chip => <li key={chip.key} className={styles.chipItem}><button type="button" className={styles.chip} aria-label={`Remove filter ${chip.label} ${typeof chip.value === 'number' ? '#' : ''}${chip.value}`} onClick={() => removeFilter(chip.key)}>
               <span className={styles.chipLabel}>{chip.label}</span>{' '}
               <span className={styles.chipValue}>{typeof chip.value === 'number' ? '#' : ''}{chip.value}</span><X size={14} aria-hidden="true" /></button></li>)}
             {filters
               .filter((def) => !isEmptyFilter(values[def.key]))
               .map((def) => (
-                <ActiveChip key={def.key} def={def} value={values[def.key] as FilterValue} onRemove={() => onChange(def.key, undefined)} />
+                <ActiveChip key={def.key} def={def} value={values[def.key] as FilterValue} onRemove={() => removeFilter(def.key)} />
               ))}
             <li>
-              <button type="button" className={styles.clearAll} onClick={onClear}>
+              <button type="button" className={styles.clearAll} onClick={() => removeFilter()}>
                 Clear all
               </button>
             </li>

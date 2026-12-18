@@ -18,7 +18,7 @@ interface Props {
  */
 export function SectionLayoutPicker({ choose, close, destination }: Props) {
   return (
-    <EditorPopover open size="lg" title="Choose a section layout" backLabel="Back to canvas" onClose={close}>
+    <EditorPopover open title="Choose a section layout" backLabel="Back to canvas" onClose={close}>
       <InsertPosition destination={destination} whole />
       <div className={styles.structures}>
         {sectionStructures.map((choice) => (

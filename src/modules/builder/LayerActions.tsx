@@ -1,29 +1,37 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {Fragment,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {MoreHorizontal, Plus, LayoutTemplate, FileUp, Bookmark} from 'lucide-react';
-import {Button} from '@/components/ui';
-import type {LibraryMode} from './DesignLibrary';
-import styles from './DesignTools.module.css';
+import {
+  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Blocks, Bookmark, ClipboardPaste, Copy, CopyPlus, Ellipsis, FolderInput,
+  Paintbrush, PaintBucket, PaintRoller, Pencil, Plus, TextCursorInput, Trash2, type LucideIcon,
+} from 'lucide-react';
+import styles from './Layers.module.css';
 
 export type LayerAction={name:string;run:()=>void;danger?:boolean;disabled?:boolean};
 export type MenuPoint={x:number;y:number;id:string};
 
-/** Opens the same block and template tools in each editor. */
-export function DesignButtons({open,disabled=false,compact=false}:{open:(mode:LibraryMode)=>void;disabled?:boolean;compact?:boolean}){
-  return <div className={styles.designButtons} data-compact={compact} role="group" aria-label="Design library">
-    {([['blocks','Add block',Plus],['templates','Templates',LayoutTemplate],['import','Import',FileUp],['save','Save template',Bookmark]] as const).map(([mode,label,Icon])=>
-      <Button size="sm" key={mode} variant={mode==='blocks'?'primary':'secondary'} disabled={disabled} icon={<Icon size={15} aria-hidden="true"/>} onClick={()=>open(mode)}>{label}</Button>)}
-  </div>;
-}
+/** What an action looks like, and which of its neighbours it belongs with. */
+const LOOKS: readonly [pattern: RegExp, icon: LucideIcon, group: string][] = [
+  [/^Edit/, Pencil, 'edit'], [/^Appearance/, Paintbrush, 'edit'], [/^Rename/, TextCursorInput, 'edit'], [/^Duplicate/, CopyPlus, 'edit'],
+  [/^Copy style/, PaintRoller, 'copy'], [/^Paste style/, PaintBucket, 'copy'], [/^Copy/, Copy, 'copy'], [/^Paste/, ClipboardPaste, 'copy'],
+  [/^Add above/, ArrowUpToLine, 'add'], [/^Add below/, ArrowDownToLine, 'add'], [/^Add/, Plus, 'add'],
+  [/^Move up/, ArrowUp, 'move'], [/^Move down/, ArrowDown, 'move'], [/^Move/, FolderInput, 'move'], [/^Convert/, Blocks, 'move'],
+  [/^Save as/, Bookmark, 'save'], [/^(Delete|Remove)/, Trash2, 'delete'],
+];
+const lookOf = (name: string) => LOOKS.find(([pattern]) => pattern.test(name));
+const GROUPS = ['edit', 'copy', 'add', 'move', 'save', 'delete'];
+// An action this list does not know yet sits with the moves, never ahead of Edit.
+const place = (action: LayerAction) => GROUPS.indexOf(lookOf(action.name)?.[2] ?? 'move');
 
 /** Gives mouse, touch and keyboard users the same layer actions. */
-export function MoreActions({name,open}:{name:string;open:(x:number,y:number)=>void}){
-  return <button type="button" aria-haspopup="menu" title={'Actions for '+name} aria-label={'Actions for '+name} className={styles.more} onClick={event=>{const r=event.currentTarget.getBoundingClientRect();open(r.left,r.bottom);}}><MoreHorizontal size={16} aria-hidden="true"/></button>;
+export function MoreActions({name,open,expanded}:{name:string;open:(x:number,y:number)=>void;expanded:boolean}){
+  return <button type="button" aria-haspopup="menu" aria-expanded={expanded} title={'Actions for '+name} aria-label={'Actions for '+name} className={styles.act} onClick={event=>{const r=event.currentTarget.getBoundingClientRect();open(r.left,r.bottom);}}><Ellipsis size={17} aria-hidden="true"/></button>;
 }
 
 /** Positions a keyboard-operable context menu inside the visible viewport. */
 export function LayerActions({point,actions,close}:{point:MenuPoint;actions:LayerAction[];close:()=>void}){
   const ref=useRef<HTMLDivElement>(null);
+  // Actions that belong together stand together, whichever editor lists them.
+  const ordered = actions.toSorted((a, b) => place(a) - place(b));
   const trigger = useRef<HTMLElement | null>(null);
   const [pos,setPos]=useState({x:point.x,y:point.y});
   useLayoutEffect(() => {
@@ -61,7 +69,7 @@ export function LayerActions({point,actions,close}:{point:MenuPoint;actions:Laye
     if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
     close();
   }
-  return createPortal(<div ref={ref} className={styles.actionsMenu} role="menu" tabIndex={-1} aria-label="Layer actions" style={{left:pos.x,top:pos.y}} onKeyDown={e=>{
+  return createPortal(<div ref={ref} className={styles.menu} role="menu" tabIndex={-1} aria-label="Layer actions" style={{left:pos.x,top:pos.y}} onKeyDown={e=>{
     if(e.key==='Escape'||e.key==='Tab'){
       if (e.key === 'Escape') e.preventDefault();
       e.stopPropagation();
@@ -71,5 +79,14 @@ export function LayerActions({point,actions,close}:{point:MenuPoint;actions:Laye
     if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
     e.preventDefault();const buttons=Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')??[]);if(!buttons.length)return;
     const current=buttons.indexOf(document.activeElement as HTMLButtonElement);const index=e.key==='Home'?0:e.key==='End'?buttons.length-1:(current+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[index]?.focus();
-  }}>{actions.map(action=><button type="button" role="menuitem" key={action.name} disabled={action.disabled} data-danger={action.danger} onClick={()=>{finish();action.run();}}>{action.name}</button>)}</div>,document.body);
+  }}>{ordered.map((action, index) => {
+    const [, Icon, group] = lookOf(action.name) ?? [];
+    const before = ordered[index - 1];
+    return <Fragment key={action.name}>
+      {before && group !== lookOf(before.name)?.[2] && <div role="separator" />}
+      <button type="button" role="menuitem" disabled={action.disabled} data-danger={action.danger} onClick={() => { finish(); action.run(); }}>
+        {Icon && <Icon size={16} aria-hidden="true" />}{action.name}
+      </button>
+    </Fragment>;
+  })}</div>,document.body);
 }

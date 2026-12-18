@@ -1,15 +1,17 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Eye, EyeOff, Pencil, Plus, Settings2 } from 'lucide-react';
-import type { AppPage, AppPageListField, AppPageSection } from './api';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight, Eye, EyeOff, Image, Link2, Pilcrow, Plus, Settings2, Type, type LucideIcon } from 'lucide-react';
+import type { AppPage, AppPageAnyField, AppPageListField, AppPageSection } from './api';
 import { wordsOf } from './listOps';
 import type { LocalBlock, LocalEntry } from './listOps';
 import { entryName, isList, problemsUnder } from './pageParts';
 import type { Problems, Selection, Values } from './pageParts';
-import styles from './PageBuilder.module.css';
+import { blockIcon } from '../builder/blockIcons';
+import rows from '../builder/Layers.module.css';
+import studio from '../builder/Studio.module.css';
 
 /* Pages builder - the Layers panel: the page as a tree. Each section opens to its parts and to the
-   entries of its lists; choosing one here chooses it on the canvas and opens it in Properties. The eye
-   beside a section shows or hides it in the app. */
+   entries of its lists; choosing one here chooses it on the canvas and opens its form. The eye beside a
+   section shows or hides it in the app. The rows are the block editor's own (Layers.module.css). */
 
 export interface LayersPanelProps {
   page: AppPage;
@@ -22,9 +24,20 @@ export interface LayersPanelProps {
   onToggle: (path: string, shown: boolean) => void;
 }
 
+const SectionIcon = blockIcon('section');
+const ListIcon = blockIcon('list');
+
+/** The picture that tells one part of a section from another at a glance. */
+function partIcon(field: AppPageAnyField): LucideIcon {
+  if (isList(field)) return ListIcon;
+  if (field.kind === 'picture') return Image;
+  if (field.kind === 'link') return Link2;
+  return field.format === 'html' ? Pilcrow : Type;
+}
+
 interface LayerEntryProps {
-  onAdd?: (path:string)=>void;
-  children?: React.ReactNode;
+  onAdd?: (path: string) => void;
+  children?: ReactNode;
   field: AppPageListField;
   section: string;
   entry: LocalEntry | LocalBlock;
@@ -44,12 +57,15 @@ const LayerEntry = memo(function LayerEntry({ field, section, entry, index, sele
   }, [selected]);
   return (
     <li>
-      <div className={styles.layerRow}>
-      <button ref={row} data-entry-id={entry._id} data-entry-path={field.path} type="button" className={`${styles.layer} ${styles.layerDeep} ${problem ? styles.layerProblem : ''}`} aria-current={selected ? 'true' : undefined} onClick={() => onSelect({ kind: 'entry', section, path: field.path, id: entry._id })}>
-        <span className={styles.layerText}>{name}</span>
-        {problem ? <span className="visually-hidden"> (to fix)</span> : null}
-      </button>
-      {onAdd && <button type="button" className={styles.layerIcon} aria-label={'Add block inside '+name} title="Add block inside" onClick={()=>onAdd(field.path+'/'+index)}><Plus size={16} aria-hidden="true"/></button>}
+      <div className={rows.row} data-on={selected} data-problem={problem}>
+        <button ref={row} data-entry-id={entry._id} data-entry-path={field.path} type="button" className={rows.name} title={name} aria-current={selected ? 'true' : undefined}
+          onClick={() => onSelect({ kind: 'entry', section, path: field.path, id: entry._id })}>
+          <span className={rows.words}><span>{name}</span></span>
+          {problem ? <span className="visually-hidden"> (to fix)</span> : null}
+        </button>
+        {onAdd && <button type="button" className={rows.act} aria-label={'Add block inside ' + name} title="Add block inside" onClick={() => onAdd(field.path + '/' + index)}>
+          <Plus size={16} aria-hidden="true" />
+        </button>}
       </div>
       {children}
     </li>
@@ -57,9 +73,10 @@ const LayerEntry = memo(function LayerEntry({ field, section, entry, index, sele
 });
 
 interface LayerSectionProps {
-  onRename?:()=>void;
-  onAdd?:(path:string)=>void;
-  renderRow?:(path:string)=>React.ReactNode;
+  onAdd?: (path: string) => void;
+  renderRow?: (path: string) => ReactNode;
+  /** What else can be done with the section, at the end of its row. */
+  tools?: ReactNode;
   section: AppPageSection;
   values: Values;
   problems: Problems;
@@ -74,36 +91,43 @@ interface LayerSectionProps {
 const within = (selection: Selection | null, id: string): Selection | null => (selection && selection.kind !== 'page' && selection.section === id ? selection : null);
 
 function sameLayer(a: LayerSectionProps, b: LayerSectionProps): boolean {
-  if (a.onRename !== b.onRename || a.renderRow !== b.renderRow || a.onAdd !== b.onAdd || a.section !== b.section || a.open !== b.open || a.busy !== b.busy || a.problems !== b.problems || a.onSelect !== b.onSelect || a.onToggle !== b.onToggle || a.onOpen !== b.onOpen) return false;
+  if (a.tools !== b.tools || a.renderRow !== b.renderRow || a.onAdd !== b.onAdd || a.section !== b.section || a.open !== b.open || a.busy !== b.busy || a.problems !== b.problems || a.onSelect !== b.onSelect || a.onToggle !== b.onToggle || a.onOpen !== b.onOpen) return false;
   if (within(a.selection, a.section.id) !== within(b.selection, b.section.id)) return false;
   return [a.section.switch.path, ...a.section.fields.map((field) => field.path)].every((path) => a.values[path] === b.values[path]);
 }
 
-export const LayerSection = memo(function LayerSection({ section, onRename, onAdd, renderRow, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
+/**
+ * A section's row and, while it is open, the parts under it. The list item around them belongs to the caller.
+ *
+ * @param props - The section, its values and what choosing, hiding and opening it call.
+ * @returns The row and its parts.
+ */
+export const LayerSection = memo(function LayerSection({ section, tools, onAdd, renderRow, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
   const picked = within(selection, section.id);
   const shown = values[section.switch.path] !== false;
   const toFix = section.fields.reduce((count, field) => count + problemsUnder(problems, field.path).length, 0);
-  const Chevron = open ? ChevronDown : ChevronRight;
+  const onRow = picked?.kind === 'section';
   return (
-    <li className={styles.layerSection}>
-      <div className={`${styles.layerRow} ${shown ? '' : styles.layerOff}`}>
-        <button type="button" className={styles.layerIcon} aria-expanded={open} aria-label={`Parts of ${section.label}`} disabled={!section.fields.length} onClick={() => onOpen(section.id, !open)}>
-          <Chevron size={16} aria-hidden="true" />
+    <>
+      <div className={rows.row} data-on={onRow} data-off={!shown}>
+        <button type="button" className={rows.caret} aria-expanded={open} aria-label={`Parts of ${section.label}`} disabled={!section.fields.length} onClick={() => onOpen(section.id, !open)}>
+          <ChevronRight size={15} aria-hidden="true" />
         </button>
-        <button type="button" className={styles.layer} aria-current={picked?.kind === 'section' ? 'true' : undefined} onClick={() => onSelect({ kind: 'section', section: section.id })}>
-          <span className={styles.layerText} title={section.label}>{section.label}</span>
+        <button type="button" className={rows.name} title={section.label} aria-current={onRow ? 'true' : undefined} onClick={() => onSelect({ kind: 'section', section: section.id })}>
+          <SectionIcon size={16} aria-hidden="true" />
+          <span className={rows.words}><span>{section.label}</span></span>
           {toFix ? (
-            <span className={styles.layerCount}>
+            <span className={rows.count}>
               {toFix}
               <span className="visually-hidden"> to fix</span>
             </span>
           ) : null}
         </button>
-        {onRename && <button type="button" className={styles.layerIcon} aria-label={'Rename section '+section.label} title="Rename section" disabled={busy} onClick={onRename}><Pencil size={15} aria-hidden="true"/></button>}
         <button
           type="button"
           role="switch"
-          className={styles.layerIcon}
+          className={rows.act}
+          data-keep={!shown}
           aria-checked={shown}
           aria-label={`Show ${section.label} in the app`}
           title={shown ? 'Shown in the app. Press to hide it.' : 'Hidden in the app. Press to show it.'}
@@ -112,23 +136,24 @@ export const LayerSection = memo(function LayerSection({ section, onRename, onAd
         >
           {shown ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
         </button>
+        {tools}
       </div>
       {open && section.fields.length ? (
-        <ul className={styles.layerList}>
+        <ul className={rows.list}>
           {section.fields.map((field) => {
             const list = values[field.path];
             if (isList(field) && field.of !== 'text' && Array.isArray(list)) {
               const bad = new Set(problemsUnder(problems, field.path).map((key) => Number(key.slice(field.path.length + 1).split('/')[0])));
               return (
                 <li key={field.path}>
-                  <p className={styles.layerGroup}>
+                  <p className={rows.group}>
                     {field.label} <span>{list.length}</span>
                   </p>
-                  <ul className={styles.layerList}>
+                  <ul className={rows.list}>
                     {(list as (LocalEntry | LocalBlock)[]).map((entry, index) => (
                       <LayerEntry key={entry._id} field={field} section={section.id} entry={entry} index={index} selected={picked?.kind === 'entry' && picked.id === entry._id} problem={bad.has(index)} onSelect={onSelect}
-                        onAdd={!busy && !field.locked && !section.locked && field.of==='object' && !field.fixed && !field.path.endsWith('/ctas') ? onAdd : undefined}>
-                        {renderRow?.(field.path+'/'+index)}
+                        onAdd={!busy && !field.locked && !section.locked && field.of === 'object' && !field.fixed && !field.path.endsWith('/ctas') ? onAdd : undefined}>
+                        {renderRow?.(field.path + '/' + index)}
                       </LayerEntry>
                     ))}
                   </ul>
@@ -136,23 +161,24 @@ export const LayerSection = memo(function LayerSection({ section, onRename, onAd
               );
             }
             const problem = problemsUnder(problems, field.path).length > 0;
+            const chosen = picked?.kind === 'field' && picked.path === field.path;
+            const Icon = partIcon(field);
             return (
               <li key={field.path}>
-                <button
-                  type="button"
-                  className={`${styles.layer} ${styles.layerDeep} ${problem ? styles.layerProblem : ''}`}
-                  aria-current={picked?.kind === 'field' && picked.path === field.path ? 'true' : undefined}
-                  onClick={() => onSelect({ kind: 'field', section: section.id, path: field.path })}
-                >
-                  <span className={styles.layerText}>{field.label}</span>
-                  {problem ? <span className="visually-hidden"> (to fix)</span> : null}
-                </button>
+                <div className={rows.row} data-on={chosen} data-problem={problem}>
+                  <button type="button" className={rows.name} title={field.label} aria-current={chosen ? 'true' : undefined}
+                    onClick={() => onSelect({ kind: 'field', section: section.id, path: field.path })}>
+                    <Icon size={15} aria-hidden="true" />
+                    <span className={rows.words}><span>{field.label}</span></span>
+                    {problem ? <span className="visually-hidden"> (to fix)</span> : null}
+                  </button>
+                </div>
               </li>
             );
           })}
         </ul>
       ) : null}
-    </li>
+    </>
   );
 }, sameLayer);
 
@@ -183,20 +209,34 @@ export function LayersPanel({ page, values, problems, selection, busy, onSelect,
   );
   const pageProblem = (page.page_fields ?? []).some((field) => problems[field.path]) || Boolean(problems.note);
   return (
-    <nav className={styles.layers} aria-label="Layers">
-      <h2 className={styles.panelTitle}>Layers</h2>
-      <ul className={styles.layerList}>
+    <nav className={studio.sideBody} aria-label="Layers">
+      <ul className={rows.list}>
         <li>
-          <button type="button" className={`${styles.layer} ${pageProblem ? styles.layerProblem : ''}`} aria-current={selection?.kind === 'page' ? 'true' : undefined} onClick={() => onSelect({ kind: 'page' })}>
-            <Settings2 size={16} aria-hidden="true" />
-            <span className={styles.layerText}>Page settings</span>
-            {pageProblem ? <span className="visually-hidden"> (to fix)</span> : null}
-          </button>
+          <PageSettingsRow chosen={selection?.kind === 'page'} problem={pageProblem} open={() => onSelect({ kind: 'page' })} />
         </li>
         {page.sections.map((section) => (
-          <LayerSection key={section.id} section={section} values={values} problems={problems} selection={selection} open={open.has(section.id)} busy={busy} onSelect={onSelect} onToggle={onToggle} onOpen={toggleOpen} />
+          <li key={section.id}>
+            <LayerSection section={section} values={values} problems={problems} selection={selection} open={open.has(section.id)} busy={busy} onSelect={onSelect} onToggle={onToggle} onOpen={toggleOpen} />
+          </li>
         ))}
       </ul>
     </nav>
   );
+}
+
+/**
+ * The row that opens what belongs to the whole page: its name, its search words and its pictures.
+ *
+ * @param props - Whether it is open, whether something there needs fixing, and what opening it calls.
+ * @returns One row, drawn like a section's.
+ */
+export function PageSettingsRow({ chosen = false, problem = false, open }: { chosen?: boolean; problem?: boolean; open: () => void }) {
+  return <div className={rows.row} data-on={chosen} data-problem={problem}>
+    <span className={rows.noCaret} />
+    <button type="button" className={rows.name} aria-haspopup="dialog" aria-current={chosen ? 'true' : undefined} onClick={open}>
+      <Settings2 size={16} aria-hidden="true" />
+      <span className={rows.words}><span>Page settings</span></span>
+      {problem ? <span className="visually-hidden"> (to fix)</span> : null}
+    </button>
+  </div>;
 }

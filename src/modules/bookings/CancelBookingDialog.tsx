@@ -37,6 +37,19 @@ const SETTLEMENTS: { value: CancelSettlementMode; label: string; description: st
 
 const visitTime = (t: string) => (t || '').trim();
 
+/**
+ * Brings a field the admin still has to fill into view and puts focus on it, so its message is seen even when the
+ * popup is scrolled to its buttons (owner, 18 Dec 2026: the "On whose behalf" message was out of sight on a laptop).
+ *
+ * @param field - The first field that needs an answer.
+ * @returns Nothing.
+ */
+function showField(field: HTMLElement) {
+  const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  field.focus({ preventScroll: true });
+  field.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+}
+
 /** Confirms a booking cancellation and displays the guest wallet credit quoted by the server. */
 export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: boolean; bookingId: number; code: string; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -62,6 +75,8 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
   }, [open, bookingId]);
 
   const submitting = useRef(false);
+  const sideField = useRef<HTMLInputElement>(null);
+  const reasonField = useRef<HTMLTextAreaElement>(null);
   const run = useMutation({ mutationFn: (body: Parameters<typeof bookingsApi.cancelBookingOnly>[1]) => bookingsApi.cancelBookingOnly(bookingId, body) });
   if (!open) return null;
 
@@ -80,7 +95,12 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
 
   const submit = async () => {
     setTried(true);
-    if (submitting.current || !ready || !side || sideError || reasonError) return;
+    if (submitting.current || !ready) return;
+    if (!side || reasonError) {
+      const missing = !side ? sideField.current : reasonField.current;
+      if (missing) showField(missing);
+      return;
+    }
     submitting.current = true;
     try {
       const result = await run.mutateAsync({
@@ -128,12 +148,12 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
             {chosenSide ? <InfoTip className={styles.cancelRequesterTip} label={`What cancelling ${chosenSide.label.toLowerCase()} records`} text={chosenSide.rule} /> : null}
           </legend>
           <div role="radiogroup" aria-label="On whose behalf" className={styles.sideToggle}>
-            {SIDES.map((s) => (
+            {SIDES.map((s, index) => (
               <label
                 key={s.value}
                 className={[styles.sideToggleOption, styles.cancelRequester, side === s.value ? styles.sideToggleOn : ''].filter(Boolean).join(' ')}
               >
-                <input type="radio" name="cancel-requester" checked={side === s.value} onChange={() => setSide(s.value)} />
+                <input ref={index === 0 ? sideField : undefined} type="radio" name="cancel-requester" checked={side === s.value} onChange={() => setSide(s.value)} />
                 {s.label}
               </label>
             ))}
@@ -222,6 +242,7 @@ export function CancelBookingDialog({ open, bookingId, code, onClose }: { open: 
             >
               {({ id, describedBy, invalid }) => (
                 <textarea
+                  ref={reasonField}
                   id={id}
                   className={textareaClassName}
                   maxLength={REASON_MAX}

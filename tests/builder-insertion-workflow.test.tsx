@@ -17,7 +17,7 @@ it('chooses a structure before changing the draft and inserts content into the c
  const user = userEvent.setup();
  const save = vi.spyOn(builderApi,'save').mockResolvedValue({draft_token:'1.2'});
  try {
- const router=createMemoryRouter([{path:'/edit',element:<BuilderCanvas pageKey="garden" marker="none" catalogue={catalogue} initial={{sections:[]}}/>},{path:'/marketing/pages/garden',element:<p>Garden draft saved</p>}],{initialEntries:['/edit']});
+ const router=createMemoryRouter([{path:'/edit',element:<BuilderCanvas pageKey="garden" marker="none" catalogue={catalogue} initial={{sections:[]}}/>},{path:'/marketing/pages/garden',element:<p>Another screen</p>}],{initialEntries:['/edit']});
  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><RouterProvider router={router}/></QueryClientProvider>);
  await user.click(screen.getByRole('button',{name:'Add section'}));
  const chooser=await screen.findByRole('dialog',{name:'Choose a section layout'});
@@ -27,7 +27,8 @@ it('chooses a structure before changing the draft and inserts content into the c
  await user.click(screen.getByRole('button',{name:'Add block'}));
  await user.click(await screen.findByRole('button',{name:'Heading'}));
  await user.click(screen.getByRole('button',{name:'Save draft'}));
- expect(await screen.findByText('Garden draft saved')).toBeVisible();
+ expect(await screen.findByText(/^Draft saved/, { selector: '[role=status]' })).toBeVisible();
+ expect(router.state.location.pathname).toBe('/edit');
  const structure=save.mock.calls[0]![2].sections[0]!.blocks![0]!;
  expect(structure.blocks!.map(column=>column.blocks!.map(block=>block.type))).toEqual([[],['heading']]);
  }finally{save.mockRestore();}

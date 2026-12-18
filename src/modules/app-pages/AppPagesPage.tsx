@@ -22,7 +22,7 @@ import styles from './AppPages.module.css';
 const TABLE = { sortable: ['position', 'name', 'path', 'group', 'status', 'published_date', 'draft_date'] as const, defaultSort: 'position', defaultOrder: 'asc' as const, filterKeys: ['group', 'status','state'] as const };
 const FILTERS: FilterDef[] = [
   { key: 'group', label: 'Group', type: 'select', options: [{ value: 'content', label: 'Content pages' }, { value: 'legal', label: 'Support and legal' }, { value: 'site', label: 'Site pages' }] },
-  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: 'Draft waiting' }, { value: 'live', label: 'Changed words live' }, { value: 'original', label: 'Original words' }] },
+  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: APP_PAGE_STATUS.draft.label }, { value: 'live', label: APP_PAGE_STATUS.live.label }, { value: 'original', label: APP_PAGE_STATUS.original.label }] },
 ];
 
 /** Page manager: the 21 app pages, what the app shows on each and what waits as a draft. */

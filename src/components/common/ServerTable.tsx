@@ -189,6 +189,7 @@ export function ServerTable<TRow extends Entity>({
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The named scroll region must support keyboard scrolling even when its cells have no controls. */}
       <section ref={scrollRef} className={styles.scroll} tabIndex={0} aria-label="Table rows">
         <table className={styles.table}>
+          {groups.map(({ span }, index) => <colgroup key={index} span={span} />)}
           <thead>
             {groups.length > 0 && (
               <tr className={styles.groupHead}>
@@ -203,7 +204,7 @@ export function ServerTable<TRow extends Entity>({
                   <input
                     type="checkbox"
                     aria-label="Select all rows on this page"
-                    disabled={initialLoad}
+                    disabled={!pageIds.length}
                     checked={allSelected}
                     ref={(el) => {
                       if (el) el.indeterminate = someSelected;
@@ -310,6 +311,7 @@ export function ServerTable<TRow extends Entity>({
                               icon: a.icon,
                               tone: a.tone,
                               to: a.to ? a.to(row) : undefined,
+                              state: a.to && a.state ? a.state(row) : undefined,
                               onSelect: a.to ? undefined : () => void runAction(a, row),
                             }))}
                         />
@@ -339,7 +341,7 @@ export function ServerTable<TRow extends Entity>({
         direction={direction}
         indicatorRef={indicatorRef}
         onClick={scroll}
-        footer={result && <Pagination pagination={result.pagination} onPage={onPage} onPerPage={onPerPage} />}
+        footer={<Pagination pagination={result?.pagination} onPage={onPage} onPerPage={onPerPage} />}
       />
       </div>
       {pending ? (

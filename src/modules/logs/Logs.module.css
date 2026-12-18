@@ -110,26 +110,67 @@
 .diagnosis[data-tone='danger'] { color: var(--admin-red-text); background: var(--admin-red-bg); }
 .diagnosis[data-tone='success'] { color: var(--admin-green-text); background: var(--admin-green-bg); }
 .diagnosis[data-tone='warning'] { color: var(--admin-amber-text); background: var(--admin-amber-bg); }
-.jump {
+.outcome, .technical {
+  min-width: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  overflow-wrap: anywhere;
+}
+
+.outcome { display: grid; gap: var(--space-4); padding: var(--space-4); }
+.outcome .diagnosis { display: grid; margin: 0; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.diagnosis :is(h2, p) { margin: 0; color: inherit; }
+.resultTitle, .entryActions, .entryActions a, .technical > summary {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-3);
-  border-top: 1px solid var(--admin-border);
-  padding-block-start: var(--space-2);
+  gap: var(--space-2);
 }
-.jump a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height);
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--admin-accent);
+.resultTitle h2 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.resultMessage { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.nextCheck { line-height: 1.55; }
+.nextCheck strong { display: block; }
+.entryActions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--admin-border);
+  padding-top: var(--space-2);
+}
+.entryActions a {
+  min-height: 44px;
+  color: var(--admin-green-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }
-.jump a:hover { color: var(--admin-green-text); background: var(--admin-green-bg); }
+.fieldName { display: grid; gap: 2px; font: var(--fw-medium) var(--fs-sm) var(--font-sans, sans-serif); color: var(--color-text-heading); }
+.fieldName code, .values .fieldName code { font: var(--fs-xs) var(--font-mono); color: var(--color-text-secondary); }
+.technical > summary {
+  cursor: pointer;
+  flex-wrap: wrap;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text-heading);
+  list-style: none;
+}
+.technical > summary::-webkit-details-marker { display: none; }
+.technical > summary:hover { background: var(--color-bg-hover); }
+.technical > summary:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 1px; }
+.technical[open] > summary .chevron { transform: rotate(180deg); }
+.technical > summary small { color: var(--color-text-secondary); font-size: var(--fs-xs); margin-inline-start: auto; }
+.technical > .layout { padding: 0 var(--space-3) var(--space-3); }
+.technical .callLine { margin: 0; }
+.technical .copy summary { min-height: 44px; }
+@media (max-width: 600px) {
+  .outcome { padding: var(--space-3); gap: var(--space-3); }
+  .outcome .diagnosis, .technical > summary { padding: var(--space-3); }
+  .outcome .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .outcome .facts dd { font-size: var(--fs-sm); }
+  .technical > summary small { flex-basis: 100%; padding-inline-start: 26px; }
+  .technical > .layout { padding-inline: var(--space-2); }
+  .entryActions button, .destination button, .related a { min-height: 44px; }
+}
 .entryLoading {
   display: grid;
   gap: var(--space-3);

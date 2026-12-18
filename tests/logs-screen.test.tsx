@@ -359,13 +359,16 @@ it('lays an entry out as what was sent, what came back and what changed, exactly
   };
   mountEntry('/system/logs/980011');
   expect(await screen.findByRole('heading', { level: 1, name: 'Choose a time that is still free.' })).toBeInTheDocument();
+  const technical = screen.getByText('Technical details');
+  expect(technical.closest('details')).not.toHaveAttribute('open');
+  await userEvent.click(technical);
   const line = screen.getByLabelText('The request and its result');
   expect(line).toHaveTextContent('POST');
   expect(line).toHaveTextContent('/api/payment/stripepayment');
   expect(line).toHaveTextContent('422 Not valid · Failed');
   expect(line).toHaveTextContent('1,234 ms');
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
-    ['At a glance', 'What happened', 'What was sent', 'What came back', 'What changed', 'As stored', 'Look further']);
+    ['What went wrong', 'What changed', 'What was sent', 'What came back', 'As stored', 'Related activity']);
   const sent = screen.getByRole('region', { name: 'Fields sent' });
   expect(within(sent).getByText('space_id')).toBeInTheDocument();
   expect(within(sent).getByText('1099')).toBeInTheDocument();

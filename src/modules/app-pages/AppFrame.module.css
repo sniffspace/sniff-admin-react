@@ -1,100 +1,13 @@
-/* The app's own page, framed the way a browser shows it (Pages, 8 Dec 2026). */
+/* The app's own page, drawn at the size of the device and scaled to the room it has. */
 .frame {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  margin: 0;
   min-width: 0;
-}
-.window {
-  max-width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-md);
-}
-.window[data-device='phone'] {
-  border-radius: 28px;
-}
-.bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-subtle);
-}
-.dots {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 6px;
-}
-.dots span {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--color-border-strong);
-}
-.address {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding: 4px var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-surface);
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.address strong {
-  color: var(--color-text-primary);
-  font-weight: var(--fw-medium);
-}
-.tag {
-  flex-shrink: 0;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-50);
-  color: var(--color-text-link);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-}
-.barButton {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: var(--control-height);
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-decoration: none;
-  cursor: pointer;
-}
-.barButton svg {
-  flex-shrink: 0;
-}
-.barButton:hover {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
-}
-.barButton:focus-visible {
-  outline: 2px solid var(--color-brand-500);
-  outline-offset: 2px;
 }
 .viewport {
   position: relative;
+  max-width: 100%;
   overflow: clip;
   background: var(--color-bg-surface);
 }
@@ -131,20 +44,6 @@
   width: 80%;
   height: 16px;
 }
-.hint {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-  text-align: center;
-}
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 @keyframes shimmer {
   from {
     background-position: 100% 0;
@@ -153,19 +52,8 @@
     background-position: -100% 0;
   }
 }
-.window[data-device='phone'] .openLabel { display: none; }
-@media (max-width: 640px) {
-  .openLabel {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .loading span {
     animation: none;
   }
 }
-
-.window[data-live='true'] .bar { padding-block: 0; gap: var(--space-1); background: var(--color-bg-surface); }
-.window[data-live='true'] .dots { display: none; }
-.window[data-live='true'] .address { padding-inline: var(--space-1); background: none; border: none; }
-.window[data-live='true'] .barButton { padding-inline: var(--space-1); }

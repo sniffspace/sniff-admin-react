@@ -1,48 +1,13 @@
-.editor {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.scroll {
-  max-width: 100%;
-  overflow: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-.scroll table {
-  border-collapse: collapse;
-  width: 100%;
-}
-.scroll caption {
-  text-align: left;
-  padding: 8px;
-  font-weight: 650;
-}
-.scroll td,
-.scroll th {
-  padding: 3px;
-  border: 1px solid var(--color-border-subtle);
-}
-.scroll th {
-  background: var(--color-bg-app);
-  font-size: 0.8rem;
-}
-.scroll textarea {
-  display: block;
-  min-width: 7rem;
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid transparent;
-  font: inherit;
-  padding: 5px;
-  resize: vertical;
-}
-.scroll textarea:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
+.editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.scroll { max-width: 100%; overflow: auto; border: 1px solid var(--admin-border); border-radius: var(--radius-md); }
+.scroll table { width: 100%; border-collapse: collapse; }
+.scroll caption { padding: var(--space-2) var(--space-3); color: var(--color-text-heading); font-size: var(--fs-label); font-weight: var(--fw-semibold); text-align: start; }
+.scroll :is(td, th) { padding: 0; border: 1px solid var(--color-border-subtle); }
+.scroll th { min-width: 28px; padding: 2px var(--space-1); background: var(--color-bg-app); color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); text-align: center; }
+.scroll th[data-chosen] { background: var(--color-bg-selected); color: var(--color-text-link); }
+/* A cell is typed in where it stands, so its box has no edge of its own until it is in use. */
+.scroll textarea { display: block; min-width: 7rem; min-height: var(--control-height); padding: 9px var(--space-2); border-color: transparent; border-radius: 0; resize: none; }
+.scroll textarea:focus { position: relative; }
+/* The row and the column the cursor is in, each with its buttons. */
+.chosen { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-inline-start: var(--space-2); color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }

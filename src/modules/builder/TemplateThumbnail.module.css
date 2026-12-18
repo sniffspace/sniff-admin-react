@@ -1,0 +1,34 @@
+/* A layout at a glance. The colours are the page's own light ones, in both themes: it is a small picture of paper. */
+.thumb { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 84px; padding: 10px; overflow: hidden; border-radius: var(--radius-sm); background: #edf3ef; color: #355e51; }
+.thumb > * { min-width: 0; }
+.thumb svg { flex: none; width: auto; color: #467260; }
+.photo, .card, .cta { display: grid; place-items: center; flex: 1; min-height: 35px; border-radius: 4px; background: #b6ccba; }
+.photo svg { color: #365f4a; }
+.words { display: grid; align-content: center; flex: 1; gap: 4px; min-width: 0; }
+.words b, .words i, .card > b { display: block; width: 88%; height: 3px; border-radius: 3px; background: #92a89b; }
+.words b { width: 64%; height: 5px; background: #4e6e60; }
+.words i:last-child { width: 70%; }
+.card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 42px; padding: 4px; background: #fff; }
+.card > b { width: 100%; height: 13px; background: #b6ccba; }
+.cta { flex: 0 1 32px; min-height: 16px; background: #395f50; }
+.cta svg { color: #fff; }
+.table { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 90%; }
+.table i { height: 8px; background: #cad8cc; }
+.table i:nth-child(-n + 3) { background: #688f78; }
+.thumb[data-design='hero'] { background: #cbdac9; }
+.thumb[data-design='numbers'] { gap: 20px; }
+.thumb[data-design='numbers'] strong { font-size: 1.1rem; }
+
+/* A whole page is drawn as a small sheet, so it is never mistaken for one section. */
+.thumb[data-page] { height: 124px; }
+.page { display: flex; flex-direction: column; gap: 5px; width: 76px; height: 100%; padding: 8px; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: 0 1px 3px rgb(32 60 47 / 18%); }
+.page i { flex: none; border-radius: 2px; background: #b6ccba; }
+.page i[data-part='title'] { width: 70%; height: 6px; background: #4e6e60; }
+.page i[data-part='hero'] { height: 26px; background: #688f78; }
+.page i[data-part='picture'] { height: 28px; }
+.page i[data-part='button'] { align-self: center; width: 26px; height: 8px; border-radius: 4px; background: #395f50; }
+.page i[data-part='lines'] { height: 16px; background: repeating-linear-gradient(#92a89b 0 2px, transparent 2px 6px); }
+.page i[data-part='list'] { height: 16px; background: linear-gradient(90deg, #395f50 0 3px, #fff 3px 6px, transparent 6px), repeating-linear-gradient(#92a89b 0 2px, #fff 2px 6px); }
+.page i[data-part='panels'] { height: 20px; background: repeating-linear-gradient(#cad8cc 0 8px, transparent 8px 10px); }
+.page i[data-part='cards'] { height: 20px; background: repeating-linear-gradient(90deg, #cad8cc 0 17px, transparent 17px 21px); }
+.page i[data-part='row'] { height: 18px; background: linear-gradient(90deg, #b6ccba 0 50%, transparent 50% 56%, #e2eae4 56%); }

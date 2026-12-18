@@ -245,3 +245,107 @@ describe('Bookings scenarios', () => {
     expect(screen.getByText('No reason given')).toBeInTheDocument();
   });
 });
+
+/* Owner, 18 Dec 2026: a way back to the list, "Liable" in plain words, Payment Method beside the Price Summary (the
+   summary on the right), "No payment" in the Paid by filter, and the booking's refund history on its page. */
+const REFUND_HISTORY = {
+  rows: [
+    { id: 906, action: 'REFUND_SENT', label: 'Refund marked as sent', at: '2026-12-18T13:00:00.000Z', by: 'Mia Nguyen', reason: '', moves: [], sent: { amount_cents: 2000, method_label: 'Bank transfer', reference: 'EFT-1' } },
+    { id: 902, action: 'CANCELLED', label: 'Cancelled with settlement', at: '2026-12-18T09:00:00.000Z', by: 'Mia Nguyen', reason: 'Owner asked', side: 'guest',
+      moves: [{ account: 'guest', direction: 'credit', amount_cents: 2000 }, { account: 'host', direction: 'debit', amount_cents: 1600 }, { account: 'gift_card', direction: 'credit', amount_cents: 300 }] },
+    { id: 900, action: 'REFUND_CLOSED', label: 'Refund closed without paying', at: '2026-12-17T09:00:00.000Z', by: '', reason: 'Guest said keep it', moves: [], closed_cents: 1500 },
+  ],
+  truncated: false, identity_revealed: true, identity_pending: 0,
+};
+
+describe('Booking record: owner requests of 18 Dec 2026', () => {
+  it('a link goes back to the bookings list, keeping the filters the list had', async () => {
+    const router = mount('/bookings?status=cancelled&payment=card');
+    await userEvent.click((await screen.findAllByRole('link', { name: /#50047062/ }))[0]!);
+    const back = await screen.findByRole('link', { name: 'Back to bookings' });
+    expect(back).toHaveAttribute('href', '/bookings?status=cancelled&payment=card');
+    await userEvent.click(back);
+    await waitFor(() => expect(router.state.location.search).toBe('?status=cancelled&payment=card'));
+  });
+
+  it('the row menu\'s Open keeps the list\'s filters for the way back too', async () => {
+    mount('/bookings?status=cancelled');
+    await screen.findAllByText('Donna Evans');
+    await userEvent.click(screen.getAllByRole('button', { name: /Actions for/ })[0]!);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Open' }));
+    expect(await screen.findByRole('link', { name: 'Back to bookings' })).toHaveAttribute('href', '/bookings?status=cancelled');
+  });
+
+  it('opened directly, the back link goes to the plain list', async () => {
+    mount('/bookings/47062');
+    expect(await screen.findByRole('link', { name: 'Back to bookings' })).toHaveAttribute('href', '/bookings');
+  });
+
+  it('"Liable" reads "Discount paid by", and only a coupon booking shows it', async () => {
+    handler = (_method, path) => (path === '/bookings/47062?history=paged' ? ok({ ...RECORD, money: { ...RECORD.money, liable: 'The host' } }) : undefined);
+    mount('/bookings/47062');
+    await screen.findByRole('heading', { name: 'Booking #50047062' });
+    expect(screen.queryByText('Liable')).toBeNull();
+    const fact = screen.getByText('Discount paid by').closest('div')!;
+    expect(fact).toHaveTextContent('The host');
+  });
+
+  it('a booking with no coupon has no "Discount paid by" line', async () => {
+    handler = (_method, path) => (path === '/bookings/47062?history=paged' ? ok({ ...RECORD, money: { ...RECORD.money, liable: null } }) : undefined);
+    mount('/bookings/47062');
+    await screen.findByRole('heading', { name: 'Booking #50047062' });
+    expect(screen.queryByText('Discount paid by')).toBeNull();
+  });
+
+  it('Payment Method and the Price Summary sit side by side, the summary on the right', async () => {
+    mount('/bookings/47062');
+    const payment = (await screen.findByRole('heading', { name: 'Payment Method' })).closest('section')!;
+    const summary = screen.getByRole('heading', { name: 'Price Summary' }).closest('section')!;
+    expect(payment.parentElement).toBe(summary.parentElement);
+    expect(payment.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('the Paid by filter names "No payment"', async () => {
+    mount('/bookings');
+    await screen.findAllByText('Donna Evans');
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    expect(await screen.findByText('No payment')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing to pay/)).toBeNull();
+  });
+
+  it('the refund history lists each money action: what, when, who, why and what moved', async () => {
+    handler = (_method, path) => (path === '/bookings/47062/refund-history' ? ok(REFUND_HISTORY) : undefined);
+    mount('/bookings/47062');
+    const card = (await screen.findByRole('heading', { name: 'Refund history' })).closest('section')!;
+    const items = await within(card).findAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('Refund marked as sent');
+    expect(items[0]).toHaveTextContent('$20.00 sent (Bank transfer)');
+    expect(items[0]).toHaveTextContent('Reference EFT-1');
+    expect(items[0]).toHaveTextContent('By Mia Nguyen');
+    expect(items[1]).toHaveTextContent('Cancelled with settlement, for the guest');
+    expect(within(items[1]!).getByText('Guest wallet')).toBeInTheDocument();
+    expect(items[1]).toHaveTextContent('+$20.00');
+    expect(items[1]).toHaveTextContent('Host earnings');
+    expect(items[1]).toHaveTextContent('−$16.00');
+    expect(items[1]).toHaveTextContent('Gift card');
+    expect(items[1]).toHaveTextContent('+$3.00');
+    expect(items[1]).toHaveTextContent('Reason: Owner asked');
+    expect(items[2]).toHaveTextContent('$15.00 was to be sent');
+    expect(items[2]).toHaveTextContent('By an admin');
+  });
+
+  it('a booking with no refunds says so, and a refund history that cannot load offers Try again', async () => {
+    handler = (_method, path) => (path === '/bookings/47062/refund-history' ? ok({ rows: [], truncated: false, identity_revealed: false, identity_pending: 0 }) : undefined);
+    mount('/bookings/47062');
+    expect(await screen.findByText('No refunds have been recorded for this booking.')).toBeInTheDocument();
+  });
+
+  it('a refund history that cannot load says so with Try again, and the rest of the page still shows', async () => {
+    handler = (_method, path) => (path === '/bookings/47062/refund-history' ? { status: 500, body: { success: '0', message: 'Something went wrong.', type: 'server_error', data: null } } : undefined);
+    mount('/bookings/47062');
+    const card = (await screen.findByRole('heading', { name: 'Refund history' })).closest('section')!;
+    expect(await within(card).findByRole('button', { name: /Try again/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Payment Method' })).toBeInTheDocument();
+  });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -14,66 +14,105 @@ export interface ModalProps {
   onClose: () => void;
   /** While a save runs, Escape and the backdrop do nothing. */
   busy?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/**
+ * Finds controls available to the keyboard, including controls added after the dialog opened.
+ * @param panel - The current form dialog.
+ * @returns The enabled tab stops in document order.
+ */
+function tabStops(panel: HTMLElement) {
+  const controls = panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]');
+  return [...controls].filter(control =>
+    control.tabIndex >= 0 && !control.matches(':disabled, input[type="hidden"]') &&
+    !control.closest('[hidden], [inert]') && (control.checkVisibility?.({ visibilityProperty: true }) ?? true));
+}
 
 /**
- * A dialog for forms. Focus moves to the first field, is trapped inside, and
- * returns to whatever opened it; Escape and the backdrop close it unless a
- * save is running; the page behind does not scroll.
+ * Leaves keyboard events to a nested dialog or confirmation while it is open.
+ * @param panel - The form dialog handling the key.
+ * @returns Whether this dialog is the current modal layer.
+ */
+function isTopDialog(panel: HTMLElement) {
+  const dialogs = document.querySelectorAll('[aria-modal="true"]:is([role="dialog"], [role="alertdialog"])');
+  return dialogs[dialogs.length - 1] === panel;
+}
+
+/**
+ * Contains keyboard focus inside a form until it closes and then restores the opener.
+ * @param props - Content, busy state and close action.
+ * @returns The modal portal while open, or null.
  */
 export function Modal({ open, title, description, children, footer, onClose, busy = false, size = 'md' }: ModalProps) {
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>('input, select, textarea') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+      previous?.focus();
+    };
+  }, [open]);
 
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel || !isTopDialog(panel)) return;
+    const items = tabStops(panel);
+    if (items.some(item => item === document.activeElement)) return;
+    const field = items.find(item => item.matches('input, select, textarea'));
+    (field ?? items[0] ?? panel).focus();
+  }, [open, busy]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+
+    /**
+     * Wraps Tab in both directions, including while every control is disabled during a save.
+     * @param event - Keyboard input received while the form is open.
+     * @returns Nothing.
+     */
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busyRef.current) closeRef.current();
-      if (event.key !== 'Tab' || !panel) return;
-      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (event.defaultPrevented || event.isComposing || (event.key !== 'Tab' && event.key !== 'Escape')) return;
+      if (!isTopDialog(panel)) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!busy) onClose();
+        return;
+      }
+      const items = tabStops(panel);
       const head = items[0];
       const tail = items[items.length - 1];
-      if (!head || !tail) return;
-      if (event.shiftKey && document.activeElement === head) {
+      if (!head || !tail) {
         event.preventDefault();
-        tail.focus();
-      } else if (!event.shiftKey && document.activeElement === tail) {
+        panel.focus();
+      } else if (!panel.contains(document.activeElement) || document.activeElement === panel ||
+        document.activeElement === (event.shiftKey ? head : tail)) {
         event.preventDefault();
-        head.focus();
+        (event.shiftKey ? tail : head).focus();
       }
     };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-      previous?.focus?.();
-    };
-  }, [open]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, busy, onClose]);
 
   if (!open) return null;
 
   return createPortal(
     <div className={styles.scrim}>
-      <button type="button" className={styles.backdrop} tabIndex={-1} aria-label="Close dialog" onClick={() => !busy && onClose()} />
+      <button type="button" className={styles.backdrop} tabIndex={-1} aria-label="Close dialog" disabled={busy} onClick={onClose} />
       <div
         ref={panelRef}
         className={`${styles.panel} ${styles[size]}`}
         role="dialog"
         aria-modal="true"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
       >

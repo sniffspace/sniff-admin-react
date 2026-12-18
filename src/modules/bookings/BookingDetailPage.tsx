@@ -11,9 +11,9 @@ import walletIcon from '@/assets/payment/wallet_icon.png';
 import { BookingHistory, LegacyBookingHistory } from './BookingHistory';
 import { DogPhoto } from '@/modules/dogs/DogPhoto';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, HandCoins, Home, Landmark, MessagesSquare, UserRound } from 'lucide-react';
+import { ArrowLeft, Ban, HandCoins, Home, Landmark, MessagesSquare, UserRound } from 'lucide-react';
 import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ErrorState } from '@/components/common/States';
@@ -25,6 +25,7 @@ import type { BookingPerson, BookingRecord } from './api';
 import { CancelBookingDialog } from './CancelBookingDialog';
 import { GiftCardPayment } from './BookingDiscount';
 import { RefundBookingDialog } from './RefundBookingDialog';
+import { RefundHistory } from './RefundHistory';
 import { CreditHostDialog } from './CreditHostDialog';
 import { CloseRefundDialog, MarkRefundSentDialog } from './RefundDialogs';
 import type { RefundTarget } from './RefundDialogs';
@@ -135,6 +136,9 @@ function RefundCard({ d, canRefund, onSent, onClose }: { d: BookingRecord; canRe
 export default function BookingDetailPage() {
   const { id: rawId } = useParams();
   const id = Number(rawId);
+  /* Opened from the list, the page leads back to that list with its filters, sort and page; otherwise to the plain list. */
+  const listQuery = (useLocation().state as { listQuery?: unknown } | null)?.listQuery;
+  const backTo = '/bookings' + (typeof listQuery === 'string' && listQuery.startsWith('?') ? listQuery : '');
   const valid = Number.isInteger(id) && id > 0;
   const record = useQuery({ queryKey: bookingKeys.one(id), queryFn: ({ signal }) => bookingsApi.one(id, signal), enabled: valid });
   const { can } = useAuth();
@@ -158,7 +162,7 @@ export default function BookingDetailPage() {
     <>
       <PageHead
         title={title}
-        crumbs={[{ label: 'Operations' }, { label: 'Bookings', to: '/bookings' }, { label: title }]}
+        crumbs={[{ label: 'Operations' }, { label: 'Bookings', to: backTo }, { label: title }]}
         subtitle={`${formatDay(b.date)} · Space time · ${visitTime(b.from)} – ${visitTime(b.to)}${b.zone ? ` ${b.zone}` : ''} · ${d.space.name || 'Unknown space'}`}
         aside={
           <span className={styles.badges}>
@@ -170,6 +174,9 @@ export default function BookingDetailPage() {
         }
         actions={
           <>
+            <LinkButton to={backTo} variant="secondary" icon={<ArrowLeft size={16} aria-hidden="true" />}>
+              Back to bookings
+            </LinkButton>
             {d.actions?.can_cancel && can('bookings.cancel') ? (
               <Button variant="dangerQuiet" icon={<Ban size={16} aria-hidden="true" />} onClick={() => setCancelOpen(true)}>
                 Cancel booking
@@ -217,7 +224,7 @@ export default function BookingDetailPage() {
                 {b.zone ? ` ${b.zone}` : ''}
               </Fact>
               <Fact label="Review Status">{b.status === 'completed' ? 'Guest: ' + (d.reviews.some(r => r.kind === 'space') ? 'Review Given' : 'Review Not Given') + ' · Host: ' + (d.reviews.some(r => r.kind !== 'space') ? 'Review Given' : 'Review Not Given') : '—'}</Fact>
-              <Fact label="Liable">{d.money.liable || '—'}</Fact>
+              {d.money.liable ? <Fact label="Discount paid by">{d.money.liable}</Fact> : null}
               <Fact label="People coming">
                 {b.adults === null ? '—' : `${b.adults} adult${b.adults === 1 ? '' : 's'}`}
                 {b.kids ? `, ${b.kids} child${b.kids === 1 ? '' : 'ren'}` : ''}
@@ -274,11 +281,16 @@ export default function BookingDetailPage() {
             )}
           </Card>
 
-          {/* Side by side like the page's other paired cards, so neither stretches across the screen. */}
+          {/* How the guest paid beside what it came to, the summary on the right (owner, 18 Dec 2026). */}
           <div className={styles.detailPair}>
-          <Card title="Price Summary">
-            <BookingPriceSummary panel={d.money.price_summary} />
-          </Card>
+            <PaymentMethod m={d.money} id={id} />
+            <Card title="Price Summary">
+              <BookingPriceSummary panel={d.money.price_summary} />
+            </Card>
+          </div>
+
+          <div className={styles.detailPair}>
+          <Card title="Booking comment"><p className={styles.comment}>{b.comment || 'No comment recorded.'}</p></Card>
           <Card title="Wallet and host earnings">
             <h3 className={styles.subhead}>Guest wallet</h3>
             {d.wallet.length ? (
@@ -326,12 +338,8 @@ export default function BookingDetailPage() {
           </Card>
           </div>
 
-
-          <div className={styles.detailPair}>
-            <Card title="Booking comment"><p className={styles.comment}>{b.comment || 'No comment recorded.'}</p></Card>
-            <PaymentMethod m={d.money} id={id} />
-          </div>
           <RefundCard d={d} canRefund={can('bookings.refund')} onSent={setSending} onClose={setClosing} />
+          <RefundHistory bookingId={d.booking.id} />
           {d.cancellation ? (
             <Card title="Cancellation">
               <dl className={styles.facts}>

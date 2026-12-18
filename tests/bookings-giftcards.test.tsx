@@ -107,7 +107,7 @@ const GIFT = {
   history: { used_cents: 2100, restored_cents: 0 }, matches: true,
 };
 const GIFT_ROWS = [
-  ROW({ id: 501, code: '501', discount_cents: 2100, paid_cents: 0, payment: 'free', payment_label: 'Nothing to pay', discount: GIFT }),
+  ROW({ id: 501, code: '501', discount_cents: 2100, paid_cents: 0, payment: 'free', payment_label: 'No payment', discount: GIFT }),
   ROW({ id: 502, code: '502', discount_cents: 0, paid_cents: 2100, discount: { ...GIFT, amount_cents: 0, card: { id: 32, code: '•••• 9X2Q', bought_by: { kind: 'account', id: 900, name: 'Ken L****' }, missing: false }, history: { used_cents: 5000, restored_cents: 0 }, matches: false } }),
   ROW({ id: 503, code: '503', discount_cents: 2100, paid_cents: 0, discount: { ...GIFT, card: { id: 33, code: null, bought_by: null, missing: true }, history: null, matches: false } }),
   ROW({ id: 504, code: '504', status: 'cancelled', status_label: 'Cancelled', discount_cents: 2100, paid_cents: 0, discount: { ...GIFT, card: { ...GIFT.card, bought_by: { kind: 'guest', id: 700, name: null } }, history: { used_cents: 2100, restored_cents: 2100 } } }),

@@ -130,7 +130,7 @@ describe('Pages', () => {
     page = { ...PAGE, page_fields: [], picture_base: null, sections: SECTIONS() };
     mount('/marketing/pages/about');
     expect(await screen.findByRole('region', { name: 'Top banner' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Page content' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('region', { name: 'Page text' })).toBeInTheDocument();
     expect(screen.getByText('About Us', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText('1. About', { selector: 'p' })).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe('Pages', () => {
     expect(screen.getByRole('button', { name: 'Phone' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: 'Edit page' })).toHaveAttribute('href', '/marketing/pages/about/edit');
     await userEvent.click(screen.getByRole('tab', { name: /History/ }));
-    expect(within(screen.getByRole('tabpanel')).getByText('The original words')).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByText('The original page')).toBeInTheDocument();
   });
 
   it('with a draft waiting: it opens on the changes to publish, saying which cards were added or moved; the content shows the draft, and what the app shows now on request', async () => {
@@ -159,16 +159,17 @@ describe('Pages', () => {
       ],
     };
     mount('/marketing/pages/about');
-    expect(await screen.findByRole('tab', { name: /Changes to publish/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('3 changes to publish')).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Changes 3' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Card 3 (Values) (added)')).toBeInTheDocument();
     expect(screen.getByText('(not there)')).toBeInTheDocument();
     expect(screen.getByText('Card 2 (Mission) (moved)')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Page content' }));
-    expect(screen.getByRole('button', { name: 'With the draft' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(screen.getByText('3 changes to publish')).toBeInTheDocument();
+    // The page stays beside the tabs, so its words are read there and not in the list of changes.
+    expect(screen.getByRole('button', { name: 'Draft' })).toHaveAttribute('aria-pressed', 'true');
     const changed = screen.getByText('About Sniffspace', { selector: 'p' });
     expect(changed.parentElement).toHaveTextContent('Changed: About Sniffspace');
-    await userEvent.click(screen.getByRole('button', { name: 'In the app now' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Original' }));
     expect(screen.getByText('About Us', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByText('About Sniffspace', { selector: 'p' })).not.toBeInTheDocument();
     expect(screen.queryByText('Changed:')).not.toBeInTheDocument();
@@ -182,17 +183,16 @@ describe('Pages', () => {
       changes: [], preview: { app_url: live, draft_url: drafted, ticket: '778f80810b23e8b44190f421381d5917' },
     };
     mount('/marketing/pages/about');
-    await userEvent.click(await screen.findByRole('tab', { name: 'Page content' }));
-    const frame = screen.getByTitle('About Us with the draft, on a computer');
+    const frame = await screen.findByTitle('About Us with the draft, on a computer');
     expect(frame.tagName).toBe('IFRAME');
-    // The frame shows the page alone (no site header or footer); the address bar and the link give the whole page.
+    // The frame shows the page alone (no site header or footer); the link in the bar gives the whole page.
     expect(frame).toHaveAttribute('src', drafted);
     // The app's own page, not the admin's drawing of it.
     expect(screen.queryByRole('region', { name: 'Top banner' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('href', drafted);
-    expect(screen.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('rel', 'noopener noreferrer');
-    await userEvent.click(screen.getByRole('button', { name: 'In the app now' }));
+    expect(screen.getByRole('link', { name: 'View live page' })).toHaveAttribute('href', live);
+    expect(screen.getByRole('link', { name: 'View live page' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'View live page' })).toHaveAttribute('rel', 'noopener noreferrer');
+    await userEvent.click(screen.getByRole('button', { name: 'Original' }));
     expect(screen.getByTitle('About Us as the app shows it now, on a computer')).toHaveAttribute('src', live);
     await userEvent.click(screen.getByRole('button', { name: 'Phone' }));
     const phone = screen.getByTitle('About Us as the app shows it now, on a phone');

@@ -48,9 +48,9 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
   const [attempt, setAttempt] = useState(0);
   const origin = visitorOrigin(src);
   const savedKeys = [...new Set(content.sections.filter(n=>n.type==='saved_section').map(n=>n.props?.key).filter((key): key is string => typeof key==='string' && /^[a-z0-9_-]{1,100}$/.test(key)))].slice(0,50).sort().join(',');
-  const references = useQuery({queryKey:['builder-canvas-parts',pageKey,savedKeys],queryFn:({signal})=>builderApi.parts(pageKey,savedKeys,signal),enabled:Boolean(origin),staleTime:30000});
+  const references = useQuery({queryKey:['builder-canvas-parts',pageKey,savedKeys],queryFn:({signal})=>builderApi.parts(pageKey,savedKeys,signal),enabled:Boolean(origin),staleTime:savedKeys ? 0 : 30000});
   const width = deviceWidths[device];
-  const { holder, scale, frameHeight } = useCanvasFrame(width, 640, true);
+  const { holder, scale, frameWidth, frameHeight } = useCanvasFrame(width, 640, true, 0, device === 'desktop');
   useEffect(() => {
     if (!origin) return;
     const receive = (event: MessageEvent) => {
@@ -90,8 +90,8 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
     {!origin ? offline : <>
       {!ready && <div role="status" className={styles.canvasStatus}>{timedOut ? <>The visitor app has not connected. <button type="button" onClick={() => { setTimedOut(false); setAttempt(attempt + 1); }}>Try again</button></> : 'Opening page canvas…'}</div>}
       {!ready && timedOut && offline}
-      <div hidden={!ready && timedOut} className={styles.frameWindow} style={{ width: width * scale, height: Math.floor(frameHeight * scale) }}>
-        <iframe key={attempt} ref={frame} width={width} height={frameHeight} title="Page canvas" src={src}
+      <div hidden={!ready && timedOut} className={styles.frameWindow} data-frame="" style={{ width: frameWidth * scale, height: Math.floor(frameHeight * scale) }}>
+        <iframe key={attempt} ref={frame} width={frameWidth} height={frameHeight} title="Page canvas" src={src}
           referrerPolicy="origin" style={{ transform: `scale(${scale})` }}
           onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'sniff:builder-hello' }, origin)} />
       </div>

@@ -22,7 +22,7 @@ export function originalChoices(page: AppPage, values: Values, design: Design, o
     const field = fields.get(target.field);
     const section = target.field.startsWith('sections/') ? target.field.split('/')[1] : undefined;
     if (section && design.hidden.includes(section)) return [];
-    const group = section ? labels.get(section) : 'Page details';
+    const group = section ? labels.get(section) : 'Page settings';
     const property = field && isList(field) ? field.keys?.find(item => item.key === target.key)?.label : undefined;
     const position = target.index === undefined ? '' : String(target.index + 1);
     const context = [group, field?.label, position, property].filter(Boolean).join(' · ');

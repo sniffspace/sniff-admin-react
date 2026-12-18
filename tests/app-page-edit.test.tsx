@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import AppPageEditPage from '@/modules/app-pages/AppPageEditPage';
+import studio from '@/modules/builder/Studio.module.css';
 import { AuthProvider } from '@/context/AuthContext';
 
 /* Pages builder (owner, 8 Dec 2026: all of a page's content can be changed, the way a page builder works).
    The page is drawn as the app lays it out; choosing a part - on the page or in Layers - opens its form in
-   Properties, and the page shows each change straight away. Cards and a legal text's blocks are added,
+   the side panel, and the page shows each change straight away. Cards and a legal text's blocks are added,
    copied, moved and deleted there. Everything is kept as one draft: Save draft stays in the builder,
    Publish saves first and then asks. A problem is named under its own box, which is opened for it. */
 const TITLE = 'sections/hero_section/data/title';
@@ -90,7 +91,10 @@ beforeEach(() => {
     calls.push({ method, path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     if (method === 'PUT') return json(saveAnswer.status, saveAnswer.body);
-    if (method === 'POST' && path.endsWith('/publish')) return json(200, { success: '1', message: 'Published.', type: 'page_published', data: { version: 3 } });
+    if (method === 'POST' && path.endsWith('/publish')) {
+      page = { ...page, draft_token: 'none', draft: null, changes: [], status: 'live', live: { version: 3, published_by_name: 'A', published_date: '2026-12-08 11:00:00' } };
+      return json(200, { success: '1', message: 'Published.', type: 'page_published', data: { version: 3 } });
+    }
     const data = path.startsWith('/auth/me') ? { user: { id: 1, firstname: 'A', lastname: 'B', email: 'a@b.c', role: 'Administrator' }, permissions: PERMISSIONS } : page;
     return json(200, { success: '1', message: '', data });
   });
@@ -115,12 +119,20 @@ const mount = () => {
   return router;
 };
 const saved = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body as { draft_token: string; note: string; edits: { path: string; value: unknown }[] });
-const properties = () => within(screen.getByRole('complementary', { name: 'Properties' }));
+/** The form of the chosen part: the one tool open in the side panel. */
+const properties = () => within(screen.getByRole('dialog'));
 const layers = () => within(screen.getByRole('navigation', { name: 'Layers' }));
 const canvasPart = (name: string | RegExp) => screen.getByRole('button', { name, pressed: false });
 const opened = async () => screen.findByRole('heading', { level: 1, name: 'About Us' });
 
 describe('Pages builder', () => {
+  // The old stylesheet turned Layers into a drawer at 1100 px and below, so a tablet or a small laptop showed no layers at all.
+  it('keeps Layers in the side panel at every width', async () => {
+    mount();
+    await opened();
+    expect(screen.getByRole('navigation', { name: 'Layers' }).className).toBe(studio.sideBody);
+  });
+
   it('opens on the page drawn as the app lays it out, starting from the draft; formatted words are cleaned; the page settings hold the note', async () => {
     mount();
     await opened();
@@ -132,6 +144,9 @@ describe('Pages builder', () => {
     expect(document.querySelector('img[src="https://app.test/p/mission.webp"]')).not.toBeNull();
     expect(screen.getByText('Vision')).toBeInTheDocument();
     expect(screen.getByText('1. About')).toBeInTheDocument();
+    // The page opens with its Layers; nothing is being edited until a part is chosen.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(layers().getByRole('button', { name: 'Page settings' }));
     expect(properties().getByRole('heading', { name: 'Page settings' })).toBeInTheDocument();
     expect(properties().getByRole('textbox', { name: 'Note for this draft' })).toHaveValue('Old note');
     expect(properties().getByRole('textbox', { name: "Title in the phone's top bar" })).toHaveValue('About');
@@ -148,7 +163,7 @@ describe('Pages builder', () => {
     await waitFor(() => expect(title).toHaveFocus());
     await userEvent.type(title, ' Team');
     expect(screen.getByText('About Us Team')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('You have unsaved changes.');
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
     await userEvent.click(canvasPart('Line above the title'));
     expect(properties().queryByRole('textbox')).not.toBeInTheDocument();
     expect(properties().getByText('This line is built into the app.')).toBeInTheDocument();
@@ -255,23 +270,26 @@ describe('Pages builder', () => {
     await waitFor(() => expect(editors()).toBe(0));
   });
 
-  // BUG-3416: on a phone the form is a sheet, and Layers a slide-over. Hiding either while it held the
-  // keyboard dropped the focus on the page body, so the next Tab started again from the top of the admin.
-  it('closing the phone sheet gives the keyboard back to the part that was chosen', async () => {
+  // BUG-3416: closing the form while it held the keyboard dropped the focus on the page body, so the
+  // next Tab started again from the top of the admin.
+  it('closing the form gives the keyboard back to the part that was chosen on the page', async () => {
     mount();
     await opened();
     await userEvent.click(canvasPart('Heading: 1. About'));
-    await userEvent.click(properties().getByRole('button', { name: 'Close' }));
+    await userEvent.click(properties().getByRole('button', { name: 'Back to canvas' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Heading: 1. About', pressed: true })));
   });
 
-  it('choosing in the Layers slide-over puts the keyboard on the chosen part, even one with no box to type in', async () => {
+  it('choosing in Layers moves the keyboard into the form, even one with no box to type in, and closing it back to the row', async () => {
     mount();
     await opened();
-    await userEvent.click(screen.getByRole('button', { name: 'Layers', expanded: false }));
-    await userEvent.click(layers().getByRole('button', { name: /^Page text/ }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Section: Page text', pressed: true })));
-    expect(screen.getByRole('button', { name: 'Layers', expanded: false })).toBeInTheDocument();
+    const row = layers().getByRole('button', { name: /^Page text/ });
+    await userEvent.click(row);
+    await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.getByRole('button', { name: 'Section: Page text', pressed: true })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(row).toHaveFocus();
   });
 
   it('a part chosen on the page that opens a box still puts the cursor in that box', async () => {
@@ -320,7 +338,7 @@ describe('Pages builder', () => {
     expect(properties().getByRole('textbox', { name: 'Title' })).toHaveValue('About Us!');
   });
 
-  it('Publish saves what is on the screen first, then asks, then publishes and opens the page', async () => {
+  it('Publish saves what is on the screen first, then asks, then publishes and stays in the editor', async () => {
     const router = mount();
     await opened();
     await userEvent.click(canvasPart('Title'));
@@ -330,8 +348,10 @@ describe('Pages builder', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Publish “About Us”?');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/marketing/pages/about'));
-    expect(calls.some((call) => call.method === 'POST' && call.path === '/pages/about/publish')).toBe(true);
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path === '/pages/about/publish')).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/marketing/pages/about/edit');
+    expect(await screen.findByText('Published', { selector: '[role=status]' })).toBeInTheDocument();
   });
 
   it('before the table exists nothing can be changed: the page says why and offers no save', async () => {

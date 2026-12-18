@@ -1,0 +1,50 @@
+/* One look for every plain control on the editing screen, its tools and its windows. The same values as
+   Field.module.css, for controls that are drawn without the Field component. */
+.fields :where(input:not([type='file'], [type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--admin-control-edge);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-input);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+  text-overflow: ellipsis;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.fields :where(select) {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f726e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+/* The box grows with its words, so nothing is cut in half; a very long text scrolls inside it. */
+.fields :where(textarea) { min-height: 88px; max-height: 50dvh; padding: var(--space-3); line-height: var(--lh-normal); resize: vertical; field-sizing: content; }
+.fields :where(textarea[rows='1']) { min-height: var(--control-height); padding-block: 9px; resize: none; }
+.fields :where(input, textarea)::placeholder { color: var(--color-text-placeholder); opacity: 1; }
+.fields :where(input:not([type='checkbox'], [type='radio']), select, textarea):hover:not(:disabled, :focus) { border-color: var(--admin-accent); }
+.fields :where(input:not([type='file'], [type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea):focus {
+  border-color: var(--admin-accent);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 0;
+}
+.fields :where(input, select, textarea)[aria-invalid='true'] { border-color: var(--color-danger-600); }
+.fields :where(input, select, textarea):disabled { background-color: var(--admin-grey-bg); color: var(--admin-grey); cursor: not-allowed; }
+.fields :where(input[type='checkbox'], input[type='radio']) { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--admin-accent); cursor: pointer; }
+@media (pointer: coarse), (max-width: 700px) {
+  /* Under 16 px an iPhone zooms the page when the field is tapped. */
+  .fields :where(input:not([type='file'], [type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) { font-size: max(16px, var(--fs-sm)); }
+  .fields :where(input[type='checkbox'], input[type='radio']) { width: 22px; height: 22px; }
+}
+
+/* A label over its control. */
+.field { display: grid; gap: 6px; min-width: 0; color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }
+.hint { margin: 0; color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 1.5; }
+.error { margin: 0; color: var(--badge-text-danger); font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.5; }

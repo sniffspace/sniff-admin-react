@@ -19,12 +19,11 @@ interface Options<T> {
  * tried again after 30 seconds; a refused one waits for the next change.
  *
  * @param options - The document, when it may be sent, and how.
- * @returns When it last saved, whether the last try got no answer, and `settled`, which waits for a
+ * @returns Whether the last try got no answer, and `settled`, which waits for a
  *   running save so another save never races it for the same revision.
  */
 export function useAutosave<T>({ value, dirty, paused, send, refused }: Options<T>) {
   const [running, setRunning] = useState(false);
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [stopped, setStopped] = useState<{ value: T; again: boolean } | null>(null);
   const flight = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef({ send, refused });
@@ -36,10 +35,7 @@ export function useAutosave<T>({ value, dirty, paused, send, refused }: Options<
     if (held) return;
     const timer = window.setTimeout(() => {
       setRunning(true);
-      flight.current = latest.current.send(value).then(() => {
-        setSavedAt(new Date());
-        setStopped(null);
-      }, (failure: unknown) => {
+      flight.current = latest.current.send(value).then(() => setStopped(null), (failure: unknown) => {
         const again = !(failure instanceof ApiError) || failure.status === 0 || failure.status >= 500;
         setStopped({ value, again });
         if (!again) latest.current.refused(failure, value);
@@ -48,5 +44,5 @@ export function useAutosave<T>({ value, dirty, paused, send, refused }: Options<
     return () => window.clearTimeout(timer);
   }, [held, wait, value, stopped]);
   const settled = useCallback(() => flight.current, []);
-  return { savedAt, failed: unanswered, settled };
+  return { failed: unanswered, settled };
 }

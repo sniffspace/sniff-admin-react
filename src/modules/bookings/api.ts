@@ -452,6 +452,7 @@ export const bookingsApi = {
   creditQuote: (id: Id, t: CreditTarget, signal?: AbortSignal) => http.get<DebitQuote>(`/bookings/${id}/credits/${t.side}/${t.row}/debit`, { signal }),
   debitCredit: (id: Id, t: CreditTarget, body: { amount_cents: number; expected_remaining_cents: number; expected_balance_cents: number; reason: string }) => http.post<{ amount_cents: number; balance_cents: number }>(`/bookings/${id}/credits/${t.side}/${t.row}/debit`, body),
   payment: (id: Id, signal?: AbortSignal) => http.get<BookingPayment>(`/bookings/${id}/payment`, {signal}),
+  refundHistory: (id: Id, signal?: AbortSignal) => http.get<RefundHistoryPage>(`/bookings/${id}/refund-history`, { signal }),
   refundQuote: (id: Id, signal?: AbortSignal) => http.get<RefundQuote>(`/bookings/${id}/refund-booking`, { signal }),
   recordRefund: (id: Id, body: RefundBookingBody) => http.post<RefundBookingResult>(`/bookings/${id}/refund-booking`, body),
   /** What cancelling would change - nothing is written and no money is involved. */
@@ -478,6 +479,34 @@ export const bookingsApi = {
   },
 };
 
+/** One movement of money in a refund history entry. */
+export interface RefundMove {
+  account: 'guest' | 'host' | 'gift_card';
+  direction: 'credit' | 'debit';
+  amount_cents: number;
+}
+/** One money action an admin took on a booking (GET /bookings/:id/refund-history). */
+export interface RefundHistoryEntry {
+  id: number;
+  action: string;
+  label: string;
+  /** The Sydney clock reading, shown as stored. */
+  at: string | null;
+  /** The admin; a masked copy until the access code, and empty when no name was kept. */
+  by: string;
+  reason: string;
+  side?: 'guest' | 'host';
+  moves: RefundMove[];
+  sent?: { amount_cents: number; method_label: string; reference: string };
+  closed_cents?: number;
+}
+export interface RefundHistoryPage {
+  rows: RefundHistoryEntry[];
+  truncated: boolean;
+  identity_revealed: boolean;
+  identity_pending: number;
+}
+
 export const bookingKeys = {
   all: ['bookings'] as const,
   list: (key: string) => ['bookings', 'list', key] as const,
@@ -488,6 +517,7 @@ export const bookingKeys = {
   cancellation: (id: Id, side: CancelSide) => ['bookings', 'cancellation', id, side] as const,
   hostCredit: (id: Id) => ['bookings', 'host-credit', id] as const,
   cancelOnly: (id: Id) => ['bookings', 'cancel-booking', id] as const,
+  refundHistory: (id: Id) => ['bookings', 'refund-history', id] as const,
 };
 
 export const REFUND_TONE: Record<RefundState, BadgeTone> = { to_send: 'warning', sent: 'success', none: 'neutral', unavailable: 'danger' };

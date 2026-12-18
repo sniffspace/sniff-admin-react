@@ -1,9 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { LayoutGrid, Paintbrush, Settings2, Type } from 'lucide-react';
 import { LayerAppearance, type AppearanceTab } from './LayerAppearance';
+import { panelTypes } from './layerInsertion';
 import { PanelFields } from './PanelFields';
+import { SettingSwitch } from './SettingSwitch';
 import type { Layer } from './layers';
-import styles from './DesignTools.module.css';
+import fields from './EditorFields.module.css';
+import styles from './Inspector.module.css';
 
 type Tab = 'content' | AppearanceTab;
 const tabs = [
@@ -20,6 +23,8 @@ export function InspectorTabs({
   layout,
   initial = 'content',
   advanced = true,
+  openLayer,
+  addTo,
 }: {
   layer: Layer;
   change: (layer: Layer) => void;
@@ -27,45 +32,42 @@ export function InspectorTabs({
   layout?: ReactNode;
   initial?: Tab;
   advanced?: boolean;
+  /** Opens the settings of a block that sits inside this one. */
+  openLayer?: (id: string) => void;
+  /** Chooses a block to put beside the content of one tab or answer. */
+  addTo?: (id: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>(initial);
   const previous = useRef<{ id: string; hidden: unknown[] } | null>(null);
   const hidden = Array.isArray(layer.advanced?.hide_on) ? layer.advanced.hide_on : [];
   const shown = !['phone', 'tablet', 'desktop'].every(device => hidden.includes(device));
   return (
-    <div className={styles.inspectorTabs}>
+    <div className={`${styles.inspector} ${fields.fields}`}>
       {advanced && (
-        <label className={styles.check}>
-          <input
-            role="switch"
-            type="checkbox"
-            checked={shown}
-            onChange={(event) => {
-              if (!event.target.checked) previous.current = { id: layer.id, hidden };
-              const restore = previous.current?.id === layer.id ? previous.current.hidden : [];
-              change({
-                ...layer,
-                advanced: { ...layer.advanced, hide_on: event.target.checked ? restore : ['phone', 'tablet', 'desktop'] },
-              });
-            }}
-          />{' '}
-          Show on page
-        </label>
+        <SettingSwitch
+          label="Show on page"
+          on={shown}
+          change={(on) => {
+            if (!on) previous.current = { id: layer.id, hidden };
+            const restore = previous.current?.id === layer.id ? previous.current.hidden : [];
+            change({ ...layer, advanced: { ...layer.advanced, hide_on: on ? restore : ['phone', 'tablet', 'desktop'] } });
+          }}
+        />
       )}
-      <div role="group" aria-label="Settings categories">
+      <div className={styles.tabs} role="group" aria-label="Settings categories">
         {tabs
           .filter(([value]) => advanced || value !== 'advanced')
           .map(([value, label, Icon]) => (
             <button key={value} aria-pressed={value === tab} type="button" onClick={() => setTab(value)}>
-              <Icon size={15} aria-hidden="true" />
+              <Icon size={16} aria-hidden="true" />
               {label}
             </button>
           ))}
       </div>
-      <div key={tab}>
+      <div key={tab} className={styles.pane}>
         {tab === 'content' ? (
           <>
-            {(layer.type === 'accordion' || layer.type === 'tabs') && <PanelFields layer={layer} change={change} />}
+            {panelTypes.has(layer.type) && <PanelFields layer={layer} change={change} open={openLayer} insert={addTo} />}
             {children}
           </>
         ) : (

@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { endOfPage, insertLayers, type Placement } from './layerInsertion';
+import { endOfPage, insertLayers, panelTypes, type Placement } from './layerInsertion';
 import {writeTableCell} from './tableCells';
 import { PageSeoPanel } from './PageSeoPanel';
 import { useEditorShortcuts } from './useEditorShortcuts';
-import { CanvasBar } from './CanvasBar';
-import { ArrowLeft, ChevronDown, ChevronRight, Eye, GripVertical, LayoutGrid, Monitor, Pencil, Plus, Redo2, Smartphone, Tablet, Undo2 } from 'lucide-react';
-import { useBlocker, useNavigate } from 'react-router';
+import { ChevronRight, ExternalLink, Eye, EyeOff, GripVertical, LayoutGrid, LayoutTemplate, Pencil, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { useBlocker } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, LinkButton } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import {EditorPopover as Modal} from './EditorPopover';
 import { toast } from '@/hooks/useToast';
-import {layerFields} from './layerFields';
+import {emptyNote, layerFields} from './layerFields';
 import {MediaRights} from './MediaGallery';
 import {PictureBase} from './BuilderPictureField';
 import {TemplatePreviewBar} from './TemplatePreviewBar';
@@ -27,23 +26,30 @@ import { cloneLayers, downloadLayout, layerName, makeLayer } from '../app-pages/
 import { BlockFields } from './BlockFields';
 import {InspectorTabs} from './InspectorTabs';
 import { builderApi, builderPath, type BuilderKind, type Catalogue } from './api';
-import { editLayer, findLayer, moveLayer, parentLayer, publicationMessage, type BuilderContent, type Layer } from './layers';
+import { editLayer, findLayer, hiddenEverywhere, moveLayer, parentLayer, publicationMessage, showLayer, type BuilderContent, type Layer } from './layers';
 import { SavedSectionFields } from './SavedSectionFields';
 import { SitePartDialog, SitePartNavigator, type SiteSelection } from './SitePartTools';
 import { dropLayer, dropSide, relocateLayer, type DropSide } from './relocate';
 import { typedPath } from './typing';
 import { copyLayer, copyStyle, readLayer, readStyle } from './layerClipboard';
 import { useDraftCopy } from './draftCopy';
-import { libraryPath, type LibraryKind } from './library';
+import { LIBRARY, libraryPath, type LibraryKind } from './library';
 import { useOnline } from './useOnline';
 import { useOtherEditor } from './useOtherEditor';
 import { checkPage, refusedBlocks, serverProblems, siteLinks, type PageProblem } from './pageCheck';
 import { useAutosave } from './useAutosave';
 import { isNewPage, startPage } from './pageTemplates';
 import { formatClock } from '@/lib/format';
-import { EditorNotices, PageProblems, PublishAdvice } from './EditorNotices';
+import { EditorError, EditorNotices, PageProblems, PublishAdvice } from './EditorNotices';
 import { VisualCanvas, type CanvasDevice } from './VisualCanvas';
+import { Studio, StudioBar, StudioDevices, StudioHistoryLink, StudioPanelSwitch, StudioStatus, StudioWork } from './Studio';
+import { startingDevice, useNarrow } from './viewport';
+import { blockDetail, blockIcon, blockName } from './blockIcons';
 import styles from './Builder.module.css';
+import rows from './Layers.module.css';
+import inspector from './Inspector.module.css';
+import fields from './EditorFields.module.css';
+import studio from './Studio.module.css';
 
 // What one publish check can look up (builder.validator.js).
 const MAX_LINKS = 200;
@@ -68,7 +74,6 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
   const viewPath = entryKind ? libraryPath(entryKind, pageKey) : sharedPart ? builderPath + '/site/' + sharedPart : builderPath + '/' + encodeURIComponent(pageKey);
   const store = (token: string, value: BuilderContent) => entryKind ? builderApi.saveEntry(entryKind, pageKey, token, value)
     : sharedPart ? builderApi.saveShared(pageKey, token, value) : builderApi.save(pageKey, token, value);
-  const navigate = useNavigate();
   const cache = useQueryClient();
   const [previewSignedIn, setPreviewSignedIn] = useState(false);
   const [content, setContent] = useState(initial);
@@ -91,9 +96,10 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
   const [advice, setAdvice] = useState<PageProblem[]>([]);
   const [side,setSide]=useState<'layers'|'settings'>(sharedPart ? 'settings' : 'layers');
   const [published,setPublished]=useState(false);
-  const [device, setDevice] = useState<CanvasDevice>(() => window.innerWidth <= 760 ? 'phone' : 'desktop');
+  const [device, setDevice] = useState<CanvasDevice>(startingDevice);
   const [pane, setPane] = useState<'layers' | 'canvas' | 'settings'>('canvas');
   const [preview, setPreview] = useState(false);
+  const narrow = useNarrow();
   const [error, setError] = useState('');
   const [conflict,setConflict] = useState(false);
   const [problems, setProblems] = useState<PageProblem[]>([]);
@@ -108,20 +114,20 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
   };
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  const leaving = useRef(false);
   const dragged = useRef('');
   const [drop, setDrop] = useState<{ id: string; side: DropSide } | null>(null);
   const typing = useRef({ path: '', at: 0 });
   const [baseMarker,setBaseMarker] = useState(marker);
   // The same revision for code that waits: a save that starts behind another needs the newest one.
   const token = useRef(marker);
-  const keep = (next: string, value: BuilderContent) => { token.current = next; setBaseMarker(next); setBaseline(value); };
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const keep = (next: string, value: BuilderContent) => { token.current = next; setBaseMarker(next); setBaseline(value); setSavedAt(new Date()); };
   const [baseline,setBaseline] = useState(initial);
   const dirty = content !== baseline;
   const online = useOnline();
   const other = useOtherEditor(kind, pageKey);
   const copy = useDraftCopy({ id: kind + ':' + pageKey, value: content, marker: baseMarker, dirty });
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -129,13 +135,16 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   const entryKeys = kind === 'page' ? ['builder-entry', pageKey] : ['builder-entry', kind, pageKey];
+  /** Marks what other screens show of this page as old, so they ask again when they are opened. */
+  const refreshLater = () => {
+    for (const queryKey of [entryKeys, ['builder-history', kind, pageKey], ['builder-pages'], ['app-pages']]) void cache.invalidateQueries({ queryKey, refetchType: 'none' });
+  };
   const auto = useAutosave({
     value: content, dirty, paused: saving || Boolean(trial) || conflict || !online,
     send: async value => {
       keep((await store(token.current, value)).draft_token, value);
       setError('');
-      // The view page must not show an earlier draft when the editor is left without Save draft.
-      for (const queryKey of [entryKeys, ['builder-pages'], ['app-pages']]) void cache.invalidateQueries({ queryKey, refetchType: 'none' });
+      refreshLater();
     },
     refused: (failure, value) => reportFailure(failure, 'The draft could not be saved. Your changes are still here.', value),
   });
@@ -148,7 +157,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     setPane(current => current === 'settings' ? 'layers' : current);
   }, [content.sections]);
   function change(next: BuilderContent) {
-    if (next === content || busy.current || trial) return;
+    if (next === content || trial) return;
     // Letters typed without a pause are one step, so a sentence never pushes earlier work out of Undo.
     const path = typedPath(content, next);
     const now = Date.now();
@@ -163,7 +172,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
   };
   const destination = { tree: treeForInsert, point, choose: setPlacement };
   function add(kind: string) {
-    if (trial || busy.current || !catalogue[kind]) return;
+    if (trial || !catalogue[kind]) return;
     const top = kind === 'section' || catalogue[kind]?.top;
     if(kind==='section'){setPanel('structure');setPane('canvas');return;}
     const next = makeLayer(kind,Boolean(catalogue[kind]?.holds));
@@ -180,15 +189,12 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     busy.current = true; setSaving(true); setError(''); setProblems([]);
     try {
       await auto.settled();
-      const saved = await store(token.current, content);
-      keep(saved.draft_token, content);
+      // Work can go on while this runs: what is added now stays unsaved and goes with the next save.
+      keep((await store(token.current, content)).draft_token, content);
       copy.forget();
       setConflict(false);
-      leaving.current = true;
-      await cache.invalidateQueries({ queryKey: entryKeys, refetchType: sharedPart ? 'active' : 'none' });
-      void cache.invalidateQueries({ queryKey: ['builder-pages'] });
-      void cache.invalidateQueries({ queryKey: ['app-pages'] });
-      toast.success('Draft saved'); navigate(viewPath, { replace: true });
+      refreshLater();
+      toast.success('Draft saved');
     } catch (failure) { reportFailure(failure,'The draft could not be saved. Your changes are still here.'); }
     finally { busy.current = false; setSaving(false); }
   }
@@ -208,11 +214,11 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     }catch(failure){reportFailure(failure,'The page could not be published. Your changes are still here.');}
     finally{busy.current=false;setSaving(false);setConfirmPublish(false);}
   }
-  const locked = saving || Boolean(trial) || confirmPublish || checking;
+  const locked = Boolean(trial) || confirmPublish || checking;
   const step = (direction: 'undo' | 'redo') => {
     const undo = direction === 'undo';
     const next = undo ? past.at(-1) : future[0];
-    if (!next || locked || busy.current) return;
+    if (!next || locked) return;
     typing.current = { path: '', at: 0 };
     setPast(undo ? past.slice(0, -1) : [...past, content]);
     setFuture(undo ? [content, ...future] : future.slice(1));
@@ -256,6 +262,10 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     },
   });
   const askToPublish = async () => {
+    if (!dirty && token.current === 'none' && (published || alreadyLive)) {
+      toast.info('Nothing to publish yet', 'Change something on the page first.');
+      return;
+    }
     const { errors, warnings } = sharedPart ? { errors: [], warnings: [] } : checkPage(content, catalogue, !entryKind);
     setProblems(errors);
     if (errors.length) return;
@@ -277,35 +287,58 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     setConfirmPublish(true);
   };
   const state = saving ? 'Saving…' : dirty ? auto.failed ? 'Not saved yet' : 'Unsaved changes'
-    : baseMarker !== 'none' ? auto.savedAt ? 'Draft saved at ' + formatClock(auto.savedAt) : 'Draft saved'
-    : published || alreadyLive ? 'Published' : 'Original layout';
+    : baseMarker !== 'none' ? savedAt ? 'Draft saved at ' + formatClock(savedAt) : 'Draft saved'
+    : published || alreadyLive ? 'Published' : sharedPart ? 'Original design' : 'Original layout';
   function tree(nodes: Layer[]) {
-    return <ul className={styles.tree}>{nodes.map(node => <li key={node.id} draggable={!locked} onContextMenu={e=>{e.preventDefault();e.stopPropagation();setSelected(node.id);setMenu({id:node.id,x:e.clientX,y:e.clientY});}}
-      onDragStart={(e) => { e.stopPropagation(); dragged.current = node.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); }}
-      onDragEnd={() => { dragged.current = ''; setDrop(null); }}>
-      <div className={styles.layer} data-drop={drop?.id === node.id ? drop.side : undefined}
-        onDragOver={e => {
-          if (!dragged.current) return;
-          const box = e.currentTarget.getBoundingClientRect();
-          const side = dropSide(content, dragged.current, node.id, (e.clientY - box.top) / (box.height || 1), holds);
-          if (side) e.preventDefault();
-          if (drop?.id !== node.id || drop.side !== side) setDrop(side && { id: node.id, side });
-        }}
-        onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
-        onDrop={e => {
-          e.preventDefault();
-          e.stopPropagation();
-          const id = dragged.current;
-          dragged.current = '';
-          setDrop(null);
-          if (id && drop?.id === node.id) change(dropLayer(content, id, node.id, drop.side, holds));
-        }}><GripVertical size={15} className={styles.grip} aria-hidden="true" />{Boolean(node.blocks?.length)&&<button type="button" aria-label={(folded.has(node.id)?'Expand ':'Collapse ')+layerName(node)} aria-expanded={!folded.has(node.id)} onClick={()=>setFolded(old=>{const next=new Set(old);if(next.has(node.id))next.delete(node.id);else next.add(node.id);return next;})}>{folded.has(node.id)?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</button>}<button type="button" className={styles.select} title={layerName(node)} aria-pressed={node.id === selected} onClick={() => select(node.id)}><span>{node.advanced?.label ? layerName(node) : catalogue[node.type]?.label || layerName(node)}</span>
-        {typeof node.props?.text === 'string' && <small>{node.props.text}</small>}</button>
-        {node.type === 'section' && <button type="button" aria-label={'Rename section '+layerName(node)} title="Rename section" disabled={saving} onClick={()=>{setSelected(node.id);setRename(layerName(node));setPanel('rename');}}><Pencil size={15} aria-hidden="true"/></button>}
-        <MoreActions name={layerName(node)} open={(x,y)=>{setSelected(node.id);setMenu({id:node.id,x,y});}}/>
-      </div>
-      {node.blocks?.length && !folded.has(node.id) ? tree(node.blocks) : null}
-    </li>)}</ul>;
+    return <ul className={rows.list}>{nodes.map(node => {
+      const name = layerName(node);
+      const kindName = blockName(node.type, catalogue[node.type]?.label);
+      const words = typeof node.props?.text === 'string' ? node.props.text : '';
+      const open = !folded.has(node.id);
+      const shown = !hiddenEverywhere(node);
+      const Icon = blockIcon(node.type);
+      return <li key={node.id} draggable={!locked}
+        onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setSelected(node.id); setMenu({ id: node.id, x: e.clientX, y: e.clientY }); }}
+        onDragStart={e => { e.stopPropagation(); dragged.current = node.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); }}
+        onDragEnd={() => { dragged.current = ''; setDrop(null); }}>
+        <div className={rows.row} data-on={node.id === selected} data-off={!shown} data-drop={drop?.id === node.id ? drop.side : undefined}
+          onDragOver={e => {
+            if (!dragged.current) return;
+            const box = e.currentTarget.getBoundingClientRect();
+            const side = dropSide(content, dragged.current, node.id, (e.clientY - box.top) / (box.height || 1), holds);
+            if (side) e.preventDefault();
+            if (drop?.id !== node.id || drop.side !== side) setDrop(side && { id: node.id, side });
+          }}
+          onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDrop(null); }}
+          onDrop={e => {
+            e.preventDefault();
+            e.stopPropagation();
+            const id = dragged.current;
+            dragged.current = '';
+            setDrop(null);
+            if (id && drop?.id === node.id) change(dropLayer(content, id, node.id, drop.side, holds));
+          }}>
+          {node.blocks?.length
+            ? <button type="button" className={rows.caret} aria-label={(open ? 'Collapse ' : 'Expand ') + name} aria-expanded={open}
+                onClick={() => setFolded(old => { const next = new Set(old); if (next.has(node.id)) next.delete(node.id); else next.add(node.id); return next; })}>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+            : <span className={rows.noCaret} />}
+          <button type="button" className={rows.name} title={name} aria-pressed={node.id === selected} onClick={() => select(node.id)}>
+            <Icon size={16} aria-hidden="true" />
+            <span className={rows.words}><span>{node.advanced?.label ? name : kindName}</span>{words && <small>{words}</small>}</span>
+          </button>
+          <span className={rows.grip} title="Drag to move" aria-hidden="true"><GripVertical size={15} /></span>
+          <button type="button" role="switch" className={rows.act} data-keep={!shown} aria-checked={shown} aria-label={'Show ' + name + ' on the page'}
+            title={shown ? 'Shown on the page. Press to hide it.' : 'Hidden on every device. Press to show it.'} disabled={locked}
+            onClick={() => change(editLayer(content, node.id, layer => showLayer(layer, !shown)))}>
+            {shown ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+          </button>
+          <MoreActions name={name} expanded={menu?.id === node.id} open={(x, y) => { setSelected(node.id); setMenu({ id: node.id, x, y }); }} />
+        </div>
+        {node.blocks?.length && open ? tree(node.blocks) : null}
+      </li>;
+    })}</ul>;
   }
   const layers = useMemo(() => collect(content.sections), [content.sections]);
   const places = useMemo(() => {
@@ -325,7 +358,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     ({...content, sections: insertLayers(treeForInsert, sections, at, true).blocks});
   const addStructure = (id: string, at = point) => {
     const section = makeStructure(id);
-    if (!section || busy.current || trial) return;
+    if (!section || trial) return;
     change(withSections([section], at));
     setSelected(section.blocks?.[0]?.blocks?.[0]?.id ?? section.id);
     setInsertedTable(section.id);
@@ -333,9 +366,11 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     setPane('canvas');
     setPanel(current => current === 'structure' ? null : current);
   };
+  /** Opens the library to add a block beside the content of one tab or answer. */
+  const addTo = (id: string) => openLibrary('blocks', false, { id, side: 'with' });
   const insertInto = useCallback((id:string) => {
     const node = findLayer(content.sections, id);
-    if (!busy.current && node && catalogue[node.type]?.holds) {
+    if (node && catalogue[node.type]?.holds) {
       setSelected(id);
       setPlacement({id,side:'inside'});
       setPanel('blocks');
@@ -351,65 +386,69 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     const insert=(siblings:Layer[])=>siblings.flatMap(n=>n.id===node.id?[n,copy]:[n]);
     change(parent?editLayer(content,parent.id,p=>({...p,blocks:insert(p.blocks??[])})):{...content,sections:insert(content.sections)});setSelected(copy.id);
   };
-  const settings=layer && <InspectorTabs key={layer.id} layer={layer} change={updated=>change(editLayer(content,layer.id,()=>updated))} initial={['section','columns','box','grid'].includes(layer.type)?'layout':'content'} layout={['columns','grid'].includes(layer.type)?<BlockFields fields={layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>:undefined}>{layer.type==='saved_section'?<SavedSectionFields value={String(layer.props?.key??'')} change={key=>change(editLayer(content,layer.id,n=>({...n,props:{...n.props,key}})))}/>:<BlockFields key={layer.id} onRemovePicture={layer.type==='picture'?()=>{change(editLayer(content,layer.id,()=>null));setPanel(null);setSelected('');setSide('layers');}:undefined} fields={layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>}{Array.isArray(layer.blocks)&&<Button size="sm" onClick={()=>insertInto(layer.id)}>Add block here</Button>}</InspectorTabs>;
-  const layerActions = layer && <div className={styles.form}>
-        {places.length > 0 && <label className={styles.field}>Move to container<select value="" onChange={e => { if (e.target.value) change(relocateLayer(content,layer.id,e.target.value,Number.MAX_SAFE_INTEGER,type=>Boolean(catalogue[type]?.holds))); }}><option value="">Choose a container</option>{places.map(({ node: n, number }) => <option key={n.id} value={n.id}>{catalogue[n.type]?.label} · {n.advanced?.label ? String(n.advanced.label) : number}</option>)}</select></label>}
-        {layer.from && <p>Older app versions keep this original section. Hide it on all devices to hide it there too.</p>}
-        <Button variant="ghost" disabled={saving} onClick={() => { change(editLayer(content, layer.id, () => null)); setSelected(''); setPanel(null); }}>Remove from draft</Button>
+  const settings=layer && <InspectorTabs key={layer.id} layer={layer} openLayer={select} addTo={addTo} change={updated=>change(editLayer(content,layer.id,()=>updated))} initial={['section','columns','box','grid'].includes(layer.type)?'layout':'content'} layout={['columns','grid'].includes(layer.type)?<BlockFields fields={layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>:undefined}>{layer.type==='saved_section'?<SavedSectionFields value={String(layer.props?.key??'')} change={key=>change(editLayer(content,layer.id,n=>({...n,props:{...n.props,key}})))}/>:<BlockFields key={layer.id} onRemovePicture={layer.type==='picture'?()=>{change(editLayer(content,layer.id,()=>null));setPanel(null);setSelected('');setSide('layers');}:undefined} emptyNote={emptyNote(layer.type)} fields={['columns','grid'].includes(layer.type) ? {} : layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>}{Array.isArray(layer.blocks)&&!panelTypes.has(layer.type)&&<Button size="sm" icon={<Plus size={15} />} onClick={()=>insertInto(layer.id)}>Add block here</Button>}</InspectorTabs>;
+  const layerActions = layer && <div className={inspector.foot}>
+        {places.length > 0 && <label className={fields.field}>Move into another section or box<select value="" onChange={e => { if (e.target.value) change(relocateLayer(content,layer.id,e.target.value,Number.MAX_SAFE_INTEGER,type=>Boolean(catalogue[type]?.holds))); }}><option value="">Choose a container</option>{places.map(({ node: n, number }) => <option key={n.id} value={n.id}>{catalogue[n.type]?.label} · {n.advanced?.label ? String(n.advanced.label) : number}</option>)}</select></label>}
+        {layer.from && <p className={inspector.note}>Older app versions keep this original section. Hide it on all devices to hide it there too.</p>}
+        <Button variant="dangerQuiet" icon={<Trash2 size={16} />} fullWidth disabled={locked} onClick={() => { change(editLayer(content, layer.id, () => null)); setSelected(''); setPanel(null); }}>Remove from draft</Button>
   </div>;
-  return <MediaRights.Provider value={{edit:canSaveTemplate,publish:canPublish}}><PictureBase.Provider value={pictureBase}>
-    <div className={styles.workbar} role="group" aria-label="Page editing tools">
-      <div className={styles.toolgroup}>
-        <LinkButton to={builderPath} variant="ghost" size="sm" className={styles.backLink} aria-label="Back to pages" icon={<ArrowLeft size={16}/>}>Back to pages</LinkButton>
-        <Button variant="secondary" icon={<Plus size={15}/>} disabled={locked||preview} aria-haspopup="dialog" onClick={()=>openLibrary('blocks')}>Add block</Button>
-        <Button variant="ghost" disabled={locked||preview} aria-haspopup="dialog" onClick={()=>openLibrary('templates')}>Templates</Button>
-        <Button variant="ghost" className={styles.historyButton} aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+z Meta+z" icon={<Undo2 size={16} />} disabled={!past.length || locked} onClick={() => step('undo')}>Undo</Button>
-        <Button variant="ghost" className={styles.historyButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" icon={<Redo2 size={16} />} disabled={!future.length || locked} onClick={() => step('redo')}>Redo</Button>
-      </div>
-      <div className={styles.devices} role="group" aria-label="Canvas width">
-        {([['desktop', Monitor], ['tablet', Tablet], ['phone', Smartphone]] as const).map(([key, Icon]) =>
-          <button key={key} type="button" aria-label={key[0]!.toUpperCase() + key.slice(1) + ' preview'} title={key[0]!.toUpperCase() + key.slice(1) + ' preview'} aria-pressed={device === key} onClick={() => { setPanel(null); setDevice(key); setPane('canvas'); }}><Icon size={16} aria-hidden="true" /></button>)}
-      </div>
-      <div className={styles.toolgroup}>
-        <span className={styles.saveState} data-dirty={dirty} role="status">{state}</span>
-        <Button className={styles.previewButton} icon={<Eye size={16} />} aria-pressed={preview} onClick={() => { setPanel(null); setPreview(!preview); setPane('canvas'); }}>{preview ? 'Back to editing' : 'Preview'}</Button>
+  const showLayers = side === 'layers' || !sharedPart;
+  const openTab = (tab: 'layers' | 'settings') => { setPanel(null); setSide(tab); setPane(tab); };
+  return <MediaRights.Provider value={{edit:canSaveTemplate,publish:canPublish}}><PictureBase.Provider value={pictureBase}><Studio>
+    <StudioBar back={entryKind ? libraryPath(entryKind) : builderPath} backLabel={entryKind && 'Back to ' + LIBRARY[entryKind].many.toLowerCase()} title={pageName || 'Page'}
+      status={<StudioStatus tone={dirty ? 'unsaved' : state === 'Published' ? 'live' : 'quiet'}>{state}</StudioStatus>}
+      tools={!preview && <>
+        <StudioPanelSwitch closeTool={() => setPanel(null)} />
+        <Button variant="secondary" className={studio.tight} icon={<Plus size={16} />} aria-label="Add block" title="Add block" disabled={locked} aria-haspopup="dialog" onClick={()=>openLibrary('blocks')}>Add block</Button>
+        <Button variant="ghost" className={studio.compact} icon={<LayoutTemplate size={16} />} aria-label="Templates" title="Templates" disabled={locked} aria-haspopup="dialog" onClick={()=>openLibrary('templates')}>Templates</Button>
+      </>}
+      centre={<StudioDevices device={device} choose={next => { setPanel(null); setDevice(next); setPane('canvas'); }} />}
+      quick={<>
+        {!preview && <>
+          <button type="button" className={studio.iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+z Meta+z" disabled={!past.length || locked} onClick={() => step('undo')}><Undo2 size={18} aria-hidden="true" /></button>
+          <button type="button" className={studio.iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" disabled={!future.length || locked} onClick={() => step('redo')}><Redo2 size={18} aria-hidden="true" /></button>
+        </>}
+        <StudioHistoryLink to={viewPath} />
+        {(published || alreadyLive) && publicUrl && <a className={studio.iconButton} href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="View live page" title="View live page (opens a new tab)"><ExternalLink size={18} aria-hidden="true" /></a>}
+        <Button variant="ghost" className={studio.compact} icon={preview ? <Pencil size={16} /> : <Eye size={16} />} aria-pressed={preview} aria-label={preview ? 'Back to editing' : 'Preview'} title={preview ? 'Back to editing' : 'See the page as a visitor does'} onClick={() => { setPanel(null); setPreview(!preview); setPane('canvas'); }}>{preview ? 'Back to editing' : 'Preview'}</Button>
+      </>}
+      actions={<>
         <Button variant="secondary" loading={saving} disabled={Boolean(trial)} onClick={() => void save()}>Save draft</Button>
-        {canPublish && <Button variant="primary" loading={checking} disabled={saving || Boolean(trial) || (published && !dirty && baseMarker === 'none')} onClick={() => void askToPublish()}>Publish</Button>}
-        {(published || alreadyLive) && publicUrl && <a className={styles.liveLink} href={publicUrl} target="_blank" rel="noopener noreferrer">View live page</a>}
-      </div>
+        {canPublish && <Button variant="primary" loading={checking} disabled={saving || Boolean(trial)} onClick={() => void askToPublish()}>Publish</Button>}
+      </>} />
+    <div className={studio.notices}>
+      <EditorNotices online={online} kept={copy.kept} other={other}
+        found={copy.found && { at: copy.found.at, changed: copy.found.marker !== baseMarker }}
+        restore={() => { if (copy.found && Array.isArray(copy.found.value.sections)) change(copy.found.value); copy.taken(); }} discard={copy.forget} />
+      <PageProblems title="Finish these parts first. Choose one to open it." problems={problems} open={id => { setSelected(id); setPanel('settings'); }} />
+      {(error || conflict) && <EditorError>{error || 'The saved version has changed. Your edits are still here. Download your layout before opening the latest version.'}
+        {conflict && <>
+          <Button size="sm" onClick={()=>downloadLayout({format:'sniffspace-layout',version:1,name:pageName || 'My layout',sections:content.sections})}>Download my layout</Button>
+          <a href={viewPath} target="_blank" rel="noopener noreferrer">View saved page</a>
+        </>}
+      </EditorError>}
     </div>
-    <EditorNotices online={online} kept={copy.kept} other={other}
-      found={copy.found && { at: copy.found.at, changed: copy.found.marker !== baseMarker }}
-      restore={() => { if (copy.found && Array.isArray(copy.found.value.sections)) change(copy.found.value); copy.taken(); }} discard={copy.forget} />
-    <PageProblems title="Finish these parts first. Choose one to open it." problems={problems} open={id => { setSelected(id); setPanel('settings'); }} />
-    {error && <p role="alert">{error}</p>}
-    {conflict && <div className={styles.toolgroup}>
-      <Button variant="secondary" onClick={()=>downloadLayout({format:'sniffspace-layout',version:1,name:pageName || 'My layout',sections:content.sections})}>Download my layout</Button>
-      <a href={viewPath} target="_blank" rel="noopener noreferrer">View saved page</a>
-    </div>}
-    {!preview && <div className={styles.mobilePanes} role="group" aria-label="Editor panels">
-      {(['layers', 'canvas'] as const).map(next => <button key={next} type="button" aria-pressed={pane === next}
-        onClick={() => { setPanel(null); setPane(next); }}>{next === 'layers' ? 'Layers' : 'Canvas'}</button>)}
-      {sharedPart
-        ? <button type="button" aria-pressed={pane === 'settings'} onClick={() => { setPanel(null); setPane('settings'); setSide('settings'); }} title={sharedPart === 'header' ? 'Header and menus' : 'Footer and menus'}>Menus</button>
-        : !entryKind && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
-    </div>}
-    {!preview && <CanvasBar separate part={sharedPart} inline={Boolean(frameUrl)} edit={layer && !trial ? () => select(layer.id) : undefined} label="Edit selection"><div className={styles.sideTabs} role="group" aria-label="Editing panel">
-      <button type="button" aria-pressed={side === 'layers'} onClick={() => { setPanel(null); setSide('layers'); }}>Layers</button>
-      {sharedPart
-        ? <button type="button" aria-pressed={side === 'settings'} onClick={() => { setPanel(null); setSide('settings'); setPane('settings'); }} title={sharedPart === 'header' ? 'Header and menus' : 'Footer and menus'}>Menus</button>
-        : !entryKind && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
-    </div></CanvasBar>}
     {kind === 'page' && <PageSeoPanel key={pageKey} open={panel === 'seo'} close={() => setPanel(null)} pageKey={pageKey} builder canSave={canPublish}/>}
-    <div className={styles.workspace} data-side={side} data-pane={pane} data-preview={preview}>
-      {!preview && <section inert={Boolean(trial)} className={styles.layerPanel} aria-label="Layers" data-layer-keys="">
+    <StudioWork pane={pane === 'canvas' ? 'canvas' : 'side'} side={!preview && <>
+      <div className={`${studio.tabs} ${studio.twin}`} role="group" aria-label="Editing panel">
+        {sharedPart && <button type="button" aria-pressed={!showLayers} onClick={() => openTab('settings')} title={sharedPart === 'header' ? 'Header and menus' : 'Footer and menus'}>Menus</button>}
+        <button type="button" aria-pressed={showLayers} onClick={() => openTab('layers')}>Layers</button>
+        {kind === 'page' && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
+      </div>
+      {showLayers ? <section inert={Boolean(trial)} className={studio.sideBody} aria-label="Layers" data-layer-keys="">
         <LayerTreeHeader collapse={()=>setFolded(new Set(layers.filter(n=>n.blocks?.length).map(n=>n.id)))} expand={()=>setFolded(new Set())} choices={() => blockChoices(content.sections, select)}>
-        {content.sections.length ? tree(content.sections) : <p>No sections yet.</p>}
-        <Button size="sm" icon={<Plus size={15} />} disabled={saving} onClick={() => { setPlacement(endOfPage); add('section'); }}>Add section</Button>
+        {/* A phone shows the page first: a long page's layers are drawn when they are opened. */}
+        {narrow && pane === 'canvas' ? null : content.sections.length ? tree(content.sections) : <p className={rows.none}>No sections yet. Add one to start the page.</p>}
+        <div className={rows.foot}><Button icon={<Plus size={16} />} fullWidth disabled={locked} onClick={() => { setPlacement(endOfPage); add('section'); }}>Add section</Button></div>
         </LayerTreeHeader>
+      </section> : sharedPart && <section className={studio.sideBody} aria-label="Site design settings" inert={Boolean(trial)}>
+        <SitePartNavigator part={sharedPart} content={content} change={change} defaultNotice={defaultNotice}
+          member={previewSignedIn} audience={setPreviewSignedIn} active={siteControls?.target}
+          open={target => setPanel({ target, from: 'tools' })}
+          addSection={() => { setPlacement(endOfPage); setPane('canvas'); add('section'); }} />
       </section>}
-      <section data-builder-canvas="" aria-label="Page canvas" className={styles.canvasPanel}>
-        {preview && <h2><LayoutGrid size={17} aria-hidden="true" />Page canvas</h2>}
+    </>}>
+      <section data-builder-canvas="" aria-label="Page canvas" className={studio.canvas} data-device={device}>
         {panel === 'structure' && <SectionLayoutPicker destination={destination} choose={addStructure} close={() => setPanel(null)}/>}
         {trial || content.sections.length || sharedPart || frameUrl ? <VisualCanvas key={frameUrl ?? ''} src={frameUrl || ''} onKey={press} device={device} content={trial?.doc??content} reveal={trial?.id ?? insertedTable} onCell={edit=>!trial && change(editLayer(content,edit.id,node=>writeTableCell(node,edit)))} onCanvasInsert={mode=>{if(trial||typeof mode!=='string')return;if(mode==='table'){const node=makeLayer('table');const section={...makeLayer('section'),blocks:[node]};change({...content,sections:[...content.sections,section]});setSelected(node.id);setInsertedTable(node.id);setPanel(null);}else if(mode.startsWith('structure:'))addStructure(mode.slice(10),endOfPage);else if(mode==='section')add('section');else if(mode==='blocks'||mode==='import'||mode==='templates')openLibrary(mode,true);}} onAction={(id,action,x,y)=>{if(trial)return;const n=findLayer(content.sections,id);if(!n)return;setSelected(id);if(action==='insert'){openLibrary('blocks', false, {id,side:catalogue[n.type]?.holds?'inside':'after'});return;}if(action==='edit'){setPanel('settings');return;}if(action==='duplicate'){duplicate(n);return;}if(action==='delete'){change(editLayer(content,id,()=>null));setSelected('');return;}setMenu({id,x,y});}} selected={selected} preview={preview || Boolean(trial)} pageKey={pageKey} pageName={pageName || (sharedPart ? 'Site '+sharedPart : pageKey)} sharedPart={sharedPart} previewSignedIn={previewSignedIn} onSelect={id=>{
           if (trial || preview) return;
@@ -418,18 +457,18 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
             return;
           }
           select(id);
-        }} onInsert={trial ? () => {} : insertInto} onText={(id,value)=>{const node=findLayer(content.sections,id); const field=node && catalogue[node.type]?.fields?.text; if (!busy.current && field?.kind === 'text' && value.length <= (field.max ?? 2000)) change(editLayer(content,id,n=>({...n,props:{...n.props,text:value}})));}} />
+        }} onInsert={trial ? () => {} : insertInto} onText={(id,value)=>{const node=findLayer(content.sections,id); const field=node && catalogue[node.type]?.fields?.text; if (field?.kind === 'text' && value.length <= (field.max ?? 2000)) change(editLayer(content,id,n=>({...n,props:{...n.props,text:value}})));}} />
           : <div className={styles.emptyCanvas}><LayoutGrid size={28} aria-hidden="true" /><p>This page has no sections yet.</p>
-            {!preview && <Button onClick={() => { setPlacement(endOfPage); add('section'); }} disabled={saving}>Add first section</Button>}</div>}
+            {!preview && <Button onClick={() => { setPlacement(endOfPage); add('section'); }} disabled={locked}>Add first section</Button>}</div>}
         {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{setPast([...past.slice(-99),content]);setFuture([]);setContent(trial.doc);setSelected(trial.id);setTrial(null);}}/>}
       </section>
-      {!preview && sharedPart && <section className={styles.inspector} aria-label="Site design settings" inert={Boolean(trial) || saving}>
-        <SitePartNavigator part={sharedPart} content={content} change={change} defaultNotice={defaultNotice}
-          member={previewSignedIn} audience={setPreviewSignedIn} active={siteControls?.target}
-          open={target => setPanel({ target, from: 'tools' })}
-          addSection={() => { setPlacement(endOfPage); setPane('canvas'); add('section'); }} />
-      </section>}
-    </div>
+    </StudioWork>
+    {!preview && <div className={studio.panes} role="group" aria-label="Editor panels">
+      {sharedPart && <button type="button" aria-pressed={pane === 'settings'} onClick={() => openTab('settings')} title={sharedPart === 'header' ? 'Header and menus' : 'Footer and menus'}>Menus</button>}
+      <button type="button" aria-pressed={pane === 'layers'} onClick={() => openTab('layers')}>Layers</button>
+      <button type="button" aria-pressed={pane === 'canvas'} onClick={() => { setPanel(null); setPane('canvas'); }}>Canvas</button>
+      {kind === 'page' && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
+    </div>}
     {sharedPart && !preview && !trial && siteControls && <SitePartDialog key={siteControls.target} part={sharedPart}
       content={content} defaultNotice={defaultNotice} selection={siteControls} change={change} close={() => setPanel(null)} />}
     {library&&<DesignLibrary key={library} pageKey={sharedPart ? pageKey : undefined} mode={library} destination={destination} pageTemplates={sharedPart || entryKind === 'saved_section' ? undefined : isNewPage(content) ? 'first' : 'listed'} onTry={(sections,name)=>{setTrial({doc:startPage(content,sections) ?? withSections(sections),name,id:sections[0]?.id??''});setPane('canvas');}} catalogue={catalogue} initialName={scope && layer?layerName(layer):pageName||'Page template'} canSave={canSaveTemplate} onClose={()=>setPanel(current => current === library ? null : current)} onAdd={add} onInsert={sections=>{change(withSections(sections));setSelected(sections[0]?.id??'');setInsertedTable(sections[0]?.id);}} makeFile={()=>({format:'sniffspace-layout',version:1,name:pageName||'Page template',sections:fileSections()})}/>}
@@ -446,12 +485,12 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
       {name:'Save as template',run:()=>{setScope(menuLayer.id);setPanel('save');}},
       {name:'Delete '+(menuLayer.type==='section'?'section':'block'),danger:true,run:()=>removeLayer(menuLayer.id)}
     ]}/>}
-    {inspecting && layer && <Modal open layerSettings title={layerName(layer) + ' settings'} backLabel={pane === 'canvas' ? 'Back to canvas' : 'Back to Layers'} onClose={() => setPanel(null)}>
+    {inspecting && layer && <Modal open layerSettings title={blockName(layer.type, catalogue[layer.type]?.label) + ' settings'} detail={blockDetail(blockName(layer.type, catalogue[layer.type]?.label), layerName(layer))} backLabel={pane === 'canvas' ? 'Back to canvas' : 'Back to Layers'} onClose={() => setPanel(null)}>
       {settings}
       {layerActions}
     </Modal>}
     {panel==='rename' && layer && <RenameLayer section={layer.type==='section'} value={rename} change={setRename} close={()=>setPanel(null)} save={clean=>{change(editLayer(content,layer.id,n=>({...n,advanced:{...n.advanced,label:clean}})));setPanel(null);}}/>}
     <ConfirmDialog open={confirmPublish} title={'Publish '+(pageName||'page')+'?'} message={<PublishAdvice message={entryKind === 'saved_section' ? 'This changes every page that shows it.' : entryKind ? 'New pages can start from this version. Pages made from it earlier stay as they are.' : publicationMessage(sharedPart ? undefined : content, 'Visitors will see this version when they open the page.')} warnings={advice} />} confirmLabel="Publish" busy={saving} onCancel={()=>setConfirmPublish(false)} onConfirm={()=>void publishCurrent()}/>
     <ConfirmDialog open={blocker.state === 'blocked'} title="Leave without saving?" message="Your unsaved changes will be lost." confirmLabel="Leave" tone="danger" onCancel={() => blocker.reset?.()} onConfirm={() => { copy.forget(); blocker.proceed?.(); }} />
-  </PictureBase.Provider></MediaRights.Provider>;
+  </Studio></PictureBase.Provider></MediaRights.Provider>;
 }

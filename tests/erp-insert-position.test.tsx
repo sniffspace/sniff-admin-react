@@ -25,7 +25,7 @@ it('inserts a block immediately before a nested heading without leaving its colu
             { id:'last', type:'heading', v:1, props:{text:'Last'} },
           ] },
         ] }] }} />},
-      {path:'/marketing/pages/garden',element:<p>Garden draft saved</p>},
+      {path:'/marketing/pages/garden',element:<p>Another screen</p>},
     ],{initialEntries:['/edit']});
     render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router}/></QueryClientProvider>);
     await user.click(screen.getByRole('button',{name:'Actions for Welcome'}));
@@ -34,7 +34,7 @@ it('inserts a block immediately before a nested heading without leaving its colu
     expect(within(library).getByLabelText('Insert position')).toHaveDisplayValue(/Above Welcome/);
     await user.click(within(library).getByRole('button',{name:'Heading'}));
     await user.click(screen.getByRole('button',{name:'Save draft'}));
-    expect(await screen.findByText('Garden draft saved')).toBeVisible();
+    expect(await screen.findByText(/^Draft saved/, { selector: '[role=status]' })).toBeVisible();
     const result=save.mock.calls[0]![2].sections;
     expect(result).toHaveLength(1);
     expect(result[0]?.blocks?.[0]?.blocks?.map(block=>block.props?.text)).toEqual(['New heading','Welcome','Last']);

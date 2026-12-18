@@ -67,6 +67,7 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
       <div className={styles.spacer} />
       {current?.key === 'dashboard' ? <div className={styles.toolbar} id="dashboard-toolbar" /> : null}
 
+      <div id="page-cue-slot" className={styles.cueSlot} />
       {quickCreates.length ? (
         <div className={styles.menuWrap} ref={createRef}>
           <button

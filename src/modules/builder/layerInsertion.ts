@@ -1,7 +1,8 @@
 import { layerName, makeLayer } from '../app-pages/nativeDesign';
 import { editLayer, findLayer, parentLayer, type Layer } from './layers';
 
-export type Placement = { id: string; side: 'before' | 'inside' | 'after' };
+/** Where something new goes. "with" joins the content of one tab or answer, instead of making another tab. */
+export type Placement = { id: string; side: 'before' | 'inside' | 'after' | 'with' };
 export type InsertionTree = {
   blocks: Layer[];
   order: string[];
@@ -10,6 +11,8 @@ export type InsertionTree = {
   names?: Record<string, string>;
   hidden?: string[];
 };
+/** The blocks that show one of their children at a time, each under a name of its own. */
+export const panelTypes = new Set(['tabs', 'accordion']);
 export const endOfPage: Placement = { id: '', side: 'after' };
 
 /**
@@ -51,6 +54,20 @@ export function insertLayers<T extends InsertionTree>(tree: T, additions: Layer[
   }
   const slot = Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === point.id);
   const id = slot ?? point.id;
+  if (!whole && id && point.side === 'with') {
+    const panels = parentLayer(tree.blocks, id);
+    if (panels) {
+      const blocks = editLayer({sections: tree.blocks}, panels.id, node => ({
+        ...node,
+        // A list of its own says the names stay as they are, although one of the blocks is replaced.
+        props: {...node.props, labels: Array.isArray(node.props?.labels) ? [...node.props.labels] : []},
+        blocks: node.blocks?.map(child => child.id !== id ? child
+          : child.type === 'box' ? {...child, blocks: [...child.blocks ?? [], ...additions]}
+          : {...makeLayer('box'), blocks: [child, ...additions]}),
+      })).sections;
+      return {...tree, blocks};
+    }
+  }
   if (!whole && id) {
     const inside = point.side === 'inside';
     const host = inside ? findLayer(tree.blocks, id) : parentLayer(tree.blocks, id);
@@ -117,7 +134,11 @@ export function insertionChoices(tree: InsertionTree, originals: Record<string,s
       }
       const source = tree.slots?.[id];
       if (source) visit(source);
-      for (const child of node?.blocks ?? []) visit(child.id, child);
+      const panels = node && panelTypes.has(node.type) ? Array.isArray(node.props?.labels) ? node.props.labels : [] : null;
+      for (const [index, child] of (node?.blocks ?? []).entries()) {
+        if (panels) result.push({point:{id:child.id,side:'with'}, text:'In ' + (String(panels[index] ?? '').trim() || layerName(child))});
+        visit(child.id, child);
+      }
     }
     result.push({point:{id,side:'after'}, text:'Below ' + name});
   };

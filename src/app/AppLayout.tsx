@@ -49,7 +49,7 @@ export default function AppLayout() {
         </main>
       </div>
       {/* The page's own scroll cue, on every screen (owner, 4 Dec 2026). */}
-      <PageCue />
+      <PageCue key={pathname} />
       <GlobalLoader />
     </div>
   );

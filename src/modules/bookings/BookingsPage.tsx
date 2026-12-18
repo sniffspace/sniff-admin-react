@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Timestamp } from '@/components/common/Timestamp';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Ban, Download, Eye, Home, UserRound } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
@@ -42,7 +42,7 @@ const FILTERS: FilterDef[] = [
       { value: 'card', label: 'Card' },
       { value: 'paypal', label: 'PayPal' },
       { value: 'wallet', label: 'Wallet' },
-      { value: 'free', label: 'Nothing to pay (wallet, gift card or coupon)' },
+      { value: 'free', label: 'No payment' },
     ],
   },
   { key: 'total', label: 'Booking price ($)', type: 'numberrange' },
@@ -122,6 +122,9 @@ export default function BookingsPage() {
   const table = useServerTable(TABLE);
   const [exporting, setExporting] = useState(false);
   const [cancelFor, setCancelFor] = useState<BookingRow | null>(null);
+  /* The list's filters, sort and page travel with the booking it opens, so its page can lead back to this list as it is. */
+  const location = useLocation();
+  const toRecord = { listQuery: location.search };
 
   useEffect(() => {
     document.title = 'Bookings · SniffSpace Admin';
@@ -157,7 +160,7 @@ export default function BookingsPage() {
       label: 'Visit',
       sortable: true,
       render: (b) => (
-        <Link to={`/bookings/${b.id}`} className={styles.who}>
+        <Link to={`/bookings/${b.id}`} state={toRecord} className={styles.who}>
           <span className={styles.whoName}>
             {formatDay(b.date)} <span className={styles.code}>#{b.code || b.id}</span>
           </span>
@@ -239,7 +242,7 @@ export default function BookingsPage() {
   ];
 
   const rowActions: RowActionDef<BookingRow>[] = [
-    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (b) => `/bookings/${b.id}` },
+    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (b) => `/bookings/${b.id}`, state: () => toRecord },
     { key: 'guest', label: 'Open the guest', icon: <UserRound size={16} aria-hidden="true" />, to: (b) => `/customers/${b.guest?.id}`, show: (b) => Boolean(b.guest) },
     { key: 'host', label: 'Open the host', icon: <UserRound size={16} aria-hidden="true" />, to: (b) => `/customers/${b.host?.id}`, show: (b) => Boolean(b.host) },
     { key: 'space', label: 'Open the space', icon: <Home size={16} aria-hidden="true" />, to: (b) => `/spaces/${b.space.id}`, show: (b) => Boolean(b.space.id) },

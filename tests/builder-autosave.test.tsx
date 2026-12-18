@@ -7,6 +7,7 @@ import { BuilderCanvas } from '../src/modules/builder/BuilderCanvas';
 import { builderApi, type Catalogue } from '../src/modules/builder/api';
 import type { BuilderContent } from '../src/modules/builder/layers';
 import { ApiError } from '../src/lib/http';
+import { toast } from '../src/hooks/useToast';
 
 const words = { text: { label: 'the text', kind: 'text', max: 300, required: true } };
 const catalogue: Catalogue = {
@@ -112,6 +113,30 @@ it('waits for a running autosave before Save draft and Publish, so they never cl
   expect(save.mock.calls[1]![1]).toBe('1.7');
 });
 
+it('stays in the editor after Save draft, with the words typed while it was running', async () => {
+  let finish!: (value: { draft_token: string }) => void;
+  save.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  open();
+  write('Creek path one');
+  fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await pass(0);
+  // A slow connection: the admin keeps typing, and Undo still works.
+  write('Creek path one, then the lake');
+  expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Creek path one, then the lake');
+  await act(async () => finish({ draft_token: '1.7' }));
+  await pass(0);
+  expect(screen.queryByText('Elsewhere')).toBeNull();
+  expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Creek path one, then the lake');
+  await pass(1000);
+  expect(localStorage.getItem('sniff-admin-draft:7:page:park')).toContain('then the lake');
+  // What was typed after the save began goes with the next one, on top of the first.
+  await pass(4000);
+  expect(sent(0)).toBe('Creek path one');
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1]![1]).toBe('1.7');
+  expect(sent(1)).toBe('Creek path one, then the lake');
+});
+
 it('holds the save while offline and sends it when the connection is back', async () => {
   open();
   connect(false);
@@ -180,11 +205,19 @@ it('can publish changes that were saved by themselves after an earlier publish',
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Publish' }));
   await pass(0);
   expect(publish).toHaveBeenCalledWith('park', '1.1');
-  expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  // Nothing has changed since: the button says so instead of being switched off.
+  const told = vi.spyOn(toast, 'info');
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  await pass(0);
+  expect(told).toHaveBeenCalledWith('Nothing to publish yet', 'Change something on the page first.');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(publish).toHaveBeenCalledTimes(1);
   write('Creek path one');
   await pass(5000);
   expect(save.mock.calls[0]![1]).toBe('none');
-  expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  await pass(0);
+  expect(screen.getByRole('alertdialog')).toBeVisible();
 });
 
 it('makes the view page read the draft again after a save', async () => {
@@ -192,7 +225,7 @@ it('makes the view page read the draft again after a save', async () => {
   open();
   write('Creek path one');
   await pass(5000);
-  expect(stale.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([['builder-entry', 'park'], ['builder-pages'], ['app-pages']]);
+  expect(stale.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([['builder-entry', 'park'], ['builder-history', 'page', 'park'], ['builder-pages'], ['app-pages']]);
 });
 
 it('sends nothing after the editor is closed', async () => {

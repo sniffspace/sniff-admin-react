@@ -1,7 +1,7 @@
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-3); }
 .row:empty { display: none; }
-/* An open comparison needs the whole width; its button alone sits beside the others. */
-.row > div:has(> [aria-expanded='true']) { flex: 1 1 100%; min-width: 0; }
+/* Two actions share the row evenly; one alone fills it. */
+.row > * { flex: 1 1 9rem; }
 .row > *, .scheduled button { min-height: var(--control-height); }
 .scheduled { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
 .scheduled li {
@@ -18,17 +18,6 @@
 .fields { display: grid; gap: var(--space-4); }
 .fields > div { min-width: 0; }
 .fields label { display: block; margin-bottom: 6px; color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }
-.fields select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--control-height);
-  padding-inline: var(--space-3);
-  border: 1px solid var(--admin-control-edge);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  font: inherit;
-}
 .problem { margin: var(--space-2) 0 0; color: var(--badge-text-danger); overflow-wrap: anywhere; }
 .problem:empty { display: none; }
 .address { display: block; min-width: 0; overflow-wrap: anywhere; }

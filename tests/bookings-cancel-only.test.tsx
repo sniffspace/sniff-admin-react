@@ -97,6 +97,30 @@ describe('Cancel booking with optional wallet credit', () => {
     expect(posts()).toHaveLength(0);
   });
 
+  /* Owner, 18 Dec 2026: the "On whose behalf" message sat above the fold on a laptop, so it was hard to find. */
+  it('a missing side brings the choice into view and puts focus on it', async () => {
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = seen;
+    const dialog = await open();
+    await within(dialog).findByText('#50047062');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Host asked');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel booking' }));
+    expect(within(dialog).getByRole('radio', { name: 'For the guest' })).toHaveFocus();
+    expect(seen).toHaveBeenCalled();
+    expect(within(dialog).getByText('Choose who the booking is cancelled for.')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('a missing reason puts focus on the reason box', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const dialog = await open();
+    await within(dialog).findByText('#50047062');
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'For the host' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel booking' }));
+    expect(within(dialog).getByRole('textbox', { name: /Reason/ })).toHaveFocus();
+    expect(posts()).toHaveLength(0);
+  });
+
   it('needs a reason', async () => {
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole('radio', { name: 'For the guest' }));
@@ -254,11 +278,16 @@ describe('After a cancellation, the booking page updates at once', () => {
         { id: 41002, person: { id: 501, name: 'Sarah Hill' }, type: 'debit', description: 'Refund for the Booking id 50047062 Cancelation', amount_cents: 1600, balance_cents: 10000, paid_out: false, paid_day: null, day: '2026-11-30', created_space_time: '', paid_space_time: '' },
       ],
     };
+    let historyReads = 0;
     handler = (method, path) => {
       /* The page reads its record with ?history=paged; match the record, not the popup's own read. */
       if (method === 'GET' && path.startsWith('/bookings/47062?')) {
         reads += 1;
         return ok(reads === 1 ? RECORD() : after);
+      }
+      if (method === 'GET' && path === '/bookings/47062/refund-history') {
+        historyReads += 1;
+        return ok({ rows: [], truncated: false, identity_revealed: false, identity_pending: 0 });
       }
       return undefined;
     };
@@ -274,5 +303,7 @@ describe('After a cancellation, the booking page updates at once', () => {
     /* The entry the cancellation wrote sits above the older one. */
     expect(refund.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Refund for the Booking id 50047062 Cancelation')).toBeInTheDocument();
+    /* The Refund history card reads again too, so the cancellation appears there without a reload. */
+    await waitFor(() => expect(historyReads).toBeGreaterThan(1));
   });
 });

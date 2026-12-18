@@ -1,35 +1,40 @@
-import {endOfPage, insertLayers, type Placement} from '../builder/layerInsertion';
-import {useCallback,useEffect,useMemo,useState,type DragEvent} from 'react';
+import {endOfPage, insertLayers, panelTypes, type Placement} from '../builder/layerInsertion';
+import {useCallback,useEffect,useMemo,useState,type DragEvent,type MouseEvent,type ReactNode} from 'react';
 import {useQuery} from '@tanstack/react-query';
-import {ChevronDown, ChevronRight, GripVertical, Square, Trash2, RotateCcw} from 'lucide-react';
+import {ChevronRight, Eye, EyeOff, GripVertical, Plus, Trash2, RotateCcw} from 'lucide-react';
 import {EditorPopover as Modal} from '../builder/EditorPopover';
 import {Button} from '@/components/ui';
 import {builderApi} from '../builder/api';
-import {layerFields} from '../builder/layerFields';
+import {emptyNote, layerFields} from '../builder/layerFields';
 import {MediaRights} from '../builder/MediaGallery';
 import {PictureBase} from '../builder/BuilderPictureField';
 import {BlockFields} from '../builder/BlockFields';
 import {InspectorTabs} from '../builder/InspectorTabs';
 import {DesignLibrary,type LibraryMode} from '../builder/DesignLibrary';
+import { SavedSectionFields } from '../builder/SavedSectionFields';
 import { LayerTreeHeader } from '../builder/LayerTreeHeader';
 import { blockChoices } from '../builder/blockChoices';
 import { originalChoices } from './originalChoices';
 import { RenameLayer } from '../builder/RenameLayer';
 import {LayerActions,MoreActions,type MenuPoint} from '../builder/LayerActions';
-import {editLayer,findLayer,parentLayer,moveLayer,type Layer} from '../builder/layers';
+import {editLayer,findLayer,hiddenEverywhere,parentLayer,moveLayer,showLayer,type Layer} from '../builder/layers';
 import {relocateLayer} from '../builder/relocate';
-import {LayerSection,type LayersPanelProps} from './SectionNav';
+import {LayerSection,PageSettingsRow,type LayersPanelProps} from './SectionNav';
 import {materialiseLayer,convertOriginal,DESIGN_PATH,designOf,exportDesign,layerName,makeLayer,placeOriginal,portableSection,type Design} from './nativeDesign';
 import {entryName,isList,type Selection,type Value,type Values} from './pageParts';
 import {blankBlock,blankEntry,insertAfter,withIds,copyOf,moveEntry,wordsOf,type LocalEntry,type LocalBlock,type LocalList} from './listOps';
-import styles from './PageBuilder.module.css';
-import tools from '../builder/DesignTools.module.css';
+import type { AppPageSection } from './api';
+import { blockDetail, blockIcon, blockName } from '../builder/blockIcons';
+import rows from '../builder/Layers.module.css';
+import studio from '../builder/Studio.module.css';
+
+const ContentIcon = blockIcon('rich_text');
 
 export type CanvasAction={path:string;action:string;x:number;y:number;serial:number};
-interface Props extends LayersPanelProps {onReplace?:(fields:Values)=>void;previewing?:boolean;onChange:(path:string,value:Value)=>void;openEditor:(part:Selection)=>void;canSave:boolean;canManageMedia?:boolean;onTry:(design:Design,name:string,id:string)=>void;canvasAction?:CanvasAction;onChooseStructure:(point:Placement)=>void;onReveal?:(id:string)=>void;requestedLibrary:{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null;canvasBlock:string;onCanvasHandled:()=>void}
+interface Props extends LayersPanelProps {brochures?:React.ReactNode;onReplace?:(fields:Values)=>void;previewing?:boolean;onChange:(path:string,value:Value)=>void;openEditor:(part:Selection)=>void;canSave:boolean;canManageMedia?:boolean;onTry:(design:Design,name:string,id:string)=>void;canvasAction?:CanvasAction;onChooseStructure:(point:Placement)=>void;onReveal?:(id:string)=>void;requestedLibrary:{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null;canvasBlock:string;onCanvasHandled:()=>void}
 
 /** Edits original page sections and newly inserted blocks in one ordered layer tree. */
-export function NativeDesigner({onReplace,previewing,page,values,problems,selection,busy,onSelect,onToggle,onChange,openEditor,canSave,canManageMedia=false,onTry,canvasAction,onChooseStructure,onReveal,requestedLibrary,canvasBlock,onCanvasHandled}:Props){
+export function NativeDesigner({brochures,onReplace,previewing,page,values,problems,selection,busy,onSelect,onToggle,onChange,openEditor,canSave,canManageMedia=false,onTry,canvasAction,onChooseStructure,onReveal,requestedLibrary,canvasBlock,onCanvasHandled}:Props){
   const design=useMemo(()=>designOf(page,values[DESIGN_PATH]),[page,values]);
   const [library,setLibrary]=useState<LibraryMode|null>(null);
   const [position, setPosition] = useState<Placement | null>(null);
@@ -169,7 +174,7 @@ export function NativeDesigner({onReplace,previewing,page,values,problems,select
     blockChange(parent.id,n=>({...n,blocks:n.blocks?.flatMap(child=>child.id===active?[child,copy]:[child])}));setActive(copy.id);
   };
   const remove=()=>{
-    if(original || (node?.type==='section' && design.order.includes(active))){save({...design,hidden:[...new Set([...design.hidden,active])]});}
+    if(original || (node && (node.type==='section'||node.type==='saved_section') && design.order.includes(active))){save({...design,hidden:[...new Set([...design.hidden,active])]});}
     else if(node){const { [active]:removed,...names}=design.names;void removed;save({...design,names,order:design.order.filter(id=>id!==active),blocks:editLayer({sections:design.blocks},active,()=>null).sections});}
     setActive('');setDialog(null);
   };
@@ -247,25 +252,72 @@ export function NativeDesigner({onReplace,previewing,page,values,problems,select
     }
   },[canvasAction,handled,page.sections,values,openEditor,rowCommand,cards]);
   const renameLayer = (id:string,label:string) => {setActive(id);setName(label);setDialog('rename');};
-  const tree=(id:string): React.ReactNode=>{
-    if (id === 'page_body' && !findLayer(design.blocks, id)) return <li key={id} className={tools.treeItem}>
-      <div className={tools.treeTools}><MoreActions name={design.names.page_body || 'Page content'} open={(x,y)=>showMenu(id,x,y)} /></div>
-      <button type="button" className={styles.layer} onClick={() => openEditor({kind:'page'})}>{design.names.page_body || 'Page content'}</button>
-    </li>;
+  /** Opens the menu for the list entry under the pointer, or for the part itself. */
+  const contextMenu = (event: MouseEvent, id: string, source?: AppPageSection) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const row = (event.target as Element).closest<HTMLElement>('[data-entry-id]');
+    const entryId = row?.dataset.entryId;
+    const field = source?.fields.find(item => item.path === row?.dataset.entryPath);
+    const list = field && isList(field) ? values[field.path] : undefined;
+    const index = entryId && Array.isArray(list) ? list.findIndex(item => typeof item === 'object' && item._id === entryId) : -1;
+    if (field && entryId && index >= 0) {
+      setActive(id);
+      setRowContext({ part: { kind: 'entry', section: id, path: field.path, id: entryId }, index });
+      setMenu({ id, x: event.clientX, y: event.clientY });
+      return;
+    }
+    showMenu(id, event.clientX, event.clientY);
+  };
+  const tree=(id:string): ReactNode=>{
+    const menuButton = (name: string) => <>
+      <span className={rows.grip} title="Drag to move" aria-hidden="true"><GripVertical size={15} /></span>
+      <MoreActions name={name} expanded={menu?.id === id} open={(x, y) => showMenu(id, x, y)} />
+    </>;
+    if (id === 'page_body' && !findLayer(design.blocks, id)) {
+      const name = design.names.page_body || 'Page content';
+      return <li key={id}>
+        <div className={rows.row}>
+          <span className={rows.noCaret} />
+          <button type="button" className={rows.name} title={name} aria-haspopup="dialog" onClick={() => openEditor({ kind: 'page' })}>
+            <ContentIcon size={16} aria-hidden="true" /><span className={rows.words}><span>{name}</span></span>
+          </button>
+          <MoreActions name={name} expanded={menu?.id === id} open={(x, y) => showMenu(id, x, y)} />
+        </div>
+      </li>;
+    }
     const source=page.sections.find(section=>section.id===id);
     const custom=findLayer(design.blocks,id);if(!custom&&!source)return null;
     const placedSource=design.slots?.[id];
     const label=design.names[id]||source?.label||(custom?layerName(custom):'');
-    const shown=expanded.has(id);const section=source&&label!==source.label?{...source,label}:source;
-    return <li key={id} draggable={!busy} className={tools.treeItem} onDragStart={e=>drag(e,id)} onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e,id)} onContextMenu={e=>{e.preventDefault();e.stopPropagation();const row=(e.target as Element).closest<HTMLElement>('[data-entry-id]');const field=source?.fields.find(f=>f.path===row?.dataset.entryPath);if(row && field && isList(field)){const list=values[field.path];const index=Array.isArray(list)?list.findIndex(item=>typeof item==='object'&&item._id===row.dataset.entryId):-1;if(index>=0){setActive(id);setRowContext({part:{kind:'entry',section:id,path:field.path,id:row.dataset.entryId!},index});setMenu({id,x:e.clientX,y:e.clientY});return;}}showMenu(id,e.clientX,e.clientY);}}>
-      <div className={tools.treeTools}><GripVertical size={14} aria-hidden="true"/><MoreActions name={label} open={(x,y)=>showMenu(id,x,y)}/></div>
-      {section?<ul className={styles.layerList}><LayerSection section={section} onRename={()=>renameLayer(id,label)} renderRow={path=>{
-          const children = rowHosts.get(path)?.blocks;
-          return children?.length ? <ul className={styles.layerList}>{children.map(child=>tree(child.id))}</ul> : null;
-        }} onAdd={path=>{if(cards[path]){setActive(id);setPosition({id:path,side:'inside'});setOnly('');setLibrary('blocks');}}} values={values} problems={problems} selection={selection} open={shown} busy={busy} onSelect={part=>{setActive(id);onSelect(part);}} onToggle={onToggle} onOpen={toggle}/></ul>:custom&&<>
-        <div className={tools.treeLine}>{custom.blocks && <button type="button" aria-label={'Parts of '+label} aria-expanded={shown} onClick={()=>toggle(id,!shown)}>{shown?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>}<button type="button" aria-pressed={active===id} onClick={()=>{setActive(id);setDialog('edit');}}><Square size={12} aria-hidden="true"/><span className={styles.layerText} title={label}>{label}</span></button></div>
-        {shown && (custom.blocks?.length || placedSource) ? <ul className={styles.layerList}>{placedSource && !design.hidden.includes(placedSource) && tree(placedSource)}{custom.blocks?.map(n=>tree(n.id))}</ul>:null}
-      </>}
+    const open=expanded.has(id);
+    const children = custom?.blocks;
+    const visible = !custom || !hiddenEverywhere(custom);
+    const Icon = blockIcon(custom?.type ?? 'section');
+    return <li key={id} draggable={!busy} onDragStart={e=>drag(e,id)} onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e,id)} onContextMenu={e=>contextMenu(e,id,source)}>
+      {source ? <LayerSection section={label === source.label ? source : { ...source, label }} tools={menuButton(label)}
+        renderRow={path => {
+          const inside = rowHosts.get(path)?.blocks;
+          return inside?.length ? <ul className={rows.list}>{inside.map(child => tree(child.id))}</ul> : null;
+        }}
+        onAdd={path => { if (cards[path]) { setActive(id); setPosition({ id: path, side: 'inside' }); setOnly(''); setLibrary('blocks'); } }}
+        values={values} problems={problems} selection={selection} open={open} busy={busy} onSelect={part => { setActive(id); onSelect(part); }} onToggle={onToggle} onOpen={toggle} />
+        : custom && <>
+          <div className={rows.row} data-on={active === id} data-off={!visible}>
+            {children ? <button type="button" className={rows.caret} aria-label={'Parts of ' + label} aria-expanded={open} onClick={() => toggle(id, !open)}><ChevronRight size={15} aria-hidden="true" /></button>
+              : <span className={rows.noCaret} />}
+            <button type="button" className={rows.name} title={label} aria-pressed={active === id} onClick={() => { setActive(id); setDialog('edit'); }}>
+              <Icon size={16} aria-hidden="true" /><span className={rows.words}><span>{label}</span></span>
+            </button>
+            <button type="button" role="switch" className={rows.act} data-keep={!visible} aria-checked={visible} aria-label={'Show ' + label + ' on the page'}
+              title={visible ? 'Shown on the page. Press to hide it.' : 'Hidden on every device. Press to show it.'} disabled={busy}
+              onClick={() => blockChange(id, layer => showLayer(layer, !visible))}>
+              {visible ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+            </button>
+            {menuButton(label)}
+          </div>
+          {open && (children?.length || placedSource) ? <ul className={rows.list}>{placedSource && !design.hidden.includes(placedSource) && tree(placedSource)}{children?.map(child => tree(child.id))}</ul> : null}
+        </>}
     </li>;
   };
   const openLibrary = (mode: LibraryMode, side?: Placement['side']) => {
@@ -273,15 +325,36 @@ export function NativeDesigner({onReplace,previewing,page,values,problems,select
     setOnly('');
     setLibrary(mode);
   };
+  /**
+   * Opens the library to add a block beside the content of one tab or answer.
+   *
+   * @param id - The block that is in that tab or answer now.
+   */
+  const addTo = (id: string) => {
+    setDialog(null);
+    openLibrary('blocks');
+    setPosition({ id, side: 'with' });
+  };
   const target = menu?.target;
   const fieldActions = target ? [{ name: 'Edit ' + target.label, run: () => openEditor(target.part) }] : [];
-  return <MediaRights.Provider value={{edit:canSave,publish:canManageMedia}}><PictureBase.Provider value={page.picture_base}><nav inert={previewing} aria-label="Layers" className={styles.layers}><LayerTreeHeader collapse={()=>setExpanded(new Set())} expand={()=>{const all=(nodes:Layer[]):string[]=>nodes.flatMap(n=>[n.id,...all(n.blocks??[])]);setExpanded(new Set([...page.sections.map(s=>s.id),...all(design.blocks)]));}} choices={() => [
+  return <MediaRights.Provider value={{edit:canSave,publish:canManageMedia}}><PictureBase.Provider value={page.picture_base}><nav inert={previewing} aria-label="Layers" className={studio.sideBody}><LayerTreeHeader collapse={()=>setExpanded(new Set())} expand={()=>{const all=(nodes:Layer[]):string[]=>nodes.flatMap(n=>[n.id,...all(n.blocks??[])]);setExpanded(new Set([...page.sections.map(s=>s.id),...all(design.blocks)]));}} choices={() => [
       ...originalChoices(page, values, design, openEditor),
       ...blockChoices(design.blocks.filter(block => !design.hidden.includes(block.id)), id => { setActive(id); setDialog('edit'); }),
     ]}>
-    <button type="button" className={styles.layer} aria-haspopup="dialog" onClick={() => openEditor({ kind: 'page' })}>Page details</button>
-    <ul className={styles.layerList}>{roots.map(tree)}</ul>
-    {removed.length>0&&<details className={tools.removed}><summary><Trash2 size={15} aria-hidden="true"/>Removed sections <span>{removed.length}</span></summary><ul>{removed.map(id=>{const item=findLayer(design.blocks,id);const name=design.names[id]||page.sections.find(s=>s.id===id)?.label||(item?layerName(item):'Section');return <li key={id}><span>{name}</span><button type="button" aria-label={'Restore '+name} onClick={()=>restoreSection(id)}><RotateCcw size={14} aria-hidden="true"/>Restore</button></li>;})}</ul></details>}
+    <PageSettingsRow open={() => openEditor({ kind: 'page' })} />
+    {brochures}
+    <ul className={rows.list}>{roots.map(tree)}</ul>
+    <div className={rows.foot}>
+      <Button icon={<Plus size={16} />} fullWidth disabled={busy} aria-haspopup="dialog" onClick={() => onChooseStructure(endOfPage)}>Add section</Button>
+      {removed.length > 0 && <details className={rows.removed}>
+        <summary><Trash2 size={16} aria-hidden="true" />Removed sections <span>{removed.length}</span></summary>
+        <ul>{removed.map(id => {
+          const item = findLayer(design.blocks, id);
+          const name = design.names[id] || page.sections.find(s => s.id === id)?.label || (item ? layerName(item) : 'Section');
+          return <li key={id}><span>{name}</span><Button size="sm" aria-label={'Restore ' + name} icon={<RotateCcw size={14} />} onClick={() => restoreSection(id)}>Restore</Button></li>;
+        })}</ul>
+      </details>}
+    </div>
     </LayerTreeHeader>
     {library&&<DesignLibrary key={library} mode={library} destination={destination} onTry={(sections,name)=>onTry(insertTemplate(sections),name,sections[0]?.id??'')} catalogue={specs} initialName={only?title:page.name} canSave={canSave} onClose={()=>setLibrary(null)} onAdd={addBlock} onInsert={sections=>{
       save(insertTemplate(sections));
@@ -340,13 +413,13 @@ export function NativeDesigner({onReplace,previewing,page,values,problems,select
       ...(original || node?.blocks ? [{name:'Add inside',run:()=>openLibrary('blocks','inside')}] : []),
       {name:'Add below',run:()=>openLibrary('blocks','after')},
       {name:'Move up',run:()=>move(active,-1)},{name:'Move down',run:()=>move(active,1)},
-      {name:'Save as template',run:()=>{setOnly(active);setLibrary('save');}},{name:original||node?.type==='section'?'Delete section':'Delete block',danger:true,run:remove}
+      {name:'Save as template',run:()=>{setOnly(active);setLibrary('save');}},{name:original||node?.type==='section'||node?.type==='saved_section'?'Delete section':'Delete block',danger:true,run:remove}
     ]}/>}
     {dialog==='place' && original && <Modal open title={'Move '+title} onClose={()=>setDialog(null)}>
       <p>Choose where this section appears. Its content and live data move with it.</p>
-      <div className={tools.treeLine}><Button onClick={()=>place(original.id,'')}>Page level</Button></div>
-      {destinations.map(item=><div key={item.id}><Button onClick={()=>place(original.id,item.id)}>{item.label}</Button></div>)}
-      <Button onClick={()=>{
+      <Button fullWidth onClick={()=>place(original.id,'')}>Page level</Button>
+      {destinations.map(item=><Button fullWidth key={item.id} onClick={()=>place(original.id,item.id)}>{item.label}</Button>)}
+      <Button fullWidth onClick={()=>{
         const wrapper=makeLayer('section',true);
         wrapper.advanced={label:title+' layout'};
         const next=placeOriginal(insertDesign([wrapper],original.id),original.id,title,wrapper.id);
@@ -357,12 +430,12 @@ export function NativeDesigner({onReplace,previewing,page,values,problems,select
       }}>Create a section here</Button>
     </Modal>}
     {dialog==='rename'&&<RenameLayer section={!node || node.type==='section'} value={name} change={setName} close={()=>setDialog(null)} save={clean=>{if(node)blockChange(active,n=>({...n,advanced:{...n.advanced,label:clean}}));else save({...design,names:{...design.names,[active]:clean}});setDialog(null);}}/>}
-    {dialog==='edit'&&(node||original)&&<Modal open title={title+' settings'} onClose={()=>setDialog(null)}>
+    {dialog==='edit'&&(node||original)&&<Modal open title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={()=>setDialog(null)}>
       {catalogue.isLoading&&<p role="status">Loading block settings…</p>}{catalogue.error&&<p role="alert">{catalogue.error.message} <button type="button" onClick={()=>void catalogue.refetch()}>Try again</button></p>}
-      <InspectorTabs key={active} advanced={Boolean(node)} layer={node??{id:active,type:'section',v:1,style:design.styles[active]}} initial={!node||['section','columns','grid','box'].includes(node.type)?'layout':'content'} change={updated=>{if(node)blockChange(active,()=>updated);else save({...design,styles:{...design.styles,[active]:updated.style??{}}});}}
+      <InspectorTabs key={active} openLayer={setActive} addTo={addTo} advanced={Boolean(node)} layer={node??{id:active,type:'section',v:1,style:design.styles[active]}} initial={!node||['section','columns','grid','box'].includes(node.type)?'layout':'content'} change={updated=>{if(node)blockChange(active,()=>updated);else save({...design,styles:{...design.styles,[active]:updated.style??{}}});}}
         layout={node&&['columns','grid'].includes(node.type)?<BlockFields fields={layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>:undefined}>
-        {node&&<BlockFields onRemovePicture={node.type==='picture'?remove:undefined} fields={layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>}
-        {node?.blocks&&<Button onClick={()=>{setDialog(null);openLibrary('blocks');}}>Add block here</Button>}
+        {node?.type==='saved_section'?<><p>Linked to Saved sections. Publish changes there to update every linked page.</p><SavedSectionFields value={String(node.props?.key??'')} change={key=>blockChange(active,n=>({...n,props:{key}}))}/></>:node&&<BlockFields onRemovePicture={node.type==='picture'?remove:undefined} emptyNote={catalogue.isSuccess ? emptyNote(node.type) : undefined} fields={['columns','grid'].includes(node.type) ? {} : layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>}
+        {node?.blocks&&!panelTypes.has(node.type)&&<Button size="sm" icon={<Plus size={15} />} onClick={()=>{setDialog(null);openLibrary('blocks');}}>Add block here</Button>}
         {original&&<Button onClick={()=>{setDialog(null);openEditor({kind:'section',section:original.id});}}>Edit section content</Button>}
       </InspectorTabs>
     </Modal>}

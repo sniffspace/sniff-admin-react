@@ -9,9 +9,6 @@
 .hint {
   composes: hint from '../media/Media.module.css';
 }
-.switchRow {
-  composes: switchRow from '../media/Media.module.css';
-}
 
 /* ---------- list ---------- */
 .pageCell {
@@ -48,54 +45,6 @@
 }
 
 /* ---------- a page's own screen ---------- */
-.changes {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.change {
-  display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(0, 3fr);
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--color-border-subtle);
-}
-.change:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-.changeWhere {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.changeWhere strong {
-  color: var(--color-text-heading);
-  font-weight: var(--fw-semibold);
-  font-size: var(--fs-sm);
-}
-.changeWhere span {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-}
-.fromTo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
-  min-width: 0;
-}
-.from,
-.to {
-  margin: 0;
-  min-width: 0;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-sm);
-}
 /* A formatted (HTML) value: its own paragraphs and lists set the breaks, so the source's line breaks don't. */
 .rich {
   white-space: normal;
@@ -131,19 +80,6 @@
   color: var(--color-text-link);
   text-decoration: underline;
 }
-.from {
-  color: var(--color-text-secondary);
-  text-decoration: line-through;
-  text-decoration-color: var(--color-ink-300);
-}
-.to {
-  color: var(--color-text-primary);
-}
-.arrow {
-  margin-top: 2px;
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
 .thumb {
   display: block;
   width: 100%;
@@ -153,47 +89,8 @@
   background: var(--color-bg-hover);
   object-fit: contain;
 }
-.history {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.historyRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--color-border-subtle);
-}
-.historyRow:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-.historyText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.historyText strong {
-  color: var(--color-text-heading);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-}
-.historyText span {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-  overflow-wrap: anywhere;
-}
 
 /* ---------- the editor ---------- */
-.section {
-  scroll-margin-top: calc(var(--header-height) + var(--space-4));
-}
 .stale {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -244,17 +141,6 @@
 }
 .locked svg {
   flex-shrink: 0;
-}
-@media (max-width: 700px) {
-  .change {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .fromTo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .arrow {
-    transform: rotate(90deg);
-  }
 }
 
 /* ---------- the rich text editor ---------- */
@@ -419,159 +305,5 @@
   .tool,
   .smallButton {
     transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
-  }
-}
-
-/* ---------- a page's own screen: summary, tabs and the page's content (8 Dec 2026) ---------- */
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-}
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
-}
-.tileDraft {
-  border-color: var(--color-warning-200);
-  background: var(--color-warning-50);
-}
-.tile dt {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-}
-.tile dd {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  min-width: 0;
-}
-.tile dd strong {
-  color: var(--color-text-heading);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-.tile dd span {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-}
-.tile dd .tileAddress {
-  font-family: var(--font-mono);
-  font-size: var(--fs-md);
-}
-.tabs {
-  composes: group from '../../components/common/FilterNav.module.css';
-  flex-wrap: wrap;
-  margin-bottom: var(--space-4);
-}
-.tabs > button {
-  gap: 7px;
-  min-height: var(--control-height);
-}
-.tabs > button svg {
-  flex-shrink: 0;
-}
-.previewBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.previewLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-}
-.segment {
-  composes: group from '../../components/common/FilterNav.module.css';
-}
-.segment > button[aria-pressed='true'],
-.segment > button[aria-pressed='true']:hover {
-  background: var(--color-brand-500);
-  color: var(--color-text-on-brand);
-  font-weight: var(--fw-semibold);
-}
-.previewHint {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-}
-/* One toolbar above the page: which words, which device, and what is shown. */
-.previewTools {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-xs);
-}
-.previewTools .previewHint {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-.previewGroup {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.pathLink {
-  color: var(--color-text-link);
-  font-family: var(--font-mono);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.pathLink:hover {
-  text-decoration-thickness: 2px;
-}
-.pathLink:focus-visible {
-  outline: 2px solid var(--color-brand-500);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
-}
-.section:focus {
-  outline: none;
-}
-.section:focus-visible {
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-.rows {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-}
-
-/* ---------- the editor: a section's switch beside its title, and the hidden note ---------- */
-
-/* The two sides of the list of changes, named once above it (hidden on a phone, where they stack). */
-.changeHead {
-  display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(0, 3fr);
-  gap: var(--space-4);
-  margin: 0 0 var(--space-1);
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-}
-.changeHead > span:last-child {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
-  gap: var(--space-3);
-}
-@media (max-width: 700px) {
-  .changeHead {
-    display: none;
   }
 }

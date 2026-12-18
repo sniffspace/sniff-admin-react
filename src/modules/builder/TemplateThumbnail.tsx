@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Image as Photo, Quote } from 'lucide-react';
-import styles from './DesignTools.module.css';
+import styles from './TemplateThumbnail.module.css';
 
 // The order of the parts down each whole page layout (builder.pageTemplates.js).
 const PAGES: Record<string, string> = {
@@ -12,12 +12,12 @@ const PAGES: Record<string, string> = {
 /** Draws the structure of each preset at a glance without loading visitor pictures or fonts. */
 export function TemplateThumbnail({ design }: { design: string }) {
   const picture = (
-    <span className={styles.thumbPhoto}>
+    <span className={styles.photo}>
       <Photo size={18} />
     </span>
   );
   const words = (
-    <span className={styles.thumbWords}>
+    <span className={styles.words}>
       <b />
       <i />
       <i />
@@ -26,7 +26,7 @@ export function TemplateThumbnail({ design }: { design: string }) {
   const cards = (
     <>
       {[0, 1, 2].map((i) => (
-        <span key={i} className={styles.thumbCard}>
+        <span key={i} className={styles.card}>
           <b />
           {words}
         </span>
@@ -36,8 +36,8 @@ export function TemplateThumbnail({ design }: { design: string }) {
   const slider = design.endsWith('_slider');
   const parts = PAGES[design];
   if (parts !== undefined) return (
-    <span className={styles.templateThumb} data-page="" aria-hidden="true">
-      <span className={styles.thumbPage}>{parts.split(' ').filter(Boolean).map((part, i) => <i key={i} data-part={part} />)}</span>
+    <span className={styles.thumb} data-page="" aria-hidden="true">
+      <span className={styles.page}>{parts.split(' ').filter(Boolean).map((part, i) => <i key={i} data-part={part} />)}</span>
     </span>
   );
   let content;
@@ -83,7 +83,7 @@ export function TemplateThumbnail({ design }: { design: string }) {
     );
   else if (design === 'comparison')
     content = (
-      <span className={styles.thumbTable}>
+      <span className={styles.table}>
         {Array.from({ length: 9 }, (_, i) => (
           <i key={i} />
         ))}
@@ -100,7 +100,7 @@ export function TemplateThumbnail({ design }: { design: string }) {
     content = (
       <>
         {words}
-        <span className={styles.thumbCta}>
+        <span className={styles.cta}>
           <ArrowRight size={12} />
         </span>
       </>
@@ -114,7 +114,7 @@ export function TemplateThumbnail({ design }: { design: string }) {
     );
   else content = words;
   return (
-    <span className={styles.templateThumb} data-design={design} aria-hidden="true">
+    <span className={styles.thumb} data-design={design} aria-hidden="true">
       {content}
     </span>
   );

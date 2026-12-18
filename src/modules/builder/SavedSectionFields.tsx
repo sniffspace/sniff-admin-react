@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui';
 import { builderApi } from './api';
-import styles from './Builder.module.css';
+import styles from './BlockFields.module.css';
 
 type Props = { value: string; change: (key: string) => void; disabled?: boolean };
 
@@ -17,8 +17,8 @@ export function SavedSectionFields({ value, change, disabled = false }: Props) {
   const rows = list.data?.rows ?? [];
   return (
     <fieldset className={styles.form} disabled={disabled}>
-      <legend>Saved section</legend>
-      <label>
+      <legend className="visually-hidden">Saved section</legend>
+      <label className={styles.field}>
         Find a saved section
         <input
           type="search"
@@ -30,7 +30,7 @@ export function SavedSectionFields({ value, change, disabled = false }: Props) {
           }}
         />
       </label>
-      <label>
+      <label className={styles.field}>
         Section to display
         <select value={value} onChange={(event) => change(event.target.value)}>
           <option value="">Choose a saved section</option>
@@ -46,22 +46,19 @@ export function SavedSectionFields({ value, change, disabled = false }: Props) {
       {list.isPending && <p role="status">Loading saved sections…</p>}
       {list.error && (
         <p role="alert">
-          {list.error.message}{' '}
-          <button type="button" onClick={() => void list.refetch()}>
-            Try again
-          </button>
+          {list.error.message} <Button size="sm" variant="ghost" onClick={() => void list.refetch()}>Try again</Button>
         </p>
       )}
       {list.data && !rows.length && <p>No matching saved sections.</p>}
       {list.data && list.data.total_pages > 1 && (
-        <div className={styles.bar}>
-          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+        <div className={styles.pager}>
+          <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous
           </Button>
           <span>
             Page {page} of {list.data.total_pages}
           </span>
-          <Button disabled={page >= list.data.total_pages} onClick={() => setPage(page + 1)}>
+          <Button size="sm" disabled={page >= list.data.total_pages} onClick={() => setPage(page + 1)}>
             Next
           </Button>
         </div>

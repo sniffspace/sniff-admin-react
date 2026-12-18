@@ -121,3 +121,27 @@ export function parentLayer(nodes: Layer[], id: string): Layer | undefined {
     if (parent) return parent;
   }
 }
+
+const DEVICES = ['phone', 'tablet', 'desktop'];
+
+/**
+ * Says whether a part is hidden on every device, so no visitor sees it.
+ *
+ * @param layer - Any part of a page.
+ * @returns True when it is hidden on phones, tablets and desktops alike.
+ */
+export function hiddenEverywhere(layer: Layer): boolean {
+  const hidden = layer.advanced?.hide_on;
+  return Array.isArray(hidden) && DEVICES.every(device => hidden.includes(device));
+}
+
+/**
+ * Shows a part on every device, or hides it from all of them.
+ *
+ * @param layer - The part to change.
+ * @param shown - Whether visitors are to see it.
+ * @returns The changed part. Its other settings stay as they are.
+ */
+export function showLayer(layer: Layer, shown: boolean): Layer {
+  return { ...layer, advanced: { ...layer.advanced, hide_on: shown ? [] : [...DEVICES] } };
+}

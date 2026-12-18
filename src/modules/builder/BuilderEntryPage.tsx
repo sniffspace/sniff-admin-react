@@ -1,22 +1,24 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { Pencil, Send } from 'lucide-react';
+import { ExternalLink, Link2, Pencil, Send } from 'lucide-react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState, SectionSkeleton } from '@/components/common/States';
-import { VisualCanvas } from './VisualCanvas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, LinkButton, PageHead } from '@/components/ui';
+import { Button, LinkButton } from '@/components/ui';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { builderApi, builderPath, type BuilderEntry } from './api';
-import {RevisionHistory} from './RevisionHistory';
 import { PublicationActions } from './PublicationActions';
 import { BuilderCanvas } from './BuilderCanvas';
+import { StudioFacts, StudioMessage, StudioOpening, StudioView } from './StudioView';
+import { VersionHistory } from './VersionHistory';
+import { VisualCanvas, type CanvasDevice } from './VisualCanvas';
+import { startingDevice } from './viewport';
 import { publicationMessage } from './layers';
 import type { AppPageList } from '../app-pages/api';
 import AppPageDetailPage from '../app-pages/AppPageDetailPage';
 import AppPageEditPage from '../app-pages/AppPageEditPage';
-import styles from './Builder.module.css';
+import studio from './Studio.module.css';
 
 /**
  * Keeps view-only preview messages independent of draft editing.
@@ -50,7 +52,7 @@ export default function BuilderEntryPage() {
   const [preview, setPreview] = useState<{ url: string; token: string; key: string } | null>(null);
   const [liveKey, setLiveKey] = useState<string | null>(null);
   const [approval, setApproval] = useState<{ key: string; token: string } | null>(null);
-  const [previewDevice] = useState<'phone' | 'desktop'>(() => window.innerWidth <= 760 ? 'phone' : 'desktop');
+  const [device, setDevice] = useState<CanvasDevice>(startingDevice);
   const record = useQuery({
     queryKey: ['builder-entry', key, editing ? 'edit' : 'view'],
     queryFn: ({ signal }) => builderApi.entry(key, signal),
@@ -105,108 +107,80 @@ export default function BuilderEntryPage() {
   const canEdit = can('builder.edit');
   const canPublish = can('builder.publish');
   if (native || !can('builder.view') || (entry && (!entry.exists || entry.content_type !== 'blocks'))) {
-    return editing ? <AppPageEditPage /> : <AppPageDetailPage />;
+    return editing ? <AppPageEditPage key={key} /> : <AppPageDetailPage key={key} />;
   }
-  const inBin = entry?.in_bin;
+  const place = { back: builderPath, title: entry?.name, editing };
+  if (!current && record.error) return <StudioMessage {...place}><ErrorState error={record.error} onRetry={() => void record.refetch()} /></StudioMessage>;
+  if (!entry) return <StudioOpening {...place} />;
+  if (entry.in_bin) return <StudioMessage {...place} editing={false}><p>This page is in the bin. Restore it from Pages to open it again.</p></StudioMessage>;
   const editPath = builderPath + '/' + encodeURIComponent(key) + '/edit';
-  const pageActions = entry?.exists && !editing && !inBin && <>
-    {entry.draft && canPublish && (
-      <Button loading={confirming && document.isFetching && !document.data} disabled={publish.isPending}
-        icon={<Send size={16} aria-hidden="true" />} onClick={() => {
-          setLiveKey(null);
-          setApproval({ key, token: entry.draft_token });
-          if (document.error && !showLive) void document.refetch();
-        }}>
-        Publish draft
-      </Button>
-    )}
-    {canEdit && (
-      <LinkButton to={editPath} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit page</LinkButton>
-    )}
-  </>;
+  const failed = document.error ?? (editing ? catalogue.error : null);
   const retry = () => {
     if (document.error) void document.refetch();
     if (catalogue.error) void catalogue.refetch();
   };
-
-  let body;
-  if (record.isPending || (!record.isFetchedAfterMount && record.isFetching)) {
-    body = <div role="status" aria-label="Opening page"><SectionSkeleton /></div>;
-  } else if ((!current && record.error) || !entry) {
-    body = <ErrorState error={record.error} onRetry={() => void record.refetch()} />;
-  } else if (inBin || (editing && !canEdit)) {
-    body = <Card>
-      <p>{inBin ? 'This page is in the bin. Restore it from Pages to open it again.' : 'Your account can view this page.'}</p>
-      <LinkButton to={builderPath}>Back to pages</LinkButton>
-    </Card>;
-  } else if (editing && !version) {
-    body = <BuilderDraftStarter pageKey={key} />;
-  } else if (editing) {
-    body = !current && (document.error || catalogue.error) ? (
-      <ErrorState error={document.error || catalogue.error} onRetry={retry} />
-    ) : document.data && catalogue.data ? (
-      <BuilderCanvas key={key} initial={document.data} pageKey={key} marker={entry.draft_token} pageName={entry.name}
-        canPublish={canPublish} canSaveTemplate={canEdit} publicUrl={entry.public_url} alreadyLive={entry.live_version > 0 && entry.serve_from_builder} pictureBase={entry.picture_base}
-        catalogue={catalogue.data} frameUrl={entry.editor_frame_url} />
-    ) : <div role="status" aria-label="Opening editor"><SectionSkeleton /></div>;
-  } else {
-    const isDraft = entry.draft?.version === version;
-    body = <div className={styles.record}>
-      {entry.editor_frame_url && version > 0 && (
-        <Card title="Page preview" description={(isDraft ? 'Draft' : 'Published') + ' · Version ' + version}
-          actions={entry.draft && entry.live_version > 0 && (
-            <div className={styles.devices} role="group" aria-label="Preview version">
-              <button type="button" aria-pressed={isDraft} onClick={() => setLiveKey(null)}>Draft</button>
-              <button type="button" aria-pressed={!isDraft} onClick={() => { setApproval(null); setLiveKey(key); }}>Published</button>
-            </div>
-          )}
-        >
-          {document.error ? <ErrorState compact error={document.error} onRetry={retry} />
-            : !document.data ? <div role="status" aria-label="Opening preview"><SectionSkeleton /></div>
-            : <VisualCanvas src={entry.editor_frame_url} device={previewDevice} content={document.data} selected=""
-                preview pageKey={key} pageName={entry.name} onText={ignorePreviewEdit} onSelect={ignorePreviewEdit}
-                onInsert={ignorePreviewEdit} />}
-        </Card>
-      )}
-      <Card title="Publication">
-        <dl className={styles.summary}>
-          <dt>Address</dt><dd>{entry.address}</dd>
-          <dt>Published version</dt><dd>{entry.live_version || 'Unpublished'}</dd>
-          <dt>Draft</dt><dd>{entry.draft ? 'Version ' + entry.draft.version : 'No open draft'}</dd>
-        </dl>
-        {!entry.serve_from_builder && <p>This address still uses the existing app screen.</p>}
-        <div className={styles.bar}>
-          {entry.live_version > 0 && entry.serve_from_builder && entry.public_url && (
-            <a href={entry.public_url} target="_blank" rel="noopener noreferrer">View live page</a>
-          )}
-          {entry.draft && (
-            <Button loading={makePreview.isPending} disabled={publish.isPending} onClick={() => makePreview.mutate()}>
-              Prepare preview
-            </Button>
-          )}
-          {preview?.key === key && preview.token === entry.draft_token && (
-            <a href={preview.url} target="_blank" rel="noopener noreferrer">Open draft preview</a>
-          )}
-        </div>
-        {makePreview.error && <p className={styles.error} role="alert">{makePreview.error.message}</p>}
-        <PublicationActions kind="page" pageKey={key} entry={entry} canEdit={canEdit} canPublish={canPublish}>
-          <RevisionHistory key={key} pageKey={key} name={entry.name} src={entry.editor_frame_url} />
-        </PublicationActions>
-      </Card>
-      {reviewing && !confirming && <p role="alert">The draft changed. Review the latest version before publishing.</p>}
-      {confirming && !entry.editor_frame_url && document.error && <ErrorState compact error={document.error} onRetry={retry} />}
-      <ConfirmDialog open={confirming && isDraft && Boolean(document.data) && !document.error} title={'Publish ' + entry.name + '?'}
-        message={publicationMessage(document.data, 'Visitors will see this draft when they open the page.')} confirmLabel="Publish"
-        busy={publish.isPending} onCancel={() => setApproval(null)}
-        onConfirm={() => { if (confirming && !publish.isPending) publish.mutate(approval); }} />
-    </div>;
+  if (editing) {
+    if (!canEdit) return <StudioMessage {...place} editing={false}><p>Your account can view this page, not edit it.</p><LinkButton to={builderPath + '/' + encodeURIComponent(key)}>View page</LinkButton></StudioMessage>;
+    if (!version) return <StudioMessage {...place}><BuilderDraftStarter pageKey={key} /></StudioMessage>;
+    if (!current && failed) return <StudioMessage {...place}><ErrorState error={failed} onRetry={retry} /></StudioMessage>;
+    if (!document.data || !catalogue.data) return <StudioOpening {...place} />;
+    return <BuilderCanvas key={key} initial={document.data} pageKey={key} marker={entry.draft_token} pageName={entry.name}
+      canPublish={canPublish} canSaveTemplate={canEdit} publicUrl={entry.public_url} alreadyLive={entry.live_version > 0 && entry.serve_from_builder} pictureBase={entry.picture_base}
+      catalogue={catalogue.data} frameUrl={entry.editor_frame_url} />;
   }
-  return <>
-    <PageHead title={entry?.name || 'Page builder'} actions={pageActions}
-      crumbs={[{ label: 'Marketing' }, { label: 'Pages', to: builderPath }, { label: editing ? 'Edit page' : 'View page' }]} />
-    {publish.error && <p className={styles.error} role="alert">{publish.error.message}</p>}
-    {body}
-  </>;
+
+  const live = entry.live_version > 0;
+  const isDraft = Boolean(entry.draft) && entry.draft?.version === version;
+  return <StudioView back={builderPath} title={entry.name}
+    status={entry.draft ? live ? 'Draft waiting' : 'Not published yet' : live ? 'Published' : 'Empty page'} tone={entry.draft ? 'unsaved' : live ? 'live' : 'quiet'}
+    versions={entry.draft && live ? { draft: isDraft, live: 'Published', choose: next => { if (!next) setApproval(null); setLiveKey(next ? null : key); } } : undefined}
+    device={device} choose={setDevice}
+    quick={live && entry.serve_from_builder && entry.public_url && <a className={studio.iconButton} href={entry.public_url} target="_blank" rel="noopener noreferrer"
+      aria-label="View live page" title="View live page (opens a new tab)"><ExternalLink size={18} aria-hidden="true" /></a>}
+    actions={<>
+      {entry.draft && canPublish && <Button loading={confirming && document.isFetching && !document.data} disabled={publish.isPending}
+        icon={<Send size={16} aria-hidden="true" />} onClick={() => {
+          setLiveKey(null);
+          setApproval({ key, token: entry.draft_token });
+          if (document.error && !showLive) void document.refetch();
+        }}>Publish draft</Button>}
+      {canEdit && <LinkButton to={editPath} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit page</LinkButton>}
+    </>}
+    tabs={[
+      { key: 'about', label: 'Overview', body: <div className={studio.details}>
+        <StudioFacts facts={[
+          { name: 'What visitors see', value: live ? 'Version ' + entry.live_version : 'Nothing yet',
+            detail: live ? entry.serve_from_builder ? undefined : 'This address still opens the app’s own screen.' : 'Publish the page to put it on the site.' },
+          { name: 'Draft', value: entry.draft ? 'Version ' + entry.draft.version : 'No draft', detail: entry.draft ? 'Only admins can see it until it is published.' : 'Choose Edit page to start one.' },
+          { name: 'Address', value: live && entry.serve_from_builder && entry.public_url
+            ? <a href={entry.public_url} target="_blank" rel="noopener noreferrer">{entry.address}</a> : entry.address },
+        ]} />
+        <PublicationActions kind="page" pageKey={key} entry={entry} canEdit={canEdit} canPublish={canPublish} />
+        {entry.draft && <div className={studio.stack}>
+          {preview?.key === key && preview.token === entry.draft_token
+            ? <a className={studio.linkRow} href={preview.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />Open the draft in a new tab</a>
+            : <Button icon={<Link2 size={16} aria-hidden="true" />} loading={makePreview.isPending} disabled={publish.isPending} onClick={() => makePreview.mutate()}>Get a preview link</Button>}
+          <p>Anyone with the link can see this draft for an hour.</p>
+          {makePreview.error && <p className={studio.problem} role="alert">{makePreview.error.message}</p>}
+        </div>}
+      </div> },
+      { key: 'history', label: 'History', body: <VersionHistory key={key} kind="page" pageKey={key} entry={entry} canEdit={canEdit} /> },
+    ]}
+    notices={<>
+      {publish.error && <p className={studio.problem} role="alert">{publish.error.message}</p>}
+      {reviewing && !confirming && <p className={studio.problem} role="alert">The draft changed. Review the latest version before publishing.</p>}
+    </>}>
+    {document.error ? <ErrorState compact error={document.error} onRetry={retry} />
+      : !version ? <p className={studio.hint}>This page has nothing on it yet.</p>
+      : !entry.editor_frame_url && !document.data ? <p className={studio.hint}>Connect the visitor app to see the page here.</p>
+      : !document.data ? <div className={studio.opening} role="status" aria-label="Opening preview"><SectionSkeleton /><SectionSkeleton /></div>
+      : <VisualCanvas src={entry.editor_frame_url ?? ''} device={device} content={document.data} selected=""
+          preview pageKey={key} pageName={entry.name} onText={ignorePreviewEdit} onSelect={ignorePreviewEdit} onInsert={ignorePreviewEdit} />}
+    <ConfirmDialog open={confirming && isDraft && Boolean(document.data) && !document.error} title={'Publish ' + entry.name + '?'}
+      message={publicationMessage(document.data, 'Visitors will see this draft when they open the page.')} confirmLabel="Publish"
+      busy={publish.isPending} onCancel={() => setApproval(null)}
+      onConfirm={() => { if (confirming && !publish.isPending) publish.mutate(approval); }} />
+  </StudioView>;
 }
 
 /** Restarts an empty draft after the page's only draft was discarded. */
@@ -216,6 +190,9 @@ function BuilderDraftStarter({ pageKey }: { pageKey: string }) {
     mutationFn: () => builderApi.save(pageKey, 'none', { sections: [] }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['builder-entry', pageKey] }),
   });
-  return <Card title="No open draft"><Button loading={start.isPending} onClick={() => start.mutate()}>Start draft</Button>
-    {start.error && <p role="alert">{start.error.message}</p>}</Card>;
+  return <>
+    <p>This page has no open draft.</p>
+    <Button variant="primary" loading={start.isPending} onClick={() => start.mutate()}>Start draft</Button>
+    {start.error && <p className={studio.problem} role="alert">{start.error.message}</p>}
+  </>;
 }

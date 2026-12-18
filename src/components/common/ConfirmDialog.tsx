@@ -21,9 +21,10 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * A modal confirmation. Focus moves in, Escape and the scrim cancel, focus is
- * trapped between the two buttons, and the trigger regains focus on close.
- * The confirm button is enabled only when the typed word matches, if one is required.
+ * Keeps focus inside the confirmation until it closes, then restores the trigger.
+ *
+ * @param props - Confirmation details, optional typed safeguard and action handlers.
+ * @returns An accessible alert dialog while open.
  */
 export function ConfirmDialog({
   open,
@@ -40,37 +41,64 @@ export function ConfirmDialog({
   const titleId = useId();
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const [typed, setTyped] = useState('');
+  const panelRef = useRef<HTMLDivElement>(null);
+  // A changed record must disable confirmation immediately, before any focus effect runs.
+  const prompt = typeToConfirm && typeof message === 'string' ? message : null;
+  const [entry, setEntry] = useState<{ prompt: string | null; word: string } | null>(null);
+  const typed = entry?.prompt === prompt ? entry.word : '';
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    setTyped('');
-    cancelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
-      if (event.key === 'Tab') {
-        const order = [cancelRef.current, confirmRef.current].filter(Boolean) as HTMLElement[];
-        const first = order[0];
-        const last = order[order.length - 1];
-        if (!first || !last) return;
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      document.body.style.overflow = overflow;
       previous?.focus?.();
     };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    setEntry(null);
+    (busy ? panelRef.current : cancelRef.current)?.focus();
+  }, [open, busy, title, typeToConfirm, prompt]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+
+    /**
+     * Keeps Tab within the current set of enabled controls, including the typed confirmation.
+     *
+     * @param event - Keyboard input from inside this dialog.
+     * @returns Nothing.
+     */
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!busy) onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      event.stopPropagation();
+      const controls = [...panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]
+        .filter(control => control.tabIndex >= 0 && !control.matches(':disabled, input[type="hidden"]') &&
+          !control.closest('[hidden], [inert]') && control.checkVisibility?.({ visibilityProperty: true }) !== false);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        panel.focus();
+      } else if (document.activeElement === panel || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    panel.addEventListener('keydown', onKey);
+    return () => panel.removeEventListener('keydown', onKey);
   }, [open, busy, onCancel]);
 
   if (!open) return null;
@@ -78,8 +106,9 @@ export function ConfirmDialog({
 
   return createPortal(
     <div className={styles.scrim}>
-      <button type="button" className={styles.backdrop} tabIndex={-1} aria-label="Close dialog" onClick={() => !busy && onCancel()} />
-      <div className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={messageId}>
+      <button type="button" className={styles.backdrop} tabIndex={-1} aria-label="Close dialog" disabled={busy} onClick={onCancel} />
+      <div ref={panelRef} className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby={titleId}
+        aria-describedby={messageId} aria-busy={busy || undefined} tabIndex={-1}>
         <div className={`${styles.icon} ${tone === 'danger' ? styles.iconDanger : ''}`} aria-hidden="true">
           <TriangleAlert size={22} />
         </div>
@@ -94,8 +123,9 @@ export function ConfirmDialog({
             Type <strong>{typeToConfirm}</strong> to continue
             <input
               className={styles.typeInput}
+              disabled={busy}
               value={typed}
-              onChange={(e) => setTyped(e.target.value)}
+              onChange={(e) => setEntry({ prompt, word: e.target.value })}
               autoComplete="off"
               spellCheck={false}
             />
@@ -106,7 +136,6 @@ export function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button
-            ref={confirmRef}
             variant={tone === 'danger' ? 'danger' : 'primary'}
             onClick={() => void onConfirm()}
             loading={busy}

@@ -110,6 +110,8 @@ export interface RowActionDef<TRow extends Entity> {
   /** Hidden for rows where it makes no sense (a cancelled booking cannot be cancelled again). */
   show?: (row: TRow) => boolean;
   to?: (row: TRow) => string;
+  /** Router state handed to the page `to` opens (a record page can then offer a way back to the list as it was). */
+  state?: (row: TRow) => unknown;
   onSelect?: (row: TRow) => void | Promise<void>;
   /** A confirm dialog before onSelect; the text names the record. */
   confirm?: (row: TRow) => { title: string; message: string; confirmLabel?: string };

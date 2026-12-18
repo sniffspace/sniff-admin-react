@@ -15,7 +15,7 @@ it('adds a nested block, edits it on the canvas and saves the same revision', as
   const router = createMemoryRouter([
     { path: '/edit', element: <BuilderCanvas pageKey="guide" marker="1.1" catalogue={catalogue}
       frameUrl="https://app.example.test/builder-preview?page_frame=1" initial={{ sections: [] }} /> },
-    { path: '/marketing/pages/guide', element: <p>Page saved</p> },
+    { path: '/marketing/pages/guide', element: <p>Another screen</p> },
   ], { initialEntries: ['/edit'] });
   const user = userEvent.setup();
   try {
@@ -45,10 +45,11 @@ it('adds a nested block, edits it on the canvas and saves the same revision', as
       data: { type: 'sniff:builder-add', id: section.id } }));
     expect(screen.getByRole('dialog', { name: 'Add block' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: 'Phone preview' }));
+    await user.click(screen.getByRole('button', { name: 'Phone' }));
     expect(frame).toHaveAttribute('width', '390');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Page saved')).toBeInTheDocument();
+    expect(await screen.findByText(/^Draft saved/, { selector: '[role=status]' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/edit');
     expect(save).toHaveBeenCalledWith('guide', '1.1', { sections: documentMessage.sections });
   } finally { save.mockRestore(); }
 });

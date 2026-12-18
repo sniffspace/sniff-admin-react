@@ -12,6 +12,8 @@ export interface RowMenuItem {
   icon?: ReactNode;
   tone?: 'default' | 'danger';
   to?: string;
+  /** Router state for the page `to` opens. */
+  state?: unknown;
   onSelect?: () => void;
 }
 
@@ -120,7 +122,7 @@ export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}
               {items.map((item) => (
                 <li key={item.key} role="none">
                   {item.to ? (
-                    <Link role="menuitem" to={item.to} className={`${styles.menuItem} ${item.tone === 'danger' ? styles.menuDanger : ''}`} onClick={() => close()}>
+                    <Link role="menuitem" to={item.to} state={item.state} className={`${styles.menuItem} ${item.tone === 'danger' ? styles.menuDanger : ''}`} onClick={() => close()}>
                       {item.icon}
                       {item.label}
                     </Link>
@@ -130,7 +132,8 @@ export function RowActionsMenu({ rowId, items, label = `Actions for row ${rowId}
                       type="button"
                       className={`${styles.menuItem} ${item.tone === 'danger' ? styles.menuDanger : ''}`}
                       onClick={() => {
-                        close();
+                        // A dialog needs a trigger that stays mounted after the menu closes.
+                        close(true);
                         item.onSelect?.();
                       }}
                     >

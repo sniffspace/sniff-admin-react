@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EditorPopover as Modal } from './EditorPopover';
 import { Button, inputClassName } from '@/components/ui';
 import { http } from '@/lib/http';
+import fields from './EditorFields.module.css';
 import styles from './PageSeoPanel.module.css';
 
 const groups = [
@@ -69,7 +70,7 @@ export function PageSeoPanel({ open, close, pageKey, builder = false, canSave, s
   };
   return (
     <Modal open title="Page SEO" onClose={close}>
-      <div className={styles.panel}>
+      <div className={`${styles.panel} ${fields.fields}`}>
         {record.isLoading && <p role="status">Loading SEO settings…</p>}
         {record.isError && (
           <p role="alert">

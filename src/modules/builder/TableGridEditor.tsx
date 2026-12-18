@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { ItemTools } from './ListItem';
 import styles from './TableGridEditor.module.css';
 
 type Row = { cells: string[] };
@@ -11,7 +13,24 @@ interface Props {
   maxLength: number;
 }
 
-/** Edits table cells together and applies row and column operations to the selected cell. */
+/**
+ * Swaps an entry with its neighbour.
+ *
+ * @param list - The rows, or the cells of one row.
+ * @param from - The entry's position.
+ * @param by - One place back or on.
+ * @returns A new list in the new order.
+ */
+const swapped = <T,>(list: T[], from: number, by: -1 | 1) =>
+  list.map((entry, i) => (i === from ? list[from + by]! : i === from + by ? list[from]! : entry));
+
+/**
+ * Edits a table's cells where they stand. The row and the column of the cell being typed in can be moved
+ * or removed with the buttons under the table.
+ *
+ * @param props - The rows, the limits the server sets, and what a change does.
+ * @returns The table as a grid of text boxes.
+ */
 export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }: Props) {
   const [selected, setSelected] = useState<[number, number]>([0, 0]);
   const width = Math.max(1, ...rows.map((row) => row.cells?.length ?? 0));
@@ -22,22 +41,6 @@ export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }
   const columnIndex = Math.min(selected[1], width - 1);
   return (
     <div className={styles.editor}>
-      <div className={styles.tools}>
-        <Button
-          size="sm"
-          disabled={grid.length >= maxRows}
-          onClick={() => change([...grid, { cells: Array(width).fill('') }])}
-        >
-          Add row
-        </Button>
-        <Button
-          size="sm"
-          disabled={width >= maxColumns}
-          onClick={() => change(grid.map((row) => ({ cells: [...row.cells, ''] })))}
-        >
-          Add column
-        </Button>
-      </div>
       <div className={styles.scroll}>
         <table>
           <caption>Table contents</caption>
@@ -45,7 +48,7 @@ export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }
             <tr>
               <td />
               {grid[0]!.cells.map((_, i) => (
-                <th key={i} scope="col">
+                <th key={i} scope="col" data-chosen={i === columnIndex || undefined}>
                   {i + 1}
                 </th>
               ))}
@@ -54,11 +57,11 @@ export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }
           <tbody>
             {grid.map((row, r) => (
               <tr key={r}>
-                <th scope="row">{r + 1}</th>
+                <th scope="row" data-chosen={r === rowIndex || undefined}>{r + 1}</th>
                 {row.cells.map((cell, c) => (
                   <td key={c}>
                     <textarea
-                      rows={2}
+                      rows={1}
                       maxLength={maxLength}
                       aria-label={'Row ' + (r + 1) + ', column ' + (c + 1)}
                       value={cell}
@@ -78,22 +81,26 @@ export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }
           </tbody>
         </table>
       </div>
+      <div className={styles.chosen}>
+        <span>Row {rowIndex + 1}</span>
+        <ItemTools name={'row ' + (rowIndex + 1)} first={rowIndex === 0} last={rowIndex === grid.length - 1}
+          move={(by) => { change(swapped(grid, rowIndex, by)); setSelected([rowIndex + by, columnIndex]); }}
+          remove={grid.length > 1 ? () => change(grid.filter((_, i) => i !== rowIndex)) : undefined} />
+      </div>
+      <div className={styles.chosen}>
+        <span>Column {columnIndex + 1}</span>
+        <ItemTools sideways name={'column ' + (columnIndex + 1)} first={columnIndex === 0} last={columnIndex === width - 1}
+          move={(by) => { change(grid.map((row) => ({ cells: swapped(row.cells, columnIndex, by) }))); setSelected([rowIndex, columnIndex + by]); }}
+          remove={width > 1 ? () => change(grid.map((row) => ({ cells: row.cells.filter((_, i) => i !== columnIndex) }))) : undefined} />
+      </div>
       <div className={styles.tools}>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={grid.length <= 1}
-          onClick={() => change(grid.filter((_, i) => i !== rowIndex))}
-        >
-          Remove row {rowIndex + 1}
+        <Button size="sm" icon={<Plus size={15} aria-hidden="true" />} disabled={grid.length >= maxRows}
+          onClick={() => change([...grid, { cells: Array(width).fill('') }])}>
+          Add row
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={width <= 1}
-          onClick={() => change(grid.map((row) => ({ cells: row.cells.filter((_, i) => i !== columnIndex) })))}
-        >
-          Remove column {columnIndex + 1}
+        <Button size="sm" icon={<Plus size={15} aria-hidden="true" />} disabled={width >= maxColumns}
+          onClick={() => change(grid.map((row) => ({ cells: [...row.cells, ''] })))}>
+          Add column
         </Button>
       </div>
     </div>

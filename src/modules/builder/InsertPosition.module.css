@@ -1,0 +1,2 @@
+/* Says where the next block or layout goes. Each surface lays it out with its own fields. */
+.position { display: grid; gap: 6px; min-width: 0; color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }

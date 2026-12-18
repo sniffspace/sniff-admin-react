@@ -1,0 +1,54 @@
+/* The form of one block. Its controls take the editor's own look (EditorFields); this sheet places them,
+   and draws the lists whose items can be added, copied, moved and removed. */
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
+.form > * { min-width: 0; }
+.form > button { justify-self: start; }
+.form :is(small, p) { margin: 0; color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 1.5; }
+.form [role='alert'] { color: var(--badge-text-danger); font-weight: var(--fw-medium); }
+.field, label.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }
+.field > button { justify-self: start; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--fs-label); }
+/* A red star after the name of a field that must be filled in. The second line gives it no spoken
+   text where the browser can (the field itself already says "required"). */
+.must::after { content: ' *'; content: ' *' / ''; color: var(--badge-text-danger, var(--color-danger-600)); }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.list > legend { margin-bottom: 6px; padding: 0; color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }
+.adders { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.none { margin: 0; color: var(--color-text-muted); font-size: var(--fs-xs); }
+.item { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-1) var(--space-2) var(--space-2) var(--space-3); border: 1px solid var(--admin-border); border-radius: var(--radius-md); background: var(--color-bg-app); }
+.itemHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; color: var(--color-text-secondary); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.itemHead > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A folded entry is one line: its own words, a small picture when it has one, and its buttons. */
+.item:has(> .itemHead > .itemName) { gap: 0; padding: 0; overflow: hidden; }
+.item:has(> .itemHead > .itemName) > .itemHead { padding-inline-end: var(--space-1); }
+.itemName { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; min-height: 44px; padding: var(--space-1) 0 var(--space-1) var(--space-2); border: 0; background: transparent; color: var(--color-text-primary); font: inherit; font-size: var(--fs-label); text-align: start; cursor: pointer; }
+.itemName > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemName > svg { flex: none; color: var(--color-text-secondary); transition: transform var(--dur-fast) var(--ease-out); }
+.itemName[aria-expanded='true'] > svg { transform: rotate(90deg); }
+.itemName > :is(img, i) { flex: none; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--color-bg-subtle); object-fit: cover; }
+.itemName > i { display: grid; place-items: center; color: var(--color-text-muted); }
+.itemName:hover { color: var(--color-text-link); }
+.itemName:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: -2px; }
+/* The one field of a short entry needs no name of its own in view: the entry's heading already gives it. */
+.item:not(:has(> .itemHead > .itemName)) .form { gap: 0; }
+.item:not(:has(> .itemHead > .itemName)) .form > .field:only-child { gap: 0; }
+.item:not(:has(> .itemHead > .itemName)) .form > .field:only-child > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.item:not(:has(> .itemHead > .itemName)) textarea { min-height: var(--control-height); }
+/* What is inside a tab or an answer: one line for each block, which opens its settings. */
+.inside { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.inside button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid var(--admin-border); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: inherit; font-size: var(--fs-label); font-weight: var(--fw-medium); text-align: start; cursor: pointer; }
+.inside button:hover { border-color: var(--admin-accent); background: var(--color-bg-hover); }
+.inside button:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: 2px; }
+.inside button > svg { flex: none; color: var(--color-text-secondary); }
+.inside span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inside small { margin-inline-start: var(--space-2); color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
+.itemBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border-top: 1px solid var(--admin-border); background: var(--color-bg-surface); }
+@media (prefers-reduced-motion: reduce) { .itemName > svg { transition: none; } }
+.itemTools { display: flex; flex: none; }
+.itemTools button { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); }
+.itemTools button:hover:not(:disabled) { background: var(--color-bg-hover); color: var(--color-text-primary); }
+.itemTools button:disabled { opacity: .35; cursor: not-allowed; }
+.itemTools button[data-danger='true'] { color: var(--badge-text-danger); }
+.itemTools button[data-danger='true']:hover { background: var(--color-danger-50); color: var(--badge-text-danger); }
+.itemTools button:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: -2px; }
+@media (pointer: coarse) { .itemTools button { width: 44px; height: 44px; } }

@@ -434,7 +434,7 @@ export function PageCanvas({ page, values, device, compare, problems = NO_PROBLE
   };
 
   return (
-    <div className={`${styles.canvas} ${device === 'phone' ? styles.phone : styles.computer}`}>
+    <div className={`${styles.canvas} ${styles[device]}`}>
       {pageFields.length || onSelect ? (
         <Part
           label="Page settings"

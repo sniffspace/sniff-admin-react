@@ -1,4 +1,5 @@
-import { CloudOff, History, TriangleAlert, Users } from 'lucide-react';
+import { CloudOff, History, Info, TriangleAlert, Users } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 import type { PageProblem } from './pageCheck';
@@ -60,6 +61,32 @@ export function PageProblems({ title, problems, open }: { title: string; problem
         {problem.id ? <button type="button" onClick={() => open(problem.id)}>{problem.message}</button> : problem.message}
       </li>)}</ul>
     </div>
+  </div>;
+}
+
+/**
+ * Says one thing about the page that the person should know before going on.
+ *
+ * @param props - The words, and whether they warn.
+ * @returns A notice that is read out when it appears.
+ */
+export function EditorNotice({ tone, children }: { tone?: 'warning'; children: ReactNode }) {
+  return <div className={styles.notice} data-tone={tone} role="status">
+    {tone ? <TriangleAlert size={18} aria-hidden="true" /> : <Info size={18} aria-hidden="true" />}
+    <p>{children}</p>
+  </div>;
+}
+
+/**
+ * Says why the last save or publish did not go through, with the ways to continue beside it.
+ *
+ * @param props - The server's reason and any recovery buttons.
+ * @returns A notice that is read out as soon as it appears.
+ */
+export function EditorError({ children }: { children: ReactNode }) {
+  return <div className={styles.notice} data-tone="danger" role="alert">
+    <TriangleAlert size={18} aria-hidden="true" />
+    <div className={styles.reason}>{children}</div>
   </div>;
 }
 

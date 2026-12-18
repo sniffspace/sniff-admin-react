@@ -1,14 +1,28 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Link2 } from 'lucide-react';
-import { Button, Card, LinkButton, PageHead } from '@/components/ui';
+import { Button, Card, Field, inputClassName, LinkButton, PageHead } from '@/components/ui';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
+import { ApiError } from '@/lib/http';
 import { builderApi, builderPath } from './api';
 import styles from './Builder.module.css';
 
 const ADDRESS = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
+/** The server's reasons that are about the address, so they are shown at its box. */
+const ADDRESS_REFUSALS = ['address_taken', 'invalid_address'];
+
+/**
+ * Makes a page address from the page's name.
+ *
+ * @param name - The name as typed, in any language or style.
+ * @returns Lower-case words joined by hyphens, up to the 100 characters an address may have.
+ */
+function addressFrom(name: string): string {
+  return name.normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').replace(/&/g, ' and ').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').slice(0, 100).replace(/^-+|-+$/g, '');
+}
 
 /**
  * Starts a new page as a private draft in the existing Pages manager.
@@ -19,13 +33,14 @@ export default function BuilderPagesPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
   const cache = useQueryClient();
-  const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   const addressInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
+  // The address follows the name until somebody types an address of their own.
+  const [ownAddress, setOwnAddress] = useState(false);
   const [error, setError] = useState<{ field?: 'name' | 'slug'; message: string }>();
   const path = slug.trim();
   const validPath = ADDRESS.test(path) && path.length <= 100;
@@ -58,7 +73,11 @@ export default function BuilderPagesPage() {
       toast.success('Draft created');
       void navigate(builderPath + '/' + encodeURIComponent(created.key) + '/edit', { replace: true });
     } catch (failure) {
-      setError({ message: failure instanceof Error ? failure.message : 'The draft could not be created. Try again.' });
+      const message = failure instanceof Error ? failure.message : 'The draft could not be created. Try again.';
+      if (failure instanceof ApiError && ADDRESS_REFUSALS.includes(failure.type)) {
+        setError({ field: 'slug', message });
+        addressInput.current?.focus();
+      } else setError({ message });
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -71,24 +90,29 @@ export default function BuilderPagesPage() {
       <Card title="Page details" description="Create a draft, then add content in the editor. Visitors will see the page once you publish it.">
         <form className={styles.createPage} onSubmit={create} noValidate>
           <div className={styles.newFields}>
-            <div className={styles.field}>
-              <label htmlFor={id + '-name'}>Page name</label>
-              <input id={id + '-name'} ref={nameInput} value={name} maxLength={150} required readOnly={busy}
-                placeholder="Quiet parks for dogs" aria-invalid={error?.field === 'name'}
-                aria-describedby={error?.field === 'name' ? id + '-error' : undefined}
-                onChange={event => { setName(event.target.value); setError(undefined); }} />
-            </div>
-            <div className={styles.field}>
-              <label htmlFor={id + '-address'}>Page address</label>
-              <input id={id + '-address'} ref={addressInput} value={slug} maxLength={100} required readOnly={busy}
-                placeholder="walks/quiet-parks" autoCapitalize="none" spellCheck={false}
-                aria-invalid={error?.field === 'slug'} aria-describedby={id + (error?.field === 'slug' ? '-error' : '-hint')}
-                onChange={event => { setSlug(event.target.value); setError(undefined); }} />
-              <small id={id + '-hint'}>Use lower-case letters, numbers and hyphens. A slash separates sections.</small>
-            </div>
+            <Field label="Page name" required hint="Shown in the Pages list and as the page’s first heading." error={error?.field === 'name' ? error.message : undefined}>
+              {({ id, describedBy, invalid }) => (
+                <input id={id} ref={nameInput} className={inputClassName} value={name} maxLength={150} required readOnly={busy}
+                  placeholder="Quiet parks for dogs" aria-invalid={invalid} aria-describedby={describedBy}
+                  onChange={event => {
+                    setName(event.target.value);
+                    if (!ownAddress) setSlug(addressFrom(event.target.value));
+                    setError(undefined);
+                  }} />
+              )}
+            </Field>
+            <Field label="Page address" required hint="Use lower-case letters, numbers and hyphens. A slash separates sections."
+              error={error?.field === 'slug' ? error.message : undefined}>
+              {({ id, describedBy, invalid }) => (
+                <input id={id} ref={addressInput} className={inputClassName} value={slug} maxLength={100} required readOnly={busy}
+                  placeholder="walks/quiet-parks" autoCapitalize="none" autoComplete="off" spellCheck={false}
+                  aria-invalid={invalid} aria-describedby={describedBy}
+                  onChange={event => { setSlug(event.target.value); setOwnAddress(event.target.value !== ''); setError(undefined); }} />
+              )}
+            </Field>
           </div>
-          {validPath && <div className={styles.address}><Link2 size={16} aria-hidden="true" /><span>/{path}</span></div>}
-          {error && <p className={styles.error} id={id + '-error'} role="alert">{error.message}</p>}
+          {validPath && <p className={styles.address}><Link2 size={16} aria-hidden="true" /><span>/{path}</span></p>}
+          {error && !error.field && <p className={styles.error} role="alert">{error.message}</p>}
           <div className={styles.formActions}>
             {!busy && <LinkButton to={builderPath}>Cancel</LinkButton>}
             <Button type="submit" loading={busy} variant="primary" iconRight={<ArrowRight size={16} aria-hidden="true" />}>Create draft</Button>

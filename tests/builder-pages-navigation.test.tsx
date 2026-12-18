@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ApiError } from '../src/lib/http';
 import { builderApi, type BuilderEntry } from '../src/modules/builder/api';
 import { appPagesApi, type AppPage } from '../src/modules/app-pages/api';
 import AppPagesPage from '../src/modules/app-pages/AppPagesPage';
@@ -73,6 +74,35 @@ it('validates a draft locally, previews its address and opens the new page edito
   expect(create).toHaveBeenCalledExactlyOnceWith('Park guide', 'walks/quiet-parks');
 });
 
+it('makes the address from the page name until the address is typed by hand', async () => {
+  const user = open('/new');
+  const name = screen.getByRole('textbox', { name: 'Page name' });
+  const slug = screen.getByRole('textbox', { name: 'Page address' });
+  await user.type(name, 'Café & Dog Parks: Brisbane!');
+  expect(slug).toHaveValue('cafe-and-dog-parks-brisbane');
+  fireEvent.change(name, { target: { value: 'a'.repeat(99) + ' bc' } });
+  expect(slug).toHaveValue('a'.repeat(99));
+  fireEvent.change(slug, { target: { value: 'walks/brisbane' } });
+  fireEvent.change(name, { target: { value: 'Brisbane walks' } });
+  expect(slug).toHaveValue('walks/brisbane');
+  // An emptied address is made from the name again.
+  fireEvent.change(slug, { target: { value: '' } });
+  fireEvent.change(name, { target: { value: 'Gold Coast walks' } });
+  expect(slug).toHaveValue('gold-coast-walks');
+});
+
+it('puts a refused address back in its box, with the reason under it', async () => {
+  vi.spyOn(builderApi, 'create').mockRejectedValue(new ApiError('A redirect already uses this address. Choose another address.', 409, 'address_taken'));
+  const user = open('/new');
+  await user.type(screen.getByRole('textbox', { name: 'Page name' }), 'Park guide');
+  await user.click(screen.getByRole('button', { name: 'Create draft' }));
+  const slug = screen.getByRole('textbox', { name: 'Page address' });
+  expect(await screen.findByRole('alert')).toHaveTextContent('A redirect already uses this address.');
+  expect(slug).toHaveAttribute('aria-invalid', 'true');
+  expect(slug).toHaveAccessibleDescription(/A redirect already uses this address/);
+  await waitFor(() => expect(slug).toHaveFocus());
+});
+
 it('shows a read-only page preview, switches to the published version and asks before publishing', async () => {
   vi.spyOn(builderApi, 'entry').mockResolvedValue(record);
   const versions = vi.spyOn(builderApi, 'version').mockResolvedValue({ hash: 'two', content: { sections: [] } });
@@ -121,13 +151,13 @@ it('shows one panel when switching between a built-in page setting and the desig
   expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
   const banner = within(layers).getByRole('button', { name: 'Top banner' });
   await user.click(banner);
-  expect(screen.getByRole('dialog', { name: 'Edit selected part' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Top banner' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Add block' }));
   expect(await screen.findByRole('dialog', { name: 'Add block' })).toBeVisible();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   await user.click(banner);
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
-  expect(screen.getByRole('dialog')).toHaveAccessibleName('Edit selected part');
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('Top banner');
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).toBeNull();
 });

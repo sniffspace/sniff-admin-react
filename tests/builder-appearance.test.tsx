@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { builderApi } from '../src/modules/builder/api';
@@ -24,7 +24,8 @@ it('loads styles on demand and lets an editor clear an unavailable phone value',
     expect(allGaps).toHaveDisplayValue('Device settings');
     await user.selectOptions(allGaps, 'Default');
     expect(change).toHaveBeenCalledWith({ ...layer, style: { align: 'center' } });
-    await user.selectOptions(screen.getByRole('combobox', { name: /^Style for/i }), 'phone');
+    // The device is one of four labelled choices, so none of them hides in a list.
+    await user.click(within(screen.getByRole('group', { name: 'Style for' })).getByRole('radio', { name: 'Phone' }));
     const gap = screen.getByRole('combobox', { name: /^Gap/i });
     expect(gap).toHaveDisplayValue(/Unavailable/);
     await user.selectOptions(gap, '');

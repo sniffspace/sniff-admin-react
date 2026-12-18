@@ -1,6 +1,7 @@
 import { ScrollCue } from './ScrollCue';
 import { useScrollIndicator } from '@/hooks/useScrollIndicator';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './PageCue.module.css';
 
 /** How much overflow counts as "there is more": below this it is rounding, not content. */
@@ -44,22 +45,42 @@ function coversControl(x: number, top: number, height: number) {
  * screen, the dashboard and the record pages included). One arrow: it points down
  * while there is more of the page below, and turns into "back to the top" once the
  * bottom is reached. It stays out of the way of a list's or a panel's own control -
- * a screen with a list owns its scroll controls even while the list is below the fold.
+ * a local control takes over once it is reachable.
  *
  * @returns {JSX.Element | null} The control, or nothing when the page does not scroll.
  */
 export function PageCue() {
   const dock = useRef<HTMLDivElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
   const { direction, indicatorRef, measureIndicator } = useScrollIndicator(SLACK);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (toolbar && restoreFocus.current) {
+      toolbar.querySelector('button')?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+    }
     const page = document.documentElement;
     let observedBar: Element | null = null;
     const measure = () => {
       const overflow = page.scrollHeight - page.clientHeight;
-      const ownsScroll = document.querySelector('main [data-scroll-scope], main [data-scroll-surface]:not([data-secondary-scroll])');
-      measureIndicator(window.scrollY, overflow, !ownsScroll);
-      if (!dock.current) return;
+      const main = document.querySelector('main');
+      const scope = main?.querySelector('[data-scroll-scope]');
+      const waiting = scope && !scope.querySelector('[data-scroll-surface], [role="alert"]');
+      // A short table and a list below the fold cannot navigate the surrounding page.
+      const local = Array.from(main?.querySelectorAll<HTMLButtonElement>('[data-scroll-control="local"]') ?? []).find(control => {
+        if (control.closest('[data-secondary-scroll]')) return false;
+        const box = control.getBoundingClientRect();
+        const middle = box.top + box.height / 2;
+        if (!box.height || middle < 0 || middle >= window.innerHeight) return false;
+        const hit = document.elementFromPoint?.(box.left + box.width / 2, middle);
+        return !hit || control.contains(hit) || Boolean(dock.current?.contains(hit));
+      });
+      if (local && (toolbar ?? dock.current)?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) {
+        local.focus({ preventScroll: true });
+      }
+      measureIndicator(window.scrollY, overflow, !waiting && !local);
+      if (!dock.current || toolbar || waiting || local) return;
       const baseline = dock.current.getBoundingClientRect();
       const edge = document.querySelector('main [data-map-credits]')?.getBoundingClientRect();
       const centre = baseline.left + baseline.width / 2;
@@ -80,13 +101,29 @@ export function PageCue() {
         return centre + radius > area.left && centre - radius < area.right
           && baseline.bottom - lift > area.top && baseline.top - lift < area.bottom;
       });
-      // Moving fields may pass underneath a raised arrow. Preserve the user's keyboard focus.
-      const obscuresField = !ownsScroll && !dock.current.contains(document.activeElement)
-        && coversControl(centre, baseline.top - lift, baseline.height);
+      const obscuresField = coversControl(centre, baseline.top - lift, baseline.height);
+      const obstructed = obscuresField || Boolean(bar && baseline.top - lift < 4);
+      if (obstructed) {
+        // Stay in the toolbar for this screen so the arrow does not jump between fields on every scroll.
+        const slot = document.getElementById('page-cue-slot');
+        if (slot) {
+          restoreFocus.current = dock.current.contains(document.activeElement);
+          setToolbar(slot);
+          return;
+        }
+      }
       dock.current.style.setProperty('--credit-clearance', -lift + 'px');
-      dock.current.toggleAttribute('data-surface-overlap', overlapsList || Boolean(obscuresField || (bar && baseline.top - lift < 4)));
+      dock.current.toggleAttribute('data-surface-overlap', overlapsList || obstructed);
     };
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    const main = document.querySelector('main');
+    const changes = new MutationObserver(records => {
+      // Filtered rows can remove the local arrow without changing the outer page height.
+      if (records.some(record => (record.target as Element).hasAttribute?.('data-list-dock') ||
+        [...record.addedNodes, ...record.removedNodes].some(node => node instanceof Element &&
+          (node.matches('[data-scroll-scope], [data-scroll-surface]') || node.querySelector('[data-scroll-surface]'))))) measure();
+    });
+    if (main) changes.observe(main, { childList: true, subtree: true });
     measure();
     window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
@@ -94,9 +131,10 @@ export function PageCue() {
     return () => {
       window.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
+      changes.disconnect();
       observer?.disconnect();
     };
-  }, [measureIndicator, direction]);
+  }, [measureIndicator, direction, toolbar]);
 
   const move = useCallback(() => {
     const smooth = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
@@ -108,10 +146,7 @@ export function PageCue() {
   }, [direction]);
 
   if (!direction) return null;
-  return (
-    <div ref={dock} className={styles.dock}>
-      <ScrollCue scope="page" direction={direction} indicatorRef={indicatorRef} onClick={move}
-        controls="main" downLabel="Scroll down the page" upLabel="Back to top of page" />
-    </div>
-  );
+  const cue = <ScrollCue scope="page" direction={direction} indicatorRef={indicatorRef} onClick={move}
+    controls="main" downLabel="Scroll down the page" upLabel="Back to top of page" />;
+  return toolbar ? createPortal(cue, toolbar) : <div ref={dock} className={styles.dock}>{cue}</div>;
 }

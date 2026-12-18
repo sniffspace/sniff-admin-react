@@ -38,6 +38,7 @@ it('offers a way out of a filtered template list and separates block and templat
   fireEvent.click(screen.getByRole('button', { name: 'Search all categories' }));
   expect(screen.getByRole('button', { name: 'Picture slider' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Blocks' }));
-  expect(search).toHaveValue('');
+  // Single blocks open in the side panel, with a search of their own.
+  expect(screen.getByRole('searchbox', { name: 'Search designs' })).toHaveValue('');
   expect(screen.getByRole('button', { name: 'Heading' })).toBeVisible();
 }, 60000);

@@ -113,7 +113,8 @@ it('keeps a chosen layer as a Saved section from the editor', async () => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RouterProvider router={router} /></QueryClientProvider>);
   await user.click(screen.getByRole('button', { name: 'Actions for Open daily' }));
   await user.click(screen.getByRole('menuitem', { name: 'Save as template' }));
-  await user.selectOptions(await screen.findByRole('combobox', { name: /Keep as/ }), 'saved_section');
+  // "Keep as" is two labelled choices, so both are readable without opening a list.
+  await user.click(await screen.findByRole('radio', { name: /^Saved section/ }));
   const name = screen.getByRole('textbox', { name: 'Template name' });
   await user.clear(name);
   await user.type(name, 'Park hours');

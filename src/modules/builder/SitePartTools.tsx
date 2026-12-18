@@ -8,6 +8,7 @@ import { BuilderPictureField } from './BuilderPictureField';
 import { EditorPopover } from './EditorPopover';
 import { FooterFields, type FooterArea } from './FooterFields';
 import { MenuFields, NoticeFields, SocialFields } from './MenuFields';
+import { SettingSwitch } from './SettingSwitch';
 import type { BuilderContent, MenuGroup } from './layers';
 import { menuPlacement, nextGroup } from './menuSlots';
 import styles from './SharedPart.module.css';
@@ -79,17 +80,17 @@ export function SitePartNavigator({ part, content, change, defaultNotice, member
     <div className={styles.partGroup}>
       <h2>Menus</h2>
       {groups.map(groupRow)}
-      {available && <button type="button" className={styles.newGroup} aria-haspopup="dialog" onClick={() => {
+      {available && <Button icon={<Plus size={16} aria-hidden="true" />} fullWidth aria-haspopup="dialog" onClick={() => {
         change({ ...content, navigation: available.groups });
         open('menu:' + available.slot);
-      }}><Plus size={16} aria-hidden="true" />{available.label}</button>}
+      }}>{available.label}</Button>}
     </div>
     {!header && <div className={styles.partGroup}>
       <h2>Footer elements</h2>
       {(['apps', 'locations', 'legal', 'support', 'social', 'phone'] as const).map(key =>
         row(key, areas[key][0], areas[key][1], undefined, disabled[key]))}
     </div>}
-    <button type="button" className={styles.newGroup} onClick={addSection}><Plus size={16} aria-hidden="true" />Add custom section</button>
+    <div className={styles.partGroup}><Button icon={<Plus size={16} aria-hidden="true" />} fullWidth onClick={addSection}>Add section</Button></div>
   </div>;
 }
 
@@ -126,15 +127,14 @@ export function SitePartDialog({ part, content, defaultNotice, change, selection
     </div>;
   } else if (footer && target === 'social') {
     title = 'Edit social links';
-    fields = <SocialFields expanded social={content.social ?? {}} onChange={social => change({ ...content, social })} />;
+    fields = <SocialFields social={content.social ?? {}} onChange={social => change({ ...content, social })} />;
   } else if (footer && (target === 'content' || Object.hasOwn(areas, target))) {
     const focus = target === 'content' ? undefined : target as FooterArea;
     title = focus ? 'Edit ' + areas[focus][0].toLowerCase() : 'Edit footer content';
     fields = <>
       {(!focus || focus === 'phone') && <div className={styles.fields}>
-        <label className={styles.check}><input type="checkbox"
-          checked={content.phone_menus ?? Boolean(groups.length || Object.keys(content.social ?? {}).length)}
-          onChange={event => change({ ...content, phone_menus: event.target.checked })} />Show footer menus on phones</label>
+        <SettingSwitch label="Show footer menus on phones" on={content.phone_menus ?? Boolean(groups.length || Object.keys(content.social ?? {}).length)}
+          change={phone_menus => change({ ...content, phone_menus })} />
       </div>}
       <FooterFields focus={focus} value={content.footer_settings ?? {}} change={footer_settings => change({ ...content, footer_settings })} />
     </>;
