@@ -36,6 +36,7 @@ export default function AppPageDetailPage() {
   const { can } = useAuth();
   const record = useQuery({ queryKey: appPageKeys.one(key), queryFn: ({ signal }) => appPagesApi.one(key, signal), enabled: valid });
   const [confirm, setConfirm] = useState<null | 'publish' | 'discard' | { version: number }>(null);
+  const [previewVersion, setPreviewVersion] = useState<number | null>(null);
   const [showLive, setShowLive] = useState(false);
   const [device, setDevice] = useState<Device>(startingDevice);
   const page = record.data;
@@ -108,16 +109,17 @@ export default function AppPageDetailPage() {
     ...(page.draft ? [{ key: 'changes', label: 'Changes', count: page.changes.length, body: page.changes.length ? <ChangeList changes={page.changes} />
       : <div className={studio.details}><p>This draft changes nothing the app shows now.</p></div> }] : []),
     { key: 'history', label: 'History', body: <div className={studio.details}>
+      <RevisionHistory key={key + ':' + previewVersion} focusVersion={previewVersion} onDismiss={() => setPreviewVersion(null)}
+        pageKey={page.key} name={page.name} native={page} src={links?.app_url} />
       <StudioVersions busy={busy} lines={[
         ...page.history.map(row => ({
-          version: row.version, name: `Version ${formatNumber(row.version)}`, live: row.state === 'published',
+          preview: () => setPreviewVersion(row.version), version: row.version, name: `Version ${formatNumber(row.version)}`, live: row.state === 'published',
           detail: <><Timestamp wall value={row.published_date} /> · {row.published_by_name || 'An admin'} · {changesWord(row.edit_count)}{row.note && ` · ${row.note}`}</>,
           restore: canChange && row.state === 'archived' ? () => setConfirm({ version: row.version }) : undefined,
         })),
-        { version: 0, name: 'The original page', live: !page.live, detail: 'What the app was released with',
+        { preview: () => setPreviewVersion(0), version: 0, name: 'The original page', live: !page.live, detail: 'What the app was released with',
           restore: canChange && page.status !== 'original' ? () => setConfirm({ version: 0 }) : undefined },
       ]} />
-      {can('builder.view') && <RevisionHistory pageKey={page.key} name={page.name} native={page} src={links?.app_url} />}
     </div> },
   ];
 

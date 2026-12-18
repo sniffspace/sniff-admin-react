@@ -23,7 +23,10 @@ interface Target { kind: BuilderKind; pageKey: string; entry: BuilderEntry }
 interface Props extends Target { canEdit: boolean; canPublish: boolean }
 
 /** Asks for the Sydney day and time when the open draft goes live. */
-function ScheduleDialog({ kind, pageKey, entry, onClose }: Target & { onClose: () => void }) {
+export function ScheduleDialog({ kind, pageKey, entry, onClose }: Omit<Target, 'entry'> & {
+  entry: { draft_token: string; draft: { version: number } | null }
+  onClose: () => void
+}) {
   const refresh = useRefreshVersions();
   const [day, setDay] = useState('');
   const [time, setTime] = useState('09:00');

@@ -10,6 +10,17 @@
   composes: hint from '../media/Media.module.css';
 }
 
+/* The same actions remain in the row menu when space is limited. */
+.views { margin-block-end: var(--space-3); }
+.shortcuts { display: inline-flex; vertical-align: middle; }
+@media (max-width: 760px) {
+  .shortcuts { display: none; }
+}
+@media (max-width: 600px) {
+  .views[class] { display: flex; flex-wrap: wrap; width: 100%; }
+  .views[class] > button { flex: 1 1 27%; padding-inline: var(--space-1); }
+}
+
 /* ---------- list ---------- */
 .pageCell {
   display: flex;

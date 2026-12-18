@@ -1,3 +1,4 @@
+import { BuilderLoading } from '../builder/BuilderLoading';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, FileText, Pencil, Upload } from 'lucide-react';
@@ -28,7 +29,7 @@ const controls = [
 export function BrochureList({ list, open, disabled }: { list: Catalogue; open: (id: number) => void; disabled: boolean }) {
   return <section className={styles.list} aria-label="Published brochures">
     <strong>Published brochures</strong>
-    {list.isPending && <p role="status">Loading brochures…</p>}
+    {list.isPending && <BuilderLoading label="Loading brochures…" collection />}
     {list.isError && <div role="alert">Could not refresh brochures. <Button size="sm" disabled={list.isFetching} onClick={() => void list.refetch()}>Try again</Button></div>}
     {list.data?.rows.length === 0 && <p>No brochures published. Select Add brochure to get started.</p>}
     {list.data?.rows.map(row => <button type="button" key={row.id} aria-haspopup="dialog"
@@ -58,7 +59,7 @@ export function BrochureEditor(props: EditorProps) {
   const archived = list.data?.archived?.find(row => row.id === id);
   const item = archived ?? list.data?.rows.find(row => row.id === id);
   if (id && !item) return <Modal open title="Edit brochure" onClose={close}>
-    {list.isFetching ? <p role="status">Loading brochure…</p> : <>
+    {list.isFetching ? <BuilderLoading label="Loading brochure…" /> : <>
       <p role="alert">This brochure could not be found. Refresh the list and try again.</p>
       <Button onClick={() => void list.refetch()}>Refresh brochures</Button>
     </>}

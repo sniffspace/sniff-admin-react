@@ -10,7 +10,7 @@ import type { ListResult, StatusDef } from '@/types';
  */
 
 /** A page's status in the list: a draft waits, the app shows changed words, or the file's own words. */
-export type AppPageStatus = 'draft' | 'live' | 'original';
+export type AppPageStatus = 'scheduled' | 'draft' | 'live' | 'original';
 
 export interface AppPageVersionSummary {
   version: number;
@@ -27,7 +27,12 @@ export interface AppPageDraftSummary extends AppPageVersionSummary {
 
 /** One row of the list. */
 export interface AppPageRow {
-  in_bin?:boolean;
+  in_bin?: boolean;
+  trashed_at?: string | null;
+  removable?: boolean;
+  draft_token?: string;
+  scheduled_at?: string | null;
+  scheduled_version?: number | null;
   editor?: 'native' | 'blocks';
   /** The page's number in the Page manager's list (1 to 21). */
   id: number;
@@ -253,6 +258,7 @@ export const appPagesApi = {
 
 /** Every status a page can have: the word on its badge and its colour (one meaning per colour). */
 export const APP_PAGE_STATUS = {
+  scheduled: { label: 'Scheduled', tone: 'info' },
   draft: { label: 'Draft waiting', tone: 'warning' },
   live: { label: 'Published', tone: 'success' },
   original: { label: 'Original page', tone: 'neutral' },

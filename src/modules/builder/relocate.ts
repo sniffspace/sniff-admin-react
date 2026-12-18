@@ -87,6 +87,10 @@ export function dropLayer(content: BuilderContent, id: string, target: string, s
 export function dropSide(content: BuilderContent, id: string, target: string, at: number, holds: (type: string) => boolean): DropSide | null {
   const edge: DropSide = at < 0.5 ? 'before' : 'after';
   const node = findLayer(content.sections, target);
-  const order: DropSide[] = node && holds(node.type) && at > 0.25 && at < 0.75 ? ['inside', edge] : [edge, 'inside'];
-  return order.find(side => dropLayer(content, id, target, side, holds) !== content) ?? null;
+  // A child cannot sit beside a page section. An unchanged edge beside a nested box must stay put.
+  const movingSection = content.sections.some(section => section.id === id);
+  const inside = node && holds(node.type) && !movingSection &&
+    (content.sections.includes(node) || (at > 0.25 && at < 0.75));
+  const side = inside ? 'inside' : edge;
+  return dropLayer(content, id, target, side, holds) === content ? null : side;
 }

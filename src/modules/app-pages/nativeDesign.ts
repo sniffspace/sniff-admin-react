@@ -176,6 +176,7 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
       if (path && layer.blocks) attached.set(path,layer.blocks);
     }
   }
+  const tail = cloneLayers(attached.get('sections/' + section.id + '/enabled') ?? []);
   const source = homeFeeds.get(section.id + '/' + section.type);
   if (source) {
     const root = 'sections/' + section.id + '/data/';
@@ -192,7 +193,7 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
         guest_label: wording('tabs/0/label'), host_label: wording('tabs/1/label'),
       }),
     };
-    return sectionFor(section.label, [{ ...makeLayer('home_feed'), props }]);
+    return sectionFor(section.label, [{ ...makeLayer('home_feed'), props }, ...tail]);
   }
   if (section.id === 'blog_section' || section.type === 'article_cards') {
     const root = 'sections/' + section.id + '/data/';
@@ -204,7 +205,7 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
       show_title: !hiddenFields.includes(root + 'title') && title !== '',
       show_cta: !hiddenFields.includes(root + 'cta') && !hiddenFields.includes(root + 'cta/label') && cta !== '',
     };
-    return sectionFor(section.label, [{ ...makeLayer('news_list'), props }]);
+    return sectionFor(section.label, [{ ...makeLayer('news_list'), props }, ...tail]);
   }
   const hidden = new Set(hiddenFields);
   const visible = (path: string) => !hidden.has(path);
@@ -248,6 +249,8 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
         if (!/(?:^|_)background_image$/.test(key) || f.path === bannerKey) children.push(...image(val, section.heading));
       }
       else if(f.kind==='text'&&!/alt|image_title/.test(key))children.push(...makeText(val,['title','heading','kicker'].includes(key)));
+      const after = attached.get(f.path);
+      if (after) children.push(...cloneLayers(after));
       continue;
     }
     if(!Array.isArray(val))continue;
@@ -293,7 +296,7 @@ export function portableSection(section:AppPageSection,values:Values,hiddenField
     if (columns > 1 && rows.length) children.push({...makeLayer('grid',true),props:{columns},blocks:rows});
     else children.push(...rows);
   }
-  return sectionFor(section.label,children);
+  return sectionFor(section.label,[...children,...tail]);
 }
 /**
  * Captures the visible contents of a layout, including original sections placed inside boxes.

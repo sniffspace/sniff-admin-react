@@ -1,3 +1,4 @@
+import { BuilderLoading } from './BuilderLoading';
 import { useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EditorPopover as Modal } from './EditorPopover';
@@ -71,7 +72,7 @@ export function PageSeoPanel({ open, close, pageKey, builder = false, canSave, s
   return (
     <Modal open title="Page SEO" onClose={close}>
       <div className={`${styles.panel} ${fields.fields}`}>
-        {record.isLoading && <p role="status">Loading SEO settings…</p>}
+        {record.isLoading && <BuilderLoading label="Loading SEO settings…" />}
         {record.isError && (
           <p role="alert">
             SEO settings could not be loaded. <Button onClick={() => void record.refetch()}>Try again</Button>

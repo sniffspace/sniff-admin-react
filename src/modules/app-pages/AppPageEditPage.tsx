@@ -3,7 +3,6 @@ import { useBlocker, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, ExternalLink, Eye, LayoutTemplate, Pencil, Plus, Redo2, Undo2 } from 'lucide-react';
 import { usePageHistory } from './usePageHistory';
-import { useEditorShortcuts } from '../builder/useEditorShortcuts';
 import { useDraftCopy } from '../builder/draftCopy';
 import { useOnline } from '../builder/useOnline';
 import { useOtherEditor } from '../builder/useOtherEditor';
@@ -25,6 +24,7 @@ import type { EditorActions } from './EntryEditor';
 import { replaceTarget, type LiveTarget } from './liveTargets';
 import { CanvasSelectionContext } from './selection-focus';
 import { AppFrame } from './AppFrame';
+import { CardOrder, movedCards, type Move } from './cardOrder';
 import { LiveScreenCanvas } from './LiveScreenCanvas';
 import { PageCanvas } from './PageCanvas';
 import { WordingCanvas } from './WordingCanvas';
@@ -40,7 +40,7 @@ import { HomeCardPopup } from './HomeCardPopup';
 import { PageSeoPanel } from '../builder/PageSeoPanel';
 import { FieldPanel } from './SectionEditor';
 import {SectionLayoutPicker} from '../builder/SectionLayoutPicker';
-import { editLayer } from '../builder/layers';
+import { editLayer, findLayer } from '../builder/layers';
 import { writeTableCell } from '../builder/tableCells';
 import { DESIGN_PATH, designOf, makeLayer, downloadLayout, exportDesign, type Design, type HomeCardSelection } from './nativeDesign';
 import {TemplatePreviewBar} from '../builder/TemplatePreviewBar';
@@ -117,6 +117,7 @@ export default function AppPageEditPage() {
   const [structurePosition, setStructurePosition] = useState<Placement>(endOfPage);
   const [insertedTable, setInsertedTable] = useState<string>();
   const [canvasBlock,setCanvasBlock]=useState('');
+  const [activeLayer, setActiveLayer] = useState('');
   const [approval, setApproval] = useState<{ key: string; token: string; count: number }>();
   const flight = useRef(false);
   const writing = useRef(false);
@@ -343,6 +344,7 @@ export default function AppPageEditPage() {
   const step = (direction: 'undo' | 'redo') => {
     if (historyLocked || !(direction === 'undo' ? canUndo : canRedo)) return;
     travel(direction);
+    setPopup(false);
     setProblems({});
     setFormError('');
     setSelection(PAGE);
@@ -350,12 +352,14 @@ export default function AppPageEditPage() {
     setInsertedTable(undefined);
     setCanvasAction(undefined);
     setCanvasBlock('');
+    setActiveLayer('');
     setChoosing(false);
   };
-  useEditorShortcuts({
-    disabled: historyLocked || !page?.builder_layout || !page.table_ready || !canEdit,
+  const frameKeys = useRef<((key:string,shift:boolean)=>void) | null>(null);
+  const shortcuts = {
+    ref: frameKeys, disabled: historyLocked || previewing || !page?.builder_layout || !page.table_ready || !canEdit,
     save: () => void saveDraft(), undo: () => step('undo'), redo: () => step('redo'),
-  });
+  };
   const viewPath = `${builderPath}/${key}`;
   const opening = { back: builderPath, title: page?.name, editing: true };
   if (!valid) return <StudioMessage {...opening}><ErrorState error={new Error('That page is not one the Page manager looks after.')} /></StudioMessage>;
@@ -458,6 +462,7 @@ export default function AppPageEditPage() {
     if (trial) return;
     switchPanel();
     setCanvasSelected(onPage);
+    setActiveLayer(part.kind === 'page' ? '' : part.section);
     setSelection(part);
     setPopup(true);
   }
@@ -470,9 +475,15 @@ export default function AppPageEditPage() {
     setBrochureId(id);
   };
   const brochureList = manageBrochures && <BrochureList list={brochures} open={openBrochure} disabled={busy || Boolean(trial)} />;
+  const moveCard = busy || trial || previewing ? undefined : (move:Move) => {
+    const next = movedCards(page,values,move);
+    if (next) change(move.path,next);
+  };
   const contentPreview = <PageCanvas page={editorPage} values={previewValues} device={device} compare={compare}
-    problems={problems} selection={selection} pictureUrl={pictureUrl}
+    problems={problems} selection={trial || previewing ? null : selection} pictureUrl={pictureUrl}
+    selectedBlock={trial || previewing ? undefined : activeLayer}
     onSelect={trial || previewing ? undefined : openPanel}
+    onInsertBlock={trial || previewing || busy ? undefined : id => switchPanel('blocks', { target: id })}
     onBlock={trial || previewing ? undefined : id => { switchPanel(); setCanvasBlock(id); }} />;
   const needsReload = conflict || saved?.review;
   const notice = formError || (conflict ? 'A newer draft is available. Keep a copy of your changes before opening it.'
@@ -490,7 +501,7 @@ export default function AppPageEditPage() {
   const setDesign = (next: Design) => change(DESIGN_PATH, JSON.stringify(next));
 
   return (
-    <Studio>
+    <CardOrder.Provider value={moveCard}><Studio>
       <StudioBar back={builderPath} title={page.name}
         status={<StudioStatus tone={dirty ? 'unsaved' : !drafted && page.live ? 'live' : 'quiet'}>{state}</StudioStatus>}
         tools={!previewing && <>
@@ -540,13 +551,13 @@ export default function AppPageEditPage() {
           {page.key === 'home' && <button type="button" aria-haspopup="dialog" onClick={() => { closeTools(); setFaqId(0); }}>FAQs</button>}
         </div>
         {page.wording_only ? <div className={studio.sideBody}><WordingCanvas page={editorPage} values={previewValues} problems={problems} compare={compare} onSelect={openPanel} /></div>
-          : page.builder_layout ? <NativeDesigner brochures={brochureList} onReplace={fields => { replace(fields); setProblems({}); setFormError(''); setSelection(PAGE); }} previewing={Boolean(trial) || previewing} page={editorPage} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setPane('canvas');setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{closeTools();setStructurePosition(point);setChoosing(true);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/>
+          : page.builder_layout ? <NativeDesigner shortcuts={shortcuts} layerState={[activeLayer, setActiveLayer]} brochures={brochureList} onReplace={fields => { replace(fields); setProblems({}); setFormError(''); setSelection(PAGE); setActiveLayer(''); }} previewing={Boolean(trial) || previewing} page={editorPage} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setPane('canvas');setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{closeTools();setStructurePosition(point);setChoosing(true);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/>
           : <LayersPanel page={editorPage} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} />}
       </>}>
         <section data-builder-canvas="" ref={stage} aria-label="Page canvas" className={studio.canvas} data-device={device} data-drawn={!liveUrl || undefined}>
           {previewing && liveUrl && <AppFrame src={page.preview?.draft_url && page.draft ? page.preview.draft_url : liveUrl} device={device} fill title={page.name + ' as a visitor sees it'} />}
           <div hidden={previewing && Boolean(liveUrl)}>
-            {liveUrl ? <LiveScreenCanvas onBrochure={openBrochure} key={page.key} src={liveUrl} page={page} values={previewValues} fallback={contentPreview} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)setDesign({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections});}} onHomeCard={card=>{if(trial)return;switchPanel();setHomeCard(card);}} onAction={(path,action,x,y)=>{if(!trial)setCanvasAction({path,action,x,y,serial:performance.now()});}} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={path=>{if(trial)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){switchPanel();setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/')){switchPanel();setCanvasBlock(path.slice(7));}else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part,true);}}}}
+            {liveUrl ? <LiveScreenCanvas onLayerFocus={id=>{if(activeDesign && !trial && !previewing && findLayer(activeDesign.blocks,id))setActiveLayer(id);}} onKey={(key,shift)=>frameKeys.current?.(key,shift)} onBrochure={openBrochure} key={page.key} src={liveUrl} page={page} values={previewValues} fallback={contentPreview} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)setDesign({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections});}} onHomeCard={card=>{if(trial)return;switchPanel();setHomeCard(card);}} onAction={(path,action,x,y)=>{if(!trial)setCanvasAction({path,action,x,y,serial:performance.now()});}} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={path=>{if(trial)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){switchPanel();setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/')){switchPanel();setCanvasBlock(path.slice(7));}else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part,true);}}}}
               onPicture={(target: LiveTarget, file: File) => { if (trial || busy) return; const entries=values[target.field];
                 const row=Array.isArray(entries) && target.index !== undefined ? entries[target.index] : undefined;
                 const origin=row && typeof row === 'object' && 'origin' in row ? row.origin : undefined;
@@ -582,7 +593,7 @@ export default function AppPageEditPage() {
           if (target && liveUrl) target.postMessage({ type: 'sniffspace:brochures-updated' }, new URL(liveUrl).origin);
         }} />}
       {homeCard && activeDesign && <HomeCardPopup card={homeCard} style={activeDesign.cards?.[homeCard.key] ?? {}} base={base} close={()=>setHomeCard(undefined)} change={next=>setDesign({...activeDesign,cards:{...activeDesign.cards,[homeCard.key]:next}})}/>}
-      {popup && <EditorPopover open title={chosen.title} detail={chosen.where} backLabel={pane === 'layers' ? 'Back to Layers' : 'Back to canvas'} onClose={() => setPopup(false)}>
+      {popup && <EditorPopover open layerSettings title={chosen.title} detail={chosen.where} backLabel={pane === 'layers' ? 'Back to Layers' : 'Back to canvas'} onClose={() => setPopup(false)}>
         <CanvasSelectionContext.Provider value={canvasSelected}>
           <PropertiesPanel design={activeDesign} page={editorPage} values={values} problems={problems} selection={selection} note={note} actions={actions} onNote={changeNote} onChange={change} onSelect={openPanel}
             setFieldVisibility={(path,shown)=>{if(activeDesign){const hidden=(activeDesign.hiddenFields??[]).filter(id=>id!==path);setDesign({...activeDesign,hiddenFields:shown?hidden:[...hidden,path]});}}}
@@ -615,6 +626,6 @@ export default function AppPageEditPage() {
         onCancel={() => blocker.reset?.()}
         onConfirm={() => { copy.forget(); blocker.proceed?.(); }}
       />
-    </Studio>
+    </Studio></CardOrder.Provider>
   );
 }

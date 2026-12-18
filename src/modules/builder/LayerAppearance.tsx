@@ -1,3 +1,4 @@
+import { BuilderLoading } from './BuilderLoading';
 import { useId, useState } from 'react';
 import { Layers2, Monitor, Smartphone, Tablet } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -83,7 +84,7 @@ export function LayerAppearance({ layer, change, tab }: { layer: Layer; change: 
         })}
       </fieldset>
       <p className={styles.note}>Default keeps the look this block has on the site. {device === 'all' ? 'Choose a device to give it its own value there.' : 'A value here applies on a ' + labels[device].toLowerCase() + ' only.'}</p>
-      {tokens.isPending && <p role="status">Loading styles…</p>}
+      {tokens.isPending && <BuilderLoading label="Loading styles…" />}
       {tokens.error && <p role="alert">{tokens.error.message} <Button size="sm" onClick={() => void tokens.refetch()}>Try again</Button></p>}
       {groups.map(([name, keys]) => <fieldset key={name} className={styles.group}><legend>{name}</legend>{keys.map(setting)}</fieldset>)}
       {tokens.isSuccess && !groups.length && <p>This block has no {tab === 'layout' ? 'layout' : 'style'} settings.</p>}

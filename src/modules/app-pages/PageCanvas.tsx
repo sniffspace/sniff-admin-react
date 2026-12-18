@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { CardOrder, cardDrag } from './cardOrder';
+import { createContext, memo, useContext, useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { EyeOff, Lock } from 'lucide-react';
 import type { AppPage, AppPageField, AppPageListField, AppPageSection } from './api';
@@ -7,6 +8,7 @@ import { withoutIds, wordsOf } from './listOps';
 import type { LocalBlock, LocalEntry } from './listOps';
 import { BACKGROUNDS, drawnOn, entryName, isList, keyOf, problemsUnder, short } from './pageParts';
 import type { Device, Problems, Selection, Values } from './pageParts';
+import { findLayer } from '../builder/layers';
 import { DESIGN_PATH, designOf } from './nativeDesign';
 import { ContentBlock } from '../builder/ContentBlock';
 import { WordingCanvas } from './WordingCanvas';
@@ -27,8 +29,10 @@ export interface PageCanvasProps {
   compare?: Values;
   problems?: Problems;
   selection?: Selection | null;
+  selectedBlock?: string;
   onSelect?: (selection: Selection) => void;
   onBlock?: (id: string) => void;
+  onInsertBlock?: (id: string) => void;
   /** The address of a picture for the name held: a single picture is named with its field, a list's without. */
   pictureUrl: (name: unknown, field?: AppPageField) => string | null;
 }
@@ -41,7 +45,10 @@ const Rich = memo(function Rich({ html, className }: { html: string; className?:
   return <div className={`${styles.rich} ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: clean }} />;
 });
 
+const Attached = createContext<(path:string)=>ReactNode>(()=>null);
+
 interface PartProps {
+  path?: string;
   /** The part's name: its tag when chosen, and what its button is called. */
   label: string;
   selected?: boolean;
@@ -53,7 +60,7 @@ interface PartProps {
 }
 
 /** One part of the page that can be chosen: its content, under a button that covers it. */
-function Part({ label, selected = false, changed = false, problem = false, onPick, className, children }: PartProps) {
+function Part({ path, label, selected = false, changed = false, problem = false, onPick, className, children }: PartProps) {
   const box = useRef<HTMLDivElement>(null);
   // A part chosen in the layers is brought into view; one clicked here is in view already.
   useEffect(() => {
@@ -63,7 +70,7 @@ function Part({ label, selected = false, changed = false, problem = false, onPic
     .filter(Boolean)
     .join(' ');
   return (
-    <div ref={box} className={classes}>
+    <div ref={box} className={classes} data-editor-layer={path}>
       {onPick ? <button type="button" className={styles.pick} aria-label={label} aria-pressed={selected} onClick={onPick} /> : null}
       {selected ? (
         <span className={styles.partTag} aria-hidden="true">
@@ -151,10 +158,14 @@ const CanvasBlock = memo(function CanvasBlock({ block, field, section, index, se
 
 /** One card, row, step or team member. */
 const CanvasEntry = memo(function CanvasEntry({ entry, field, section, index, selected, changed, problem, onSelect, pictureUrl }: EntryProps & { entry: LocalEntry }) {
+  const move = useContext(CardOrder);
+  const attached = useContext(Attached);
+  const path = field.path + '/' + index;
   const label = entryName(field, entry, index, wordsOf);
   const heading = field.keys?.find((spec) => spec.key === 'title' || spec.key === 'name') ?? field.keys?.find((spec) => spec.kind === 'text');
   const alt = typeof entry.image_alt === 'string' ? entry.image_alt : '';
   return (
+    <div {...cardDrag(field.path,entry._id,onSelect && !field.locked && !field.fixed ? move : undefined)} data-editor-layer={path}>
     <Part label={label} className={styles.entry} selected={selected} changed={changed} problem={problem} onPick={onSelect ? () => onSelect({ kind: 'entry', section, path: field.path, id: entry._id }) : undefined}>
       {(field.keys ?? []).map((spec) => {
         const value = entry[spec.key];
@@ -190,6 +201,8 @@ const CanvasEntry = memo(function CanvasEntry({ entry, field, section, index, se
         );
       })}
     </Part>
+    {attached(path)}
+    </div>
   );
 });
 
@@ -300,6 +313,7 @@ function sameSection(a: SectionProps, b: SectionProps): boolean {
 }
 
 const CanvasSection = memo(function CanvasSection({ section, values, compare, problems, device, selection, onSelect, pictureUrl }: SectionProps) {
+  const attached = useContext(Attached);
   const shown = values[section.switch.path] !== false;
   const picked = within(selection, section.id);
   const differs = (path: string) => compare !== undefined && compare[path] !== undefined && values[path] !== compare[path];
@@ -310,6 +324,7 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
   const drawn = (field: AppPageField) => drawnOn(field, device, section.fields);
   const extras = singles.filter((field) => field !== background && !drawn(field));
   const state = (field: AppPageField) => ({
+    path: field.path,
     label: field.label,
     selected: picked?.kind === 'field' && picked.path === field.path,
     changed: differs(field.path),
@@ -328,14 +343,15 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
       );
     }
     return (
-      <Part key={field.path} {...state(field)}>
-        <Words field={field} value={value} />
-      </Part>
+      <div key={field.path} className={styles.wordSlot}>
+        <Part {...state(field)}><Words field={field} value={value} /></Part>
+        {attached(field.path)}
+      </div>
     );
   };
   let bannerUsed = false;
   return (
-    <section className={`${styles.section} ${shown ? '' : styles.sectionHidden} ${picked?.kind === 'section' ? styles.sectionSelected : ''}`} aria-label={section.label}>
+    <section data-editor-layer={section.id} className={`${styles.section} ${shown ? '' : styles.sectionHidden} ${picked?.kind === 'section' ? styles.sectionSelected : ''}`} aria-label={section.label}>
       {onSelect ? (
         <button type="button" className={styles.pick} aria-label={`Section: ${section.label}`} aria-pressed={picked?.kind === 'section'} onClick={() => onSelect({ kind: 'section', section: section.id })} />
       ) : null}
@@ -371,7 +387,7 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
                 <Part {...state(background)} className={styles.bannerPicture}>
                   {url ? <img src={url} alt="" loading="lazy" /> : null}
                 </Part>
-                <div className={styles.bannerWords}>{inPlace.map(single)}</div>
+                <div className={styles.bannerWords}>{inPlace.map(single)}{attached(section.switch.path)}</div>
               </div>
             );
           }
@@ -387,6 +403,7 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
             </div>
           );
         })}
+        {!bannerUsed && attached(section.switch.path)}
         {extras.length ? (
           <div className={styles.extras}>
             <p className={styles.extrasTitle}>More in this section</p>
@@ -400,6 +417,7 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
                       <span className={styles.chipLabel}>{field.label}</span>
                       {url ? <img className={styles.extraPicture} src={url} alt="" loading="lazy" /> : <span className={styles.extraValue}>{field.format === 'html' ? short(wordsOf(value), 90) : short(value, 90) || '(empty)'}</span>}
                     </Part>
+                    {attached(field.path)}
                   </li>
                 );
               })}
@@ -418,13 +436,21 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
  * @param {PageCanvasProps} props - The page, the values to draw, and (in the builder) the part chosen.
  * @returns {JSX.Element} The canvas.
  */
-export function PageCanvas({ page, values, device, compare, problems = NO_PROBLEMS, selection = null, onSelect, onBlock, pictureUrl }: PageCanvasProps) {
+export function PageCanvas({ page, values, device, compare, problems = NO_PROBLEMS, selection: originalSelection = null, selectedBlock, onSelect, onBlock, onInsertBlock, pictureUrl }: PageCanvasProps) {
   if (page.wording_only) return <WordingCanvas page={page} values={values} problems={problems} compare={compare} device={device} onSelect={onSelect} />;
   const pageFields = page.page_fields ?? [];
   const pageChanged = compare !== undefined && pageFields.some((field) => values[field.path] !== compare[field.path]);
   const design = page.builder_layout ? designOf(page, values[DESIGN_PATH]) : null;
+  const selection = selectedBlock && design && findLayer(design.blocks, selectedBlock) ? null : originalSelection;
   const originals = new Map(page.sections.map(section => [section.id, section]));
   const inserted = new Map(design?.blocks.map(block => [block.id, block]));
+  const hosts = new Map(design?.blocks.flatMap(block => {
+    const path = design.rowSlots?.[block.id];
+    return path ? [[path,block] as const] : [];
+  }));
+  const attached = (path:string) => hosts.get(path)?.blocks?.map((block,index) =>
+    <ContentBlock key={block.id} block={block} index={index} selected={selectedBlock} select={onBlock}
+      insert={onInsertBlock} base={page.picture_base} />);
   const order = design?.order ?? Array.from(originals.keys());
   const placed = new Set(Object.values(design?.slots ?? {}));
   const original = (id: string) => {
@@ -452,13 +478,15 @@ export function PageCanvas({ page, values, device, compare, problems = NO_PROBLE
           ))}
         </Part>
       ) : null}
+      <Attached.Provider value={attached}>
       {order.map((id, index) => {
         if (design?.hidden.includes(id) || placed.has(id)) return null;
         const block = inserted.get(id);
-        return block ? <ContentBlock key={id} block={block} index={index} select={onBlock}
+        return block ? <ContentBlock key={id} block={block} index={index} selected={selectedBlock} select={onBlock} insert={onInsertBlock}
           slots={design?.slots} original={original} base={page.picture_base} /> : original(id);
       })}
 
+      </Attached.Provider>
       {order.length || pageFields.length ? null : <p className={styles.empty}>This page has nothing the Page manager can change.</p>}
     </div>
   );

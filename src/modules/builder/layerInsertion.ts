@@ -26,7 +26,11 @@ export function sectionBoundary(tree: InsertionTree, point: Placement): Placemen
   const id = Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === point.id) ?? point.id;
   const root = tree.blocks.find(block => block.id === id || findLayer(block.blocks ?? [], id));
   const row = root && tree.rowSlots?.[root.id] || (id.startsWith('sections/') ? id : '');
-  return { id: row ? row.split('/')[1]! : root?.id ?? id, side: point.side === 'before' ? 'before' : 'after' };
+  // A card follows its original section even after that section moves into a custom container.
+  const section = row ? row.split('/')[1]! : root?.id ?? id;
+  const box = row && Object.keys(tree.slots ?? {}).find(key => tree.slots?.[key] === section);
+  const host = box && tree.blocks.find(block => block.id === box || findLayer(block.blocks ?? [], box));
+  return { id: (host && host.id) || section, side: point.side === 'before' ? 'before' : 'after' };
 }
 
 /**
@@ -121,13 +125,13 @@ export function insertionChoices(tree: InsertionTree, originals: Record<string,s
     const name = label.length > 64 ? label.slice(0, 61) + '…' : label;
     result.push({point:{id,side:'before'}, text:'Above ' + name});
     if (!whole) {
-      if (original || node?.blocks || ['box','section','columns','grid','tabs','accordion'].includes(node?.type ?? '')) {
+      if ((original && !cards['sections/' + id + '/enabled']) || node?.blocks || ['box','section','columns','grid','tabs','accordion'].includes(node?.type ?? '')) {
         result.push({point:{id,side:'inside'}, text:'Inside ' + name});
       }
       if (original) {
         for (const [path, title] of Object.entries(cards)) {
           if (!path.startsWith('sections/' + id + '/')) continue;
-          result.push({point:{id:path,side:'inside'},text:'Inside ' + title});
+          result.push({point:{id:path,side:'inside'},text:(path.endsWith('/enabled') || /\/\d+$/.test(path) ? 'Inside ' : 'After ') + title});
           const wrapper = tree.blocks.find(layer => tree.rowSlots?.[layer.id] === path);
           for (const child of wrapper?.blocks ?? []) visit(child.id, child);
         }

@@ -69,7 +69,8 @@ export default function BuilderEntryPage() {
   const reviewing = approval?.key === key && !editing;
   const confirming = reviewing && approval.token === entry?.draft_token && Boolean(entry?.draft);
   const showLive = !editing && liveKey === key && Boolean(entry?.live_version);
-  const version = (showLive ? entry?.live_version : entry?.draft?.version) ?? entry?.live_version ?? 0;
+  const upcoming = entry?.scheduled?.[0];
+  const version = (showLive ? entry?.live_version : entry?.draft?.version) ?? (entry?.live_version || upcoming?.version || 0);
   const available = Boolean(!native && can('builder.view') && entry?.exists && !entry.in_bin && entry.content_type === 'blocks');
   const editorReady = available && editing && can('builder.edit') && Boolean(version);
   const document = useQuery({
@@ -112,7 +113,7 @@ export default function BuilderEntryPage() {
   const place = { back: builderPath, title: entry?.name, editing };
   if (!current && record.error) return <StudioMessage {...place}><ErrorState error={record.error} onRetry={() => void record.refetch()} /></StudioMessage>;
   if (!entry) return <StudioOpening {...place} />;
-  if (entry.in_bin) return <StudioMessage {...place} editing={false}><p>This page is in the bin. Restore it from Pages to open it again.</p></StudioMessage>;
+  if (entry.in_bin) return <StudioMessage {...place} editing={false}><p>This page is in Trash. Restore it from Pages to open it again.</p></StudioMessage>;
   const editPath = builderPath + '/' + encodeURIComponent(key) + '/edit';
   const failed = document.error ?? (editing ? catalogue.error : null);
   const retry = () => {
@@ -132,7 +133,7 @@ export default function BuilderEntryPage() {
   const live = entry.live_version > 0;
   const isDraft = Boolean(entry.draft) && entry.draft?.version === version;
   return <StudioView back={builderPath} title={entry.name}
-    status={entry.draft ? live ? 'Draft waiting' : 'Not published yet' : live ? 'Published' : 'Empty page'} tone={entry.draft ? 'unsaved' : live ? 'live' : 'quiet'}
+    status={entry.draft ? live ? 'Draft waiting' : 'Not published yet' : upcoming ? 'Scheduled' : live ? 'Published' : 'Empty page'} tone={entry.draft ? 'unsaved' : live ? 'live' : 'quiet'}
     versions={entry.draft && live ? { draft: isDraft, live: 'Published', choose: next => { if (!next) setApproval(null); setLiveKey(next ? null : key); } } : undefined}
     device={device} choose={setDevice}
     quick={live && entry.serve_from_builder && entry.public_url && <a className={studio.iconButton} href={entry.public_url} target="_blank" rel="noopener noreferrer"

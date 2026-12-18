@@ -1,5 +1,7 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Eye, EyeOff, Image, Link2, Pilcrow, Plus, Settings2, Type, type LucideIcon } from 'lucide-react';
+import { focusLayer, navigateLayers } from '../builder/layerKeys';
+import { cardDrag, CardOrder } from './cardOrder';
+import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight, GripVertical, Eye, EyeOff, Image, Link2, Pilcrow, Plus, Settings2, Type, type LucideIcon } from 'lucide-react';
 import type { AppPage, AppPageAnyField, AppPageListField, AppPageSection } from './api';
 import { wordsOf } from './listOps';
 import type { LocalBlock, LocalEntry } from './listOps';
@@ -36,6 +38,7 @@ function partIcon(field: AppPageAnyField): LucideIcon {
 }
 
 interface LayerEntryProps {
+  movable: boolean;
   onAdd?: (path: string) => void;
   children?: ReactNode;
   field: AppPageListField;
@@ -48,7 +51,8 @@ interface LayerEntryProps {
 }
 
 /** One entry of a list in the tree; drawn again only when it changes, so a long legal text stays quick. */
-const LayerEntry = memo(function LayerEntry({ field, section, entry, index, selected, problem, onSelect, onAdd, children }: LayerEntryProps) {
+const LayerEntry = memo(function LayerEntry({ movable, field, section, entry, index, selected, problem, onSelect, onAdd, children }: LayerEntryProps) {
+  const move = useContext(CardOrder);
   const name = useMemo(() => entryName(field, entry, index, wordsOf), [field, entry, index]);
   const row = useRef<HTMLButtonElement>(null);
   // An entry chosen on the canvas is brought into view here, even deep in a long legal text.
@@ -57,8 +61,9 @@ const LayerEntry = memo(function LayerEntry({ field, section, entry, index, sele
   }, [selected]);
   return (
     <li>
-      <div className={rows.row} data-on={selected} data-problem={problem}>
-        <button ref={row} data-entry-id={entry._id} data-entry-path={field.path} type="button" className={rows.name} title={name} aria-current={selected ? 'true' : undefined}
+      <div {...cardDrag(field.path,entry._id,movable ? move : undefined)} className={rows.row} data-on={selected} data-problem={problem}>
+        {movable && move && <span aria-hidden="true" className={rows.grip} title="Drag to move"><GripVertical size={15} /></span>}
+        <button ref={row} aria-keyshortcuts={movable && move ? 'Alt+ArrowUp Alt+ArrowDown' : undefined} data-entry-id={entry._id} data-entry-path={field.path} type="button" className={rows.name} title={name} aria-current={selected ? 'true' : undefined}
           onClick={() => onSelect({ kind: 'entry', section, path: field.path, id: entry._id })}>
           <span className={rows.words}><span>{name}</span></span>
           {problem ? <span className="visually-hidden"> (to fix)</span> : null}
@@ -73,6 +78,7 @@ const LayerEntry = memo(function LayerEntry({ field, section, entry, index, sele
 });
 
 interface LayerSectionProps {
+  focus?:(id:string)=>void;
   onAdd?: (path: string) => void;
   renderRow?: (path: string) => ReactNode;
   /** What else can be done with the section, at the end of its row. */
@@ -91,7 +97,7 @@ interface LayerSectionProps {
 const within = (selection: Selection | null, id: string): Selection | null => (selection && selection.kind !== 'page' && selection.section === id ? selection : null);
 
 function sameLayer(a: LayerSectionProps, b: LayerSectionProps): boolean {
-  if (a.tools !== b.tools || a.renderRow !== b.renderRow || a.onAdd !== b.onAdd || a.section !== b.section || a.open !== b.open || a.busy !== b.busy || a.problems !== b.problems || a.onSelect !== b.onSelect || a.onToggle !== b.onToggle || a.onOpen !== b.onOpen) return false;
+  if (a.focus !== b.focus || a.tools !== b.tools || a.renderRow !== b.renderRow || a.onAdd !== b.onAdd || a.section !== b.section || a.open !== b.open || a.busy !== b.busy || a.problems !== b.problems || a.onSelect !== b.onSelect || a.onToggle !== b.onToggle || a.onOpen !== b.onOpen) return false;
   if (within(a.selection, a.section.id) !== within(b.selection, b.section.id)) return false;
   return [a.section.switch.path, ...a.section.fields.map((field) => field.path)].every((path) => a.values[path] === b.values[path]);
 }
@@ -102,18 +108,19 @@ function sameLayer(a: LayerSectionProps, b: LayerSectionProps): boolean {
  * @param props - The section, its values and what choosing, hiding and opening it call.
  * @returns The row and its parts.
  */
-export const LayerSection = memo(function LayerSection({ section, tools, onAdd, renderRow, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
+export const LayerSection = memo(function LayerSection({ section, focus, tools, onAdd, renderRow, values, problems, selection, open, busy, onSelect, onToggle, onOpen }: LayerSectionProps) {
   const picked = within(selection, section.id);
   const shown = values[section.switch.path] !== false;
   const toFix = section.fields.reduce((count, field) => count + problemsUnder(problems, field.path).length, 0);
   const onRow = picked?.kind === 'section';
+  const added = open && section.switch?.path ? renderRow?.(section.switch.path) : null;
   return (
     <>
       <div className={rows.row} data-on={onRow} data-off={!shown}>
-        <button type="button" className={rows.caret} aria-expanded={open} aria-label={`Parts of ${section.label}`} disabled={!section.fields.length} onClick={() => onOpen(section.id, !open)}>
+        <button type="button" className={rows.caret} aria-expanded={open} aria-label={`Parts of ${section.label}`} disabled={!section.fields.length && !renderRow} onClick={() => onOpen(section.id, !open)}>
           <ChevronRight size={15} aria-hidden="true" />
         </button>
-        <button type="button" className={rows.name} title={section.label} aria-current={onRow ? 'true' : undefined} onClick={() => onSelect({ kind: 'section', section: section.id })}>
+        <button type="button" className={rows.name} data-layer-name="" onKeyDown={event=>focus && navigateLayers(event,focus)} onKeyUp={event=>focus && focusLayer(event,focus)} title={section.label} aria-current={onRow ? 'true' : undefined} onClick={() => onSelect({ kind: 'section', section: section.id })}>
           <SectionIcon size={16} aria-hidden="true" />
           <span className={rows.words}><span>{section.label}</span></span>
           {toFix ? (
@@ -138,7 +145,7 @@ export const LayerSection = memo(function LayerSection({ section, tools, onAdd, 
         </button>
         {tools}
       </div>
-      {open && section.fields.length ? (
+      {open && (section.fields.length || added) ? (
         <ul className={rows.list}>
           {section.fields.map((field) => {
             const list = values[field.path];
@@ -151,7 +158,7 @@ export const LayerSection = memo(function LayerSection({ section, tools, onAdd, 
                   </p>
                   <ul className={rows.list}>
                     {(list as (LocalEntry | LocalBlock)[]).map((entry, index) => (
-                      <LayerEntry key={entry._id} field={field} section={section.id} entry={entry} index={index} selected={picked?.kind === 'entry' && picked.id === entry._id} problem={bad.has(index)} onSelect={onSelect}
+                      <LayerEntry movable={!busy && !field.locked && !section.locked && !field.fixed && list.length > 1} key={entry._id} field={field} section={section.id} entry={entry} index={index} selected={picked?.kind === 'entry' && picked.id === entry._id} problem={bad.has(index)} onSelect={onSelect}
                         onAdd={!busy && !field.locked && !section.locked && field.of === 'object' && !field.fixed && !field.path.endsWith('/ctas') ? onAdd : undefined}>
                         {renderRow?.(field.path + '/' + index)}
                       </LayerEntry>
@@ -173,9 +180,11 @@ export const LayerSection = memo(function LayerSection({ section, tools, onAdd, 
                     {problem ? <span className="visually-hidden"> (to fix)</span> : null}
                   </button>
                 </div>
+                {renderRow?.(field.path)}
               </li>
             );
           })}
+          {added ? <li>{added}</li> : null}
         </ul>
       ) : null}
     </>

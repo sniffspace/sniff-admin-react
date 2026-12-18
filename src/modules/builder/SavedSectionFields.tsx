@@ -1,3 +1,4 @@
+import { BuilderLoading } from './BuilderLoading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui';
@@ -43,7 +44,7 @@ export function SavedSectionFields({ value, change, disabled = false }: Props) {
           ))}
         </select>
       </label>
-      {list.isPending && <p role="status">Loading saved sections…</p>}
+      {list.isPending && <BuilderLoading label="Loading saved sections…" collection />}
       {list.error && (
         <p role="alert">
           {list.error.message} <Button size="sm" variant="ghost" onClick={() => void list.refetch()}>Try again</Button>

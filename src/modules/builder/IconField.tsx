@@ -1,3 +1,4 @@
+import { BuilderLoading } from './BuilderLoading';
 import { useEffect, useRef, useState } from 'react';
 import { Shapes, type LucideIcon } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
@@ -77,7 +78,7 @@ export function IconField({ label, value, required, change }: Props) {
           <span className="visually-hidden">Search icons</span>
           <input type="search" placeholder="Search icons" maxLength={60} value={search} onChange={event => setSearch(event.target.value)} />
         </label>
-        {!icons ? <p role="status">Loading icons…</p> : shown.length ? <ul className={styles.grid}>
+        {!icons ? <BuilderLoading label="Loading icons…" collection /> : shown.length ? <ul className={styles.grid}>
           {shown.map(([name, icon]) => <li key={name}>
             <button type="button" aria-label={name} title={name} aria-pressed={name === value} onClick={() => choose(name)}>
               <Glyph icon={icon} size={22} /><small aria-hidden="true">{name}</small>

@@ -5,6 +5,7 @@ import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/ui';
 import { MediaGallery } from './MediaGallery';
 import { PICTURE_TYPES, pictureUrl, uploadPicture, type MediaPicture } from './pictures';
+import { PictureCrop } from './PictureCrop';
 import { UploadProgress } from './UploadProgress';
 import styles from './PictureField.module.css';
 
@@ -112,6 +113,7 @@ export function BuilderPictureField({ label, value, change, onRemove, fallbackLa
     <div className={styles.tools}>
       <Button size="sm" icon={<Upload size={15} aria-hidden="true" />} loading={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : hasPicture ? 'Replace' : 'Upload'}</Button>
       <Button size="sm" icon={<Images size={15} aria-hidden="true" />} disabled={busy} onClick={() => setOpen(true)}>Media library</Button>
+      <PictureCrop key={url} url={url} disabled={busy} apply={file=>void upload(file)} />
       <input ref={input} type="file" className="visually-hidden" tabIndex={-1} aria-label={action} accept={PICTURE_TYPES} disabled={busy}
         onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void upload(file); }} />
     </div>

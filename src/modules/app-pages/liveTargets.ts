@@ -4,6 +4,7 @@ import { wordsOf, type LocalList } from './listOps';
 import { cleanHtml } from './richHtml';
 
 export type LiveTarget = {
+  movable?: boolean;
   path: string; text: string; max: number; editable: boolean; field: string;
   index?: number; entryId?: string; duplicateLabel?: string; insertInRow?: boolean; key?: string; paragraph?: number; html?: string; kind?: 'picture' | 'row' | 'section' | 'video';
 };
@@ -22,7 +23,8 @@ export function liveTargets(page: AppPage, values: Values): LiveTarget[] {
       const canCopy = entryId && isList(field) && !field.fixed && Array.isArray(items)
         && (field.max == null || items.length < field.max);
       const insertInRow = entryId && isList(field) && field.of === 'object' && !field.fixed && !field.path.endsWith('/ctas');
-      targets.push({ ...(insertInRow ? { insertInRow:true } : {}), ...(canCopy ? { duplicateLabel: 'Duplicate ' + (field.entry || 'item').toLowerCase() } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
+      const movable = entryId && isList(field) && !field.fixed && Array.isArray(items) && items.length > 1;
+      targets.push({ ...(movable && {movable:true}), ...(insertInRow ? { insertInRow:true } : {}), ...(canCopy ? { duplicateLabel: 'Duplicate ' + (field.entry || 'item').toLowerCase() } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
         index,entryId,key,paragraph,kind,...(rich ? {html:cleanHtml(value)} : {})});
     };
     const value = items;

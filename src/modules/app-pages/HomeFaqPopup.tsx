@@ -1,3 +1,4 @@
+import { BuilderLoading } from '../builder/BuilderLoading';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/lib/http';
@@ -75,7 +76,7 @@ export function HomeFaqPopup({
                 <option value="home-host">Hosts</option>
               </select>
             </label>
-            {list.isLoading && <p role="status">Loading questions…</p>}
+            {list.isLoading && <BuilderLoading label="Loading questions…" collection />}
             {list.isError && <Button onClick={() => void list.refetch()}>Retry loading questions</Button>}
             {list.data?.rows.map((row) => (
               <Button
@@ -113,7 +114,7 @@ export function HomeFaqPopup({
             >
               Back to questions
             </Button>
-            {faq.isLoading && <p role="status">Loading question…</p>}
+            {faq.isLoading && <BuilderLoading label="Loading question…" />}
             {faq.isError && <Button onClick={() => void faq.refetch()}>Retry loading question</Button>}
             {current && (
               <form

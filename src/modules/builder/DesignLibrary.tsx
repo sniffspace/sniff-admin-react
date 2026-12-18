@@ -1,5 +1,8 @@
+import { BuilderLoading } from './BuilderLoading';
 import { parseLayout } from './layoutImport';
 import type { AppPage } from '../app-pages/api';
+import type { Placement } from './layerInsertion';
+import { useBlockDrag } from './useBlockDrag';
 import { InsertPosition, type Destination } from './InsertPosition';
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +36,7 @@ const LIBRARY_TABS = [
   ['blocks', 'Blocks', Plus], ['templates', 'Templates', LayoutTemplate], ['media', 'Media', Images], ['import', 'Import', FileUp], ['save', 'Save template', Bookmark],
 ] as const;
 type Props={/** Whole page layouts are offered only where a whole page is built, and first on a new one. */pageTemplates?:'first'|'listed';destination?:Destination;mode:LibraryMode;catalogue:Catalogue;initialName:string;canSave:boolean;onClose:()=>void;
-  onTry?:(layers:Layer[],name:string)=>void;onAdd:(kind:string)=>void;onInsert:(layers:Layer[],file?:LayoutFile)=>void;makeFile:()=>LayoutFile;pageKey?:string;originalPage?:AppPage;onRestore?:(file:LayoutFile)=>void};
+  onTry?:(layers:Layer[],name:string)=>void;onAdd:(kind:string, point?:Placement)=>void;onInsert:(layers:Layer[],file?:LayoutFile)=>void;makeFile:()=>LayoutFile;pageKey?:string;originalPage?:AppPage;onRestore?:(file:LayoutFile)=>void};
 
 /** Returns the full set of nested template blocks for validation and preview. */
 const flatten = (nodes: Layer[]): Layer[] => nodes.flatMap(node => [node, ...flatten(node.blocks ?? [])]);
@@ -183,9 +186,30 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
       <Button variant="primary" disabled={!savedKey || busy} onClick={() => void previewPublished(true)}>Preview linked section</Button>
       <Button disabled={!savedKey || busy} onClick={() => void previewPublished()}>Preview copy on canvas</Button>
     </div>
-    {busy && <p role="status">Loading published section…</p>}
+    {busy && <BuilderLoading label="Loading published section…" />}
   </>;
 
+  /**
+   * Uses an explicit drop target in preference to the last selected insertion point.
+   *
+   * @param type - Chosen catalogue entry.
+   * @param point - Optional destination on the canvas.
+   * @returns Nothing.
+   */
+  const insertBlock = (type: string, point?: Placement) => {
+    if (busy) return;
+    if (copyFor && type === 'saved_section') {
+      if (point) destination?.choose(point);
+      setReturnTile(type);
+      setSavedKey('');
+      setError('');
+      return;
+    }
+    if (point) onAdd(type, point);
+    else onAdd(type);
+    onClose();
+  };
+  const drag = useBlockDrag(destination, catalogue, insertBlock, setError);
   const blocks = <>
     <label className={styles.search}>
       <Search size={17} aria-hidden="true" />
@@ -193,16 +217,15 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
     </label>
     {position}
     {problem}
+    {destination && <p className={styles.hint}>Drag a block onto the page or choose a position and select a block.</p>}
     {matchesByType.length === 0 && <p role="status">No blocks match. Try a different search.</p>}
     {groupBlocks(matchesByType).map(group => <section key={group.name} className={styles.group} aria-label={group.name}>
       <h3>{group.name}</h3>
       <div className={styles.blocks}>{group.blocks.map(([type, spec]) => {
         const Icon = blockIcon(type);
-        return <button type="button" key={type} ref={returnTile === type ? focusTarget : undefined} className={styles.block} onClick={() => {
-          if (copyFor && type === 'saved_section') { setReturnTile(type); setSavedKey(''); setError(''); return; }
-          onAdd(type);
-          onClose();
-        }}>
+        return <button type="button" key={type} ref={returnTile === type ? focusTarget : undefined} className={styles.block}
+          disabled={busy} draggable={Boolean(destination) && !busy}
+          onDragStart={event => drag.start(event, type)} onDragEnd={drag.end} onClick={() => insertBlock(type)}>
           <Icon size={22} strokeWidth={1.75} aria-hidden="true" /><span>{spec.label}</span>
         </button>;
       })}</div>
@@ -263,7 +286,7 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
       <div className={styles.lists}>
         <section aria-label="Ready-made templates">
           <h3>Ready-made templates</h3>
-          {builtins.isLoading && <p role="status">Loading templates…</p>}
+          {builtins.isLoading && <BuilderLoading label="Loading templates…" collection />}
           {builtins.error && <div className={styles.empty}><span role="alert">{builtins.error.message}</span><Button size="sm" onClick={() => void builtins.refetch()}>Try again</Button></div>}
           {builtins.isSuccess && !visibleLayouts.length && <div className={styles.empty}>
             <span role="status">{matchingLayouts.length ? 'Matching templates are in another category.' : 'No ready-made templates match this search.'}</span>
@@ -289,7 +312,7 @@ export function DesignLibrary({pageTemplates,destination,mode,catalogue,initialN
         <section aria-label="Saved templates">
           <h3>Saved templates</h3>
           {library.error ? <p role="alert">{library.error.message}</p>
-            : library.isLoading ? <p role="status">Loading saved templates…</p> : <>
+            : library.isLoading ? <BuilderLoading label="Loading saved templates…" collection /> : <>
               {!library.data?.rows.length && <p>{search ? 'No saved templates match.' : 'Templates you save appear here, ready for any page.'}</p>}
               {Boolean(library.data?.rows.length) && <div className={styles.tiles}>{library.data?.rows.map(row => {
                 const version = row.draft_version || row.live_version;

@@ -127,7 +127,7 @@ it('keeps a binned page out of the editor even at a direct edit address', async 
   const versions = vi.spyOn(builderApi, 'version');
   const catalogue = vi.spyOn(builderApi, 'catalogue');
   open('/old/edit');
-  expect(await screen.findByText(/in the bin/)).toBeVisible();
+  expect(await screen.findByText(/in Trash/)).toBeVisible();
   expect(versions).not.toHaveBeenCalled();
   expect(catalogue).not.toHaveBeenCalled();
   expect(screen.getByRole('link', { name: 'Back to pages' })).toHaveAttribute('href', '/marketing/pages');

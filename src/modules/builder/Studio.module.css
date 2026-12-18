@@ -156,11 +156,11 @@
 .problem { margin: 0; color: var(--badge-text-danger); overflow-wrap: anywhere; }
 .linkRow { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); color: var(--color-text-link); font-weight: var(--fw-medium); }
 .versions { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.versions li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--admin-border); }
-.versions li > div { display: grid; justify-items: start; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.versions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--admin-border); }
+.versions li > div { flex: 1 1 100%; display: grid; justify-items: start; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .versions strong { color: var(--color-text-heading); font-weight: var(--fw-semibold); }
 .versions small { color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.5; }
-.versions button { flex: none; min-height: 34px; padding: 0 var(--space-3); border: 1px solid var(--admin-control-edge); border-radius: var(--radius-sm); background: var(--color-bg-surface); color: var(--color-text-link); font: inherit; font-weight: var(--fw-medium); cursor: pointer; }
+.versions button { flex: 1 0 auto; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--admin-control-edge); border-radius: var(--radius-sm); background: var(--color-bg-surface); color: var(--color-text-link); font: inherit; font-weight: var(--fw-medium); cursor: pointer; }
 .versions button:hover:not(:disabled) { background: var(--color-bg-hover); }
 .versions button:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: 1px; }
 .versions button:disabled { opacity: .5; cursor: not-allowed; }

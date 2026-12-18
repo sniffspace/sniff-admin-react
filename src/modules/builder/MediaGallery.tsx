@@ -1,3 +1,4 @@
+import { BuilderLoading } from './BuilderLoading';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Upload } from 'lucide-react';
@@ -174,7 +175,7 @@ export function MediaGallery({ choose, chooseMany, room = Infinity }: Props) {
         <Button disabled={list.isFetching} onClick={() => void list.refetch()}>Retry</Button>
       </div>}
       {!selected && (list.isPending || input.trim() !== search ? (
-        <p role="status">Loading pictures…</p>
+        <BuilderLoading label="Loading pictures…" collection />
       ) : (
         <>
           {!list.error && !list.data?.rows.length && <div className={styles.mediaFeedback}>

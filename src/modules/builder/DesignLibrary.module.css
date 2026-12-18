@@ -160,3 +160,20 @@
 .keep input { grid-row: 1 / span 2; margin-top: 2px; }
 .keep strong { color: var(--color-text-heading); font-weight: var(--fw-semibold); }
 .keep small { color: var(--color-text-secondary); font-size: var(--fs-xs); }
+
+.block[draggable='true'] { cursor: grab; }
+.block[draggable='true']:active { cursor: grabbing; }
+.library .hint { color: var(--color-text-secondary); font-size: var(--fs-sm); }
+:global([data-builder-canvas][data-adding-block]) iframe { pointer-events: none; }
+.dropGuide {
+  position: fixed;
+  pointer-events: none;
+  z-index: 20;
+  background: var(--color-text-link);
+  border-radius: var(--radius-pill);
+}
+.dropGuide[data-side='inside'] {
+  background: transparent;
+  border: 3px solid var(--color-text-link);
+  border-radius: var(--radius-md);
+}

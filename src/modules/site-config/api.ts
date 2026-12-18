@@ -18,11 +18,16 @@ export interface SiteSetting {
 
 export interface SiteSettings {
   rows: SiteSetting[];
+  groups: string[];
+  total: number;
+  available: number;
 }
 
 export const settingsKey = ['site-config'] as const;
 export const siteConfigApi = {
-  read: (signal: AbortSignal) => http.get<SiteSettings>('/site-config', { signal }),
+  read: (signal: AbortSignal, search = '', category = '') => http.get<SiteSettings>('/site-config', {
+    signal, params: { search: search || undefined, category: category || undefined },
+  }),
   update: (setting: SiteSetting, value: string) => http.put<{ setting: SiteSetting; related?: SiteSetting }>(
     `/site-config/${encodeURIComponent(setting.key)}`, { value, revision: setting.revision },
   ),

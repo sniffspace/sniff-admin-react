@@ -29,6 +29,7 @@ interface Props {
 export function VersionHistory({ kind, pageKey, entry, canEdit, sharedPart }: Props) {
   const refresh = useRefreshVersions();
   const [page, setPage] = useState(1);
+  const [preview, setPreview] = useState<number | null>(null);
   const [chosen, setChosen] = useState(0);
   const history = useQuery({ queryKey: ['builder-history', kind, pageKey, page], queryFn: ({ signal }) => builderApi.history(kind, pageKey, page, signal) });
   const restore = useMutation({
@@ -45,8 +46,10 @@ export function VersionHistory({ kind, pageKey, entry, canEdit, sharedPart }: Pr
   const published = history.data.rows.filter(row => row.state === 'published');
   const more = history.data.total > page * 25;
   return <div className={styles.details}>
+    {history.data.total > 0 && <RevisionHistory key={pageKey + ':' + page + ':' + preview} focusVersion={preview}
+      initialPage={page} onDismiss={() => setPreview(null)} kind={kind} pageKey={pageKey} name={entry.name} src={entry.editor_frame_url} sharedPart={sharedPart} />}
     {published.length ? <StudioVersions busy={restore.isPending} lines={published.map(row => ({
-      version: row.version, name: 'Version ' + row.version, live: row.is_live,
+      preview: () => setPreview(row.version), version: row.version, name: 'Version ' + row.version, live: row.is_live,
       detail: <>Published <Timestamp wall value={row.published_date ?? row.updated_date} /></>,
       restore: canEdit && !row.is_live ? () => setChosen(row.version) : undefined,
     }))} /> : <p>{page > 1 || more ? 'No published versions here.' : 'Nothing has been published yet. Each version appears here once visitors can see it.'}</p>}
@@ -54,7 +57,6 @@ export function VersionHistory({ kind, pageKey, entry, canEdit, sharedPart }: Pr
       <Button size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Newer</Button>
       <Button size="sm" disabled={!more} onClick={() => setPage(page + 1)}>Older</Button>
     </div>}
-    {history.data.total > 0 && <RevisionHistory kind={kind} pageKey={pageKey} name={entry.name} src={entry.editor_frame_url} sharedPart={sharedPart} />}
     <ConfirmDialog open={chosen > 0} title={`Restore version ${chosen}?`} confirmLabel="Restore as draft" busy={restore.isPending}
       message={entry.draft ? `This replaces your open draft, version ${entry.draft.version}. What visitors see does not change until you publish it.`
         : 'This makes a new draft. What visitors see does not change until you publish it.'}

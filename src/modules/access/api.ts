@@ -68,7 +68,10 @@ interface Candidates {
 }
 
 export const accessApi = {
-  roles: (signal?: AbortSignal) => http.get<{ rows: RoleSummary[]; catalogue: CatalogueEntry[] }>('/roles', { signal }),
+  roles: (signal?: AbortSignal, search = '') =>
+    http.get<{ rows: RoleSummary[]; catalogue: CatalogueEntry[]; total: number; available: number }>(
+      '/roles', { signal, params: search ? { search } : undefined },
+    ),
   role: (id: Id, signal?: AbortSignal) => http.get<{ role: RoleSummary; catalogue: CatalogueEntry[] }>(`/roles/${id}`, { signal }),
   createRole: (body: { name: string; permissions: Permission[] }) => http.post<{ role: RoleSummary }>('/roles', body),
   updateRole: (id: Id, body: RoleSave) => http.put<{ role: RoleSummary }>(`/roles/${id}`, body),

@@ -1,5 +1,11 @@
+import { BuilderLoading } from '../builder/BuilderLoading';
 import {endOfPage, insertLayers, panelTypes, type Placement} from '../builder/layerInsertion';
-import {useCallback,useEffect,useMemo,useState,type DragEvent,type MouseEvent,type ReactNode} from 'react';
+import { CardOrder, movedCards } from './cardOrder';
+import { focusLayer, navigateLayers } from '../builder/layerKeys';
+import { copyLayer, readLayer } from '../builder/layerClipboard';
+import { useEditorShortcuts } from '../builder/useEditorShortcuts';
+import { toast } from '@/hooks/useToast';
+import {useCallback,useEffect,useImperativeHandle,useMemo,useRef,useState,type DragEvent,type MouseEvent,type ReactNode} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {ChevronRight, Eye, EyeOff, GripVertical, Plus, Trash2, RotateCcw} from 'lucide-react';
 import {EditorPopover as Modal} from '../builder/EditorPopover';
@@ -12,13 +18,15 @@ import {BlockFields} from '../builder/BlockFields';
 import {InspectorTabs} from '../builder/InspectorTabs';
 import {DesignLibrary,type LibraryMode} from '../builder/DesignLibrary';
 import { SavedSectionFields } from '../builder/SavedSectionFields';
+import { layerPath } from '../builder/layerPath';
+import { LayerPath } from '../builder/LayerLocation';
 import { LayerTreeHeader } from '../builder/LayerTreeHeader';
 import { blockChoices } from '../builder/blockChoices';
 import { originalChoices } from './originalChoices';
 import { RenameLayer } from '../builder/RenameLayer';
 import {LayerActions,MoreActions,type MenuPoint} from '../builder/LayerActions';
 import {editLayer,findLayer,hiddenEverywhere,parentLayer,moveLayer,showLayer,type Layer} from '../builder/layers';
-import {relocateLayer} from '../builder/relocate';
+import { dropLayer, type DropSide } from '../builder/relocate';
 import {LayerSection,PageSettingsRow,type LayersPanelProps} from './SectionNav';
 import {materialiseLayer,convertOriginal,DESIGN_PATH,designOf,exportDesign,layerName,makeLayer,placeOriginal,portableSection,type Design} from './nativeDesign';
 import {entryName,isList,type Selection,type Value,type Values} from './pageParts';
@@ -31,23 +39,31 @@ import studio from '../builder/Studio.module.css';
 const ContentIcon = blockIcon('rich_text');
 
 export type CanvasAction={path:string;action:string;x:number;y:number;serial:number};
-interface Props extends LayersPanelProps {brochures?:React.ReactNode;onReplace?:(fields:Values)=>void;previewing?:boolean;onChange:(path:string,value:Value)=>void;openEditor:(part:Selection)=>void;canSave:boolean;canManageMedia?:boolean;onTry:(design:Design,name:string,id:string)=>void;canvasAction?:CanvasAction;onChooseStructure:(point:Placement)=>void;onReveal?:(id:string)=>void;requestedLibrary:{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null;canvasBlock:string;onCanvasHandled:()=>void}
+interface Props extends LayersPanelProps {
+  shortcuts?: {ref:React.Ref<(key:string,shift:boolean)=>void>;disabled:boolean;save:()=>void;undo:()=>void;redo:()=>void};
+  layerState?:[string, (id:string) => void];brochures?:React.ReactNode;onReplace?:(fields:Values)=>void;previewing?:boolean;onChange:(path:string,value:Value)=>void;openEditor:(part:Selection)=>void;canSave:boolean;canManageMedia?:boolean;onTry:(design:Design,name:string,id:string)=>void;canvasAction?:CanvasAction;onChooseStructure:(point:Placement)=>void;onReveal?:(id:string)=>void;requestedLibrary:{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null;canvasBlock:string;onCanvasHandled:()=>void}
 
 /** Edits original page sections and newly inserted blocks in one ordered layer tree. */
-export function NativeDesigner({brochures,onReplace,previewing,page,values,problems,selection,busy,onSelect,onToggle,onChange,openEditor,canSave,canManageMedia=false,onTry,canvasAction,onChooseStructure,onReveal,requestedLibrary,canvasBlock,onCanvasHandled}:Props){
+export function NativeDesigner({shortcuts,layerState,brochures,onReplace,previewing,page,values,problems,selection,busy,onSelect,onToggle,onChange,openEditor,canSave,canManageMedia=false,onTry,canvasAction,onChooseStructure,onReveal,requestedLibrary,canvasBlock,onCanvasHandled}:Props){
   const design=useMemo(()=>designOf(page,values[DESIGN_PATH]),[page,values]);
   const [library,setLibrary]=useState<LibraryMode|null>(null);
   const [position, setPosition] = useState<Placement | null>(null);
+  const localLayer = useState('');
+  const [active, setActive] = layerState ?? localLayer;
+  const dragging = useRef('');
+  const [dropMark, setDropMark] = useState<{ id: string; side: DropSide } | null>(null);
   useEffect(() => {
     if (!requestedLibrary) return;
     setOnly('');
     setPosition(requestedLibrary.append ? endOfPage : null);
-    if (requestedLibrary.target) setActive(requestedLibrary.target);
+    if (requestedLibrary.target?.startsWith('sections/')) {
+      setPosition({id:requestedLibrary.target,side:'inside'});
+      setActive(requestedLibrary.target.split('/')[1]!);
+    } else if (requestedLibrary.target) setActive(requestedLibrary.target);
     else if (requestedLibrary.append) setActive('');
     setDialog(null);
     setLibrary(requestedLibrary.mode);
-  }, [requestedLibrary]);
-  const [active,setActive]=useState('');
+  }, [requestedLibrary, setActive]);
   const [only,setOnly]=useState('');
   const [rowContext,setRowContext]=useState<{part:Selection;index:number}|null>(null);
   const [handled,setHandled]=useState(-1);
@@ -55,15 +71,15 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
   const [dialog,setDialog]=useState<'edit'|'rename'|'place'|null>(null);
   const [name,setName]=useState('');
   const [expanded,setExpanded]=useState<Set<string>>(new Set());
-  const catalogue=useQuery({queryKey:['builder-catalogue'],queryFn:({signal})=>builderApi.catalogue(signal),enabled:Boolean(library || dialog==='edit'),staleTime:300000});
+  const catalogue=useQuery({queryKey:['builder-catalogue'],queryFn:({signal})=>builderApi.catalogue(signal),enabled:Boolean(active || library || dialog==='edit'),staleTime:300000});
   const specs=catalogue.data??{};
   const node=findLayer(design.blocks,active);
   const original=page.sections.find(s=>s.id===active);
   const title=design.names[active] || original?.label || (node?layerName(node):page.name);
   const chosen=selection && selection.kind!=='page'?selection.section:'';
   const toggle=useCallback((id:string,open:boolean)=>setExpanded(old=>{const next=new Set(old);if(open)next.add(id);else next.delete(id);return next;}),[]);
-  useEffect(()=>{if(chosen){toggle(chosen,true);setActive(chosen);}},[chosen,toggle]);
-  useEffect(()=>{if(canvasBlock && findLayer(design.blocks,canvasBlock)){setActive(canvasBlock);setDialog('edit');onCanvasHandled();}},[canvasBlock,design.blocks,onCanvasHandled]);
+  useEffect(()=>{if(chosen){toggle(chosen,true);setActive(chosen);}},[chosen,toggle,setActive]);
+  useEffect(()=>{if(canvasBlock && findLayer(design.blocks,canvasBlock)){setActive(canvasBlock);setDialog('edit');onCanvasHandled();}},[canvasBlock,design.blocks,onCanvasHandled,setActive]);
   const save=(next:Design)=>{
     if (!next.slots && !next.rowSlots) { onChange(DESIGN_PATH, JSON.stringify(next)); return; }
     if (next.rowSlots) {
@@ -100,28 +116,50 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     if(destination){toggle(destination,true);const box=Object.keys(next.slots??{}).find(key=>next.slots?.[key]===id);if(box)toggle(box,true);}
     setActive(id);setDialog(null);
   };
-  const insertDesign=(sections:Layer[],after=active)=>{
-    const parentRoot=design.blocks.find(n=>n.id===after || findLayer(n.blocks??[],after));
-    const at=design.order.indexOf(parentRoot?.id??after);
-    const order=design.order.slice();order.splice(at<0?order.length:at+1,0,...sections.map(n=>n.id));
-    return {...design,order,blocks:[...design.blocks,...sections]};
+  /**
+   * Inserts page-level sections relative to the visible host of the selected item.
+   *
+   * @param sections Sections to add in display order.
+   * @param after Selected layer, original section or card.
+   * @returns The updated page design.
+   */
+  const insertDesign = (sections: Layer[], after = active) =>
+    insertLayers(design, sections, { id: after, side: 'after' }, true);
+
+  /**
+   * Saves copies next to their source and selects the first copy.
+   *
+   * @param sections Copies to add.
+   * @returns Nothing.
+   */
+  const addSections = (sections: Layer[]) => {
+    save(insertDesign(sections));
+    setActive(sections[0]?.id ?? '');
+    if (sections[0]) toggle(sections[0].id, true);
   };
-  const addSections=(sections:Layer[],after=active)=>{
-    save(insertDesign(sections,after));setActive(sections[0]?.id??'');
-    if(sections[0])toggle(sections[0].id,true);
-  };
-  const point: Placement = position ?? { id: active, side: node?.blocks || (node && specs[node.type]?.holds) ? 'inside' : 'after' };
   const cards = useMemo(() => {
     const labels:Record<string,string> = {};
-    for (const section of page.sections) for (const field of section.fields) {
-      const entries = values[field.path];
-      if (section.locked || field.locked || !isList(field) || field.of !== 'object' || field.fixed || field.path.endsWith('/ctas') || !Array.isArray(entries)) continue;
-      entries.forEach((entry,index) => {
-        if (typeof entry !== 'string') labels[field.path+'/'+index] = entryName(field,entry,index,wordsOf).replace(': ', ' · ');
-      });
+    for (const section of page.sections) {
+      if (section.locked) continue;
+      if (section.switch?.path) labels[section.switch.path] = section.label;
+      for (const field of section.fields) {
+        if ((section.type === 'hero_section' || section.id === 'hero_section') && !field.locked && field.kind === 'text' &&
+            /^sections\/[^/]+\/data\/(title|kicker|description|mobile_description|desktop_description)$/.test(field.path)) {
+          labels[field.path] = section.label + ' · ' + field.label;
+        }
+        const entries = values[field.path];
+        if (section.locked || field.locked || !isList(field) || field.of !== 'object' || field.fixed || field.path.endsWith('/ctas') || !Array.isArray(entries)) continue;
+        entries.forEach((entry,index) => {
+          if (typeof entry !== 'string') labels[field.path+'/'+index] = entryName(field,entry,index,wordsOf).replace(': ', ' · ');
+        });
+      }
     }
     return labels;
   },[page.sections,values]);
+  const anchor = original?.switch?.path;
+  const insideOriginal = anchor && cards[anchor] ? anchor : '';
+  const point: Placement = position ?? (insideOriginal ? {id:insideOriginal,side:'inside'}
+    : { id: active, side: node?.blocks || (node && specs[node.type]?.holds) ? 'inside' : 'after' });
   const rowHosts = new Map(design.blocks.flatMap(layer => {
     const path = design.rowSlots?.[layer.id];
     return path ? [[path,layer] as const] : [];
@@ -131,13 +169,13 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     originals: Object.fromEntries(page.sections.map(section => [section.id, section.label])),
   };
   const insertTemplate = (sections: Layer[]) => insertLayers(design, sections, point, true);
-  const addBlock = (type: string) => {
+  const addBlock = (type: string, target = point) => {
     if (busy || previewing) return;
-    if (type === 'section') { onChooseStructure(point); return; }
+    if (type === 'section') { onChooseStructure(target); return; }
     const block = makeLayer(type, Boolean(specs[type]?.holds));
-    if (point.id.startsWith('sections/') && !cards[point.id]) return;
-    const next = insertLayers(design, [block], point, Boolean(specs[type]?.top));
-    if (point.id.startsWith('sections/')) toggle(point.id.split('/')[1]!,true);
+    if (target.id.startsWith('sections/') && !cards[target.id]) return;
+    const next = insertLayers(design, [block], target, Boolean(specs[type]?.top));
+    if (target.id.startsWith('sections/')) toggle(target.id.split('/')[1]!,true);
     save(next);
     const parent = parentLayer(next.blocks, block.id);
     if (parent) toggle(parent.id, true);
@@ -152,18 +190,101 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     const to=roots.indexOf(id)+distance;const other=roots[to];if(!other)return;
     const order=design.order.slice();const from=order.indexOf(id);order.splice(from,1);order.splice(design.order.indexOf(other),0,id);save({...design,order});
   };
-  const drag=(e:DragEvent,id:string)=>{e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-sniff-layer',id);};
-  const drop=(e:DragEvent,id:string)=>{
-    const from=e.dataTransfer.getData('application/x-sniff-layer');if(!from||from===id)return;
-    e.preventDefault();e.stopPropagation();
-    if(page.sections.some(section=>section.id===from) && destinations.some(item=>item.id===id)){place(from,id);return;}
-    if(design.order.includes(from)&&design.order.includes(id)){move(from,roots.indexOf(id)-roots.indexOf(from));return;}
-    const target=findLayer(design.blocks,id);const source=findLayer(design.blocks,from);
-    if(!target || !source || design.order.includes(from))return;
-    const receiver=Array.isArray(target.blocks)?target:parentLayer(design.blocks,id);if(!receiver)return;
-    const where=receiver===target?(receiver.blocks?.length??0):(receiver.blocks?.findIndex(n=>n.id===target.id)??0);
-    const next=relocateLayer({sections:design.blocks},from,receiver.id,where,kind=>Boolean(specs[kind]?.holds || ['section','columns','box','grid','accordion','tabs'].includes(kind)));
-    save({...design,blocks:next.sections});toggle(receiver.id,true);
+  /**
+   * Starts a move from the selected row.
+   *
+   * @param event Drag start on a layer.
+   * @param id Source layer ID.
+   * @returns Nothing.
+   */
+  const drag = (event: DragEvent, id: string) => {
+    event.stopPropagation();
+    dragging.current = id;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-sniff-layer', id);
+  };
+  /**
+   * Clears the source and marker after a move or cancellation.
+   *
+   * @returns Nothing.
+   */
+  const finishDrag = () => {
+    dragging.current = '';
+    setDropMark(null);
+  };
+  /**
+   * Checks whether a layer accepts children.
+   *
+   * @param type Layer type.
+   * @returns Whether the layer is a container.
+   */
+  const holds = (type: string) => Boolean(specs[type]?.holds || ['section', 'columns', 'box', 'grid', 'accordion', 'tabs'].includes(type));
+
+  /**
+   * Uses the visible row, excluding its expanded descendants, for both the guide and the saved drop.
+   *
+   * @param event - Drag over or drop on a layer.
+   * @param id - Target layer or original section.
+   * @returns The permitted side, or null for an invalid destination.
+   */
+  const sideAt = (event: DragEvent, id: string): DropSide | null => {
+    const from = dragging.current;
+    if (!from || busy || previewing || from === id) return null;
+    const box = event.currentTarget.firstElementChild?.getBoundingClientRect();
+    const at = box?.height ? (event.clientY - box.top) / box.height : 0.5;
+    const edge = at < 0.5 ? 'before' : 'after';
+    const centre = at > 0.25 && at < 0.75;
+    if (design.order.includes(from)) {
+      if (centre && page.sections.some(s => s.id === from) && destinations.some(item => item.id === id)) return 'inside';
+      return roots.includes(id) && roots.includes(from) ? edge : null;
+    }
+    const source = findLayer(design.blocks, from);
+    const target = findLayer(design.blocks, id);
+    if (!target || !source || findLayer(source.blocks ?? [], id)) return null;
+    if (holds(target.type) && (centre || !parentLayer(design.blocks, id))) return 'inside';
+    return parentLayer(design.blocks, id) ? edge : null;
+  };
+  /**
+   * Shows the destination that the drop will use.
+   *
+   * @param event Pointer over the visible row.
+   * @param id Destination layer ID.
+   * @returns Nothing.
+   */
+  const dragOver = (event: DragEvent, id: string) => {
+    event.stopPropagation();
+    const side = sideAt(event, id);
+    if (side) event.preventDefault();
+    if (dropMark?.id !== id || dropMark.side !== side) setDropMark(side ? { id, side } : null);
+  };
+  /**
+   * Applies a valid move once at the indicated edge or inside a container.
+   *
+   * @param event Drop on the visible row.
+   * @param id Destination layer ID.
+   * @returns Nothing.
+   */
+  const drop = (event: DragEvent, id: string) => {
+    // Even a cancelled drop must not bubble to the parent and append the child there.
+    event.preventDefault();
+    event.stopPropagation();
+    const from = dragging.current;
+    const side = sideAt(event, id);
+    finishDrag();
+    if (!side) return;
+    if (design.order.includes(from)) {
+      if (side === 'inside') { place(from, id); return; }
+      const order = design.order.filter(key => key !== from);
+      order.splice(order.indexOf(id) + Number(side === 'after'), 0, from);
+      if (order.some((key, index) => key !== design.order[index])) save({ ...design, order });
+    } else {
+      const next = dropLayer({ sections: design.blocks }, from, id, side, holds);
+      if (next.sections === design.blocks) return;
+      save({ ...design, blocks: next.sections });
+      if (side === 'inside') toggle(id, true);
+    }
+    setActive(from);
+    onReveal?.(from);
   };
   const dup=()=>{
     if(original){const section=portableSection(original,values,design.hiddenFields);section.advanced={label:title+' copy'};if(design.styles[active])section.style=design.styles[active];addSections([section]);return;}
@@ -178,6 +299,37 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     else if(node){const { [active]:removed,...names}=design.names;void removed;save({...design,names,order:design.order.filter(id=>id!==active),blocks:editLayer({sections:design.blocks},active,()=>null).sections});}
     setActive('');setDialog(null);
   };
+  const keepCopy = () => {
+    const copy = node ? materialiseLayer(page, values, design, node)
+      : original && !original.locked ? portableSection(original, values, design.hiddenFields) : null;
+    if (!copy) return false;
+    if (!copyLayer(copy)) { toast.error('Not copied', 'This browser is blocking storage.'); return false; }
+    toast.success('Copied', title);
+    return true;
+  };
+  const press = useEditorShortcuts({
+    disabled: busy || Boolean(previewing || library || menu || shortcuts?.disabled),
+    save: () => shortcuts?.save(), undo: () => shortcuts?.undo(), redo: () => shortcuts?.redo(),
+    layer: {
+      copy: keepCopy,
+      cut: () => { if (keepCopy()) remove(); },
+      duplicate: () => { if (!original?.locked) dup(); },
+      remove: () => { if (node || (original && !original.locked)) remove(); },
+      paste: () => {
+        const copy = readLayer(specs);
+        if (!copy) { toast.error('Nothing to paste', 'Copy a section or block first.'); return; }
+        const whole = copy.type === 'section' || copy.type === 'saved_section' || Boolean(specs[copy.type]?.top);
+        const at: Placement = !whole && insideOriginal ? {id:insideOriginal,side:'inside'}
+          : {id:active,side:!whole && node && holds(node.type) ? 'inside' : 'after'};
+        save(insertLayers(design,[copy],at,whole));
+        if (active && at.side === 'inside') toggle(active,true);
+        setActive(copy.id);
+        setDialog(null);
+        onReveal?.(copy.id);
+      },
+    },
+  });
+  useImperativeHandle(shortcuts?.ref, () => press, [press]);
   const edit=()=>{if(original)openEditor({kind:'section',section:original.id});else setDialog('edit');};
   const rowAt=rowContext && rowContext.part.kind==='entry'?rowContext.part:null;
   const rowField=rowAt?page.sections.find(s=>s.id===rowAt.section)?.fields.find(f=>f.path===rowAt.path):undefined;
@@ -243,14 +395,19 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
       }
     }
     setRowContext(null);setActive(id);
-    if(action==='edit'){if(native)openEditor(field?{kind:'field',section:id,path:field.path}:{kind:'section',section:id});else setDialog('edit');}
+    if (action === 'insert' && native && !native.locked && native.switch?.path) {
+      setPosition({id:cards[path] ? path : native.switch.path,side:'inside'});
+      setDialog(null);
+      setOnly('');
+      setLibrary('blocks');
+    } else if(action==='edit'){if(native)openEditor(field?{kind:'field',section:id,path:field.path}:{kind:'section',section:id});else setDialog('edit');}
     else if (action === 'menu') {
       const target = native && !native.locked && field && !field.locked && (!isList(field) || field.of === 'text')
         ? { label: field.label, part: { kind: 'field' as const, section: id, path: field.path } }
         : undefined;
       setMenu({ id, x, y, target });
     }
-  },[canvasAction,handled,page.sections,values,openEditor,rowCommand,cards]);
+  },[canvasAction,handled,setActive,page.sections,values,openEditor,rowCommand,cards]);
   const renameLayer = (id:string,label:string) => {setActive(id);setName(label);setDialog('rename');};
   /** Opens the menu for the list entry under the pointer, or for the part itself. */
   const contextMenu = (event: MouseEvent, id: string, source?: AppPageSection) => {
@@ -294,8 +451,11 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     const children = custom?.blocks;
     const visible = !custom || !hiddenEverywhere(custom);
     const Icon = blockIcon(custom?.type ?? 'section');
-    return <li key={id} draggable={!busy} onDragStart={e=>drag(e,id)} onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e,id)} onContextMenu={e=>contextMenu(e,id,source)}>
-      {source ? <LayerSection section={label === source.label ? source : { ...source, label }} tools={menuButton(label)}
+    return <li key={id} data-layer-id={id} draggable={!busy} data-layer-drop={dropMark?.id === id ? dropMark.side : undefined}
+      onDragStart={e => drag(e, id)} onDragEnd={finishDrag} onDragOver={e => dragOver(e, id)}
+      onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDropMark(null); }}
+      onDrop={e => drop(e, id)} onContextMenu={e => contextMenu(e, id, source)}>
+      {source ? <LayerSection focus={setActive} section={label === source.label ? source : { ...source, label }} tools={menuButton(label)}
         renderRow={path => {
           const inside = rowHosts.get(path)?.blocks;
           return inside?.length ? <ul className={rows.list}>{inside.map(child => tree(child.id))}</ul> : null;
@@ -306,7 +466,7 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
           <div className={rows.row} data-on={active === id} data-off={!visible}>
             {children ? <button type="button" className={rows.caret} aria-label={'Parts of ' + label} aria-expanded={open} onClick={() => toggle(id, !open)}><ChevronRight size={15} aria-hidden="true" /></button>
               : <span className={rows.noCaret} />}
-            <button type="button" className={rows.name} title={label} aria-pressed={active === id} onClick={() => { setActive(id); setDialog('edit'); }}>
+            <button type="button" className={rows.name} data-layer-name="" onKeyDown={event => navigateLayers(event, setActive)} onKeyUp={event => focusLayer(event, setActive)} title={label} aria-pressed={active === id} onClick={() => { setActive(id); setDialog('edit'); }}>
               <Icon size={16} aria-hidden="true" /><span className={rows.words}><span>{label}</span></span>
             </button>
             <button type="button" role="switch" className={rows.act} data-keep={!visible} aria-checked={visible} aria-label={'Show ' + label + ' on the page'}
@@ -321,7 +481,7 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     </li>;
   };
   const openLibrary = (mode: LibraryMode, side?: Placement['side']) => {
-    setPosition(side ? { id: active, side } : null);
+    setPosition(side ? { id: side === 'inside' && insideOriginal ? insideOriginal : active, side } : null);
     setOnly('');
     setLibrary(mode);
   };
@@ -336,11 +496,28 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
     setPosition({ id, side: 'with' });
   };
   const target = menu?.target;
+  const labels = { ...Object.fromEntries(page.sections.map(section => [section.id, section.label])), ...design.names };
+  const ancestry = layerPath(design.blocks, active, design.slots, labels);
+  const hostPath = ancestry[0] && design.rowSlots?.[ancestry[0].id];
+  const owner = hostPath?.split('/')[1];
+  const branch = owner ? [
+    ...layerPath(design.blocks, owner, design.slots, labels).slice(0,-1),
+    {id:owner,label:cards[hostPath!] || labels[owner] || owner},
+    ...ancestry.slice(1),
+  ] : ancestry;
+  const originalLabel = labels[active];
   const fieldActions = target ? [{ name: 'Edit ' + target.label, run: () => openEditor(target.part) }] : [];
-  return <MediaRights.Provider value={{edit:canSave,publish:canManageMedia}}><PictureBase.Provider value={page.picture_base}><nav inert={previewing} aria-label="Layers" className={studio.sideBody}><LayerTreeHeader collapse={()=>setExpanded(new Set())} expand={()=>{const all=(nodes:Layer[]):string[]=>nodes.flatMap(n=>[n.id,...all(n.blocks??[])]);setExpanded(new Set([...page.sections.map(s=>s.id),...all(design.blocks)]));}} choices={() => [
+  return <MediaRights.Provider value={{edit:canSave,publish:canManageMedia}}><PictureBase.Provider value={page.picture_base}><CardOrder.Provider value={busy || previewing ? undefined : move => {
+    const result = movedCards(page,values,move);
+    if (result) onChange(move.path,result);
+  }}><nav inert={previewing} aria-label="Layers" className={studio.sideBody} data-layer-keys=""><LayerTreeHeader collapse={()=>setExpanded(new Set())} expand={()=>{const all=(nodes:Layer[]):string[]=>nodes.flatMap(n=>[n.id,...all(n.blocks??[])]);setExpanded(new Set([...page.sections.map(s=>s.id),...all(design.blocks)]));}} choices={() => [
       ...originalChoices(page, values, design, openEditor),
       ...blockChoices(design.blocks.filter(block => !design.hidden.includes(block.id)), id => { setActive(id); setDialog('edit'); }),
     ]}>
+    <LayerPath path={branch.length || !originalLabel ? branch : [{ id: active, label: originalLabel }]}
+      select={id => { setActive(id); setDialog(null); }}
+      reveal={ids => setExpanded(current => new Set([...current, ...ids]))}
+      drop={dropMark && { side: dropMark.side, label: labels[dropMark.id] || layerPath(design.blocks, dropMark.id).at(-1)?.label || 'section' }} />
     <PageSettingsRow open={() => openEditor({ kind: 'page' })} />
     {brochures}
     <ul className={rows.list}>{roots.map(tree)}</ul>
@@ -430,8 +607,8 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
       }}>Create a section here</Button>
     </Modal>}
     {dialog==='rename'&&<RenameLayer section={!node || node.type==='section'} value={name} change={setName} close={()=>setDialog(null)} save={clean=>{if(node)blockChange(active,n=>({...n,advanced:{...n.advanced,label:clean}}));else save({...design,names:{...design.names,[active]:clean}});setDialog(null);}}/>}
-    {dialog==='edit'&&(node||original)&&<Modal open title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={()=>setDialog(null)}>
-      {catalogue.isLoading&&<p role="status">Loading block settings…</p>}{catalogue.error&&<p role="alert">{catalogue.error.message} <button type="button" onClick={()=>void catalogue.refetch()}>Try again</button></p>}
+    {dialog==='edit'&&(node||original)&&<Modal open layerSettings title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={()=>setDialog(null)}>
+      {catalogue.isLoading&&<BuilderLoading label="Loading block settings…" />}{catalogue.error&&<p role="alert">{catalogue.error.message} <button type="button" onClick={()=>void catalogue.refetch()}>Try again</button></p>}
       <InspectorTabs key={active} openLayer={setActive} addTo={addTo} advanced={Boolean(node)} layer={node??{id:active,type:'section',v:1,style:design.styles[active]}} initial={!node||['section','columns','grid','box'].includes(node.type)?'layout':'content'} change={updated=>{if(node)blockChange(active,()=>updated);else save({...design,styles:{...design.styles,[active]:updated.style??{}}});}}
         layout={node&&['columns','grid'].includes(node.type)?<BlockFields fields={layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>:undefined}>
         {node?.type==='saved_section'?<><p>Linked to Saved sections. Publish changes there to update every linked page.</p><SavedSectionFields value={String(node.props?.key??'')} change={key=>blockChange(active,n=>({...n,props:{key}}))}/></>:node&&<BlockFields onRemovePicture={node.type==='picture'?remove:undefined} emptyNote={catalogue.isSuccess ? emptyNote(node.type) : undefined} fields={['columns','grid'].includes(node.type) ? {} : layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>}
@@ -439,5 +616,5 @@ export function NativeDesigner({brochures,onReplace,previewing,page,values,probl
         {original&&<Button onClick={()=>{setDialog(null);openEditor({kind:'section',section:original.id});}}>Edit section content</Button>}
       </InspectorTabs>
     </Modal>}
-  </nav></PictureBase.Provider></MediaRights.Provider>;
+  </nav></CardOrder.Provider></PictureBase.Provider></MediaRights.Provider>;
 }

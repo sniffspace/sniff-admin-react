@@ -74,10 +74,68 @@
 .offlineBlock .offlineBlock .offlineBlock { padding-left: 0; border-left: none; }
 .blockPart { position: relative; display: grid; align-items: center; min-height: var(--control-height); padding: var(--space-2); border-radius: var(--radius-md); color: var(--color-text-primary); background: var(--color-bg-surface); }
 .blockPart > button { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
-.blockPart > button:is(:hover,:focus-visible) { box-shadow: inset 0 0 0 2px var(--color-text-link); }
 .blockPart .paper { max-height: none; font-size: var(--fs-md); }
 .blockPart .paper strong { font-size: var(--fs-lg); }
 .blockPart .picture { max-height: 160px; }
 
 .questions { display: grid; gap: 6px; }
 .questions i { height: 10px; border-bottom: 1px solid currentColor; opacity: .4; }
+
+.panelGroup { display: grid; gap: var(--space-1); }
+.panelChoices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.panelButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.panelGroup .panelButton { width: 100%; }
+.panelButton:is([aria-pressed='true'], [aria-expanded='true'], :hover:not(:disabled)) {
+  color: var(--color-text-link);
+  background: var(--color-bg-selected);
+}
+.panelButton:focus-visible { outline: 2px solid var(--color-text-link); outline-offset: 2px; }
+.panelButton:disabled { cursor: default; color: var(--color-text-secondary); }
+
+/* The overlay sits on the existing hit area so hovering never changes the saved layout. */
+.offlineBlock:has(> .blockPart > button:is(:hover, :focus-visible, [aria-current='true'])) {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+.editHandle, .blockPart > button.addHandle {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  inset: 0 0 auto auto;
+  width: 34px;
+  height: 34px;
+  color: var(--color-text-on-brand);
+  background: #116754;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+}
+.editHandle { pointer-events: none; }
+.offlineBlock[data-editor-kind='section'] > .blockPart .editHandle { right: 50%; border-radius: 5px 0 0 5px; }
+.blockPart > button.addHandle { right: 34px; pointer-events: none; }
+.blockPart:is(:hover,:focus-within) > button.addHandle { pointer-events: auto; }
+.offlineBlock[data-editor-kind='section'] > .blockPart > button.addHandle { right: calc(50% - 34px); border-radius: 0 5px 5px 0; }
+.blockPart:is(:hover,:focus-within) :is(.editHandle,button.addHandle) { opacity: 1; }
+.blockPart > button.addHandle:is(:hover,:focus-visible) { background: var(--admin-accent); }
+@media (pointer: coarse), (max-width: 760px) {
+  .blockPart > button.addHandle { opacity: 1; pointer-events: auto; width: 44px; height: 44px; }
+  .offlineBlock[data-editor-kind] > .blockPart > button.addHandle { right: 0; border-radius: var(--radius-sm); }
+  .blockPart:has(> button.addHandle) { min-height: 44px; padding-inline-end: 52px; }
+  .blockPart:has(> button.addHandle) .editHandle { display: none; }
+}

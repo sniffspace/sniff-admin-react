@@ -38,7 +38,11 @@ function openRoles(path: string, permissions = rights) {
     const body = options.body ? JSON.parse(String(options.body)) : {};
     if (options.method === 'PUT' || options.method === 'POST') writes.push(body);
     const data = url.pathname.endsWith('/roles') && !options.body
-      ? { rows, catalogue }
+      ? {
+        rows: !url.searchParams.has('search') ? rows : url.searchParams.get('search') === 'SUPPort' ? [rows[1]] : [],
+        available: rows.length, total: !url.searchParams.has('search') ? 2 : url.searchParams.get('search') === 'SUPPort' ? 1 : 0,
+        catalogue,
+      }
       : { role: { ...role, ...body }, catalogue };
     return Response.json({ success: '1', type: 'ok', message: 'Done', data });
   });
@@ -130,13 +134,14 @@ it('finds role names without changing access and clears an empty search', async 
   const search = screen.getByRole('searchbox', { name: 'Search roles' });
   expect(search).toHaveAttribute('maxlength', '100');
   fireEvent.change(search, { target: { value: '  SUPPort  ' } });
+  expect(await screen.findByText('Showing 1 of 2 roles')).toBeVisible();
   expect(screen.queryByText('Operations')).toBeNull();
   expect(screen.getByRole('link', { name: /Support team.*View permissions/ })).toHaveAttribute('href', '/roles/8');
   expect(screen.queryByRole('link', { name: 'New role' })).toBeNull();
   fireEvent.change(search, { target: { value: '<no match>' } });
-  expect(screen.getByText('No matching roles')).toBeVisible();
+  expect(await screen.findByText('No matching roles')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-  expect(screen.getByText('Operations')).toBeVisible();
+  expect(await screen.findByText('Operations')).toBeVisible();
   expect(screen.getByText('Support team')).toBeVisible();
   expect(search).toHaveFocus();
 });

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui';
 import type { BlockField } from './api';
 import { oneOfMany } from './blockIcons';
 import { PictureBase } from './BuilderPictureField';
+import { cardDrag, movedItems } from '../app-pages/cardOrder';
 import { ListItem } from './ListItem';
 import { MediaGallery } from './MediaGallery';
 import { pictureUrl, type MediaPicture } from './pictures';
@@ -83,7 +84,16 @@ export function ListField({ id, label, field, value, change, entry }: Props) {
       const values = typeof item === 'object' && item !== null ? item as Entry : {};
       const { words, picture } = folds ? known(values, fields) : { words: '', picture: '' };
       const title = one + ' ' + (at + 1);
-      return <ListItem key={at} title={title} words={words} picture={pictureUrl(base, picture)}
+      const drag = cardDrag(id,String(at),list.length < 2 ? undefined : intent => {
+        const changed = movedItems(list,intent);
+        if (!changed) return;
+        change(changed.next);
+        const open = items.open;
+        if (open === null) return;
+        const {from,to} = changed;
+        items.show(open === from ? to : open - Number(open > from && open <= to) + Number(open < from && open >= to));
+      });
+      return <ListItem drag={drag} key={at} title={title} words={words} picture={pictureUrl(base, picture)}
         open={folds ? items.open === at : undefined} toggle={() => items.toggle(at)}
         name={'item ' + (at + 1) + ' of ' + label} first={at === 0} last={at === list.length - 1} full={full}
         move={by => move(at, by)} copy={() => copy(at)}

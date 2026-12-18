@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCatalogueSearch } from '@/hooks/useCatalogueSearch';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
 import { Badge, Button, Card, Field, LinkButton, PageHead, inputClassName, selectClassName, textareaClassName } from '@/components/ui';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
@@ -21,22 +22,24 @@ export default function SiteConfigPage() {
   const roles = can('admins.view');
   const pages = can('pages.view');
   const layout = pages && can('builder.view');
-  const [search, setSearch] = useState('');
+  const { search, setSearch, term } = useCatalogueSearch();
   const [category, setCategory] = useState('');
   const [editing, setEditing] = useState<SiteSetting | null>(null);
+  const filtered = Boolean(term || category);
   const settings = useQuery({
-    queryKey: settingsKey,
-    queryFn: ({ signal }) => siteConfigApi.read(signal),
+    queryKey: filtered ? [...settingsKey, 'filtered', term, category] : settingsKey,
+    queryFn: ({ signal }) => siteConfigApi.read(signal, term, category),
+    placeholderData: keepPreviousData,
+    gcTime: filtered ? 0 : undefined,
     enabled: allowed,
   });
   useEffect(() => { document.title = 'Config · SniffSpace Admin'; }, []);
 
   if (!allowed) return <EmptyState title="You do not have access to this screen" />;
-  const rows = settings.data?.rows ?? [];
-  const groups = [...new Set(rows.map(row => row.group))];
-  const term = search.trim().toLowerCase();
-  const shown = rows.filter(row => (!category || row.group === category) &&
-    (!term || [row.group, row.label, row.help, row.value].some(text => text?.toLowerCase().includes(term))));
+  const shown = settings.data?.rows ?? [];
+  const groups = settings.data?.groups ?? [];
+  const available = settings.data?.available ?? 0;
+  const searching = settings.isPlaceholderData || search.trim() !== term;
 
   return (
     <>
@@ -57,7 +60,7 @@ export default function SiteConfigPage() {
       {settings.error && <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />}
       {settings.isPending ? (
         <Card flush><TableSkeleton rows={5} columns={2} /></Card>
-      ) : rows.length > 0 ? (
+      ) : available > 0 || filtered || search ? (
         <>
           <div className={styles.tools}>
             <SearchInput label="Search settings" placeholder="Search by name, description or value" value={search} onChange={setSearch} />
@@ -67,11 +70,11 @@ export default function SiteConfigPage() {
                 {groups.map(group => <option key={group}>{group}</option>)}
               </select>
             </label>
-            <span role="status">{shown.length} of {rows.length} settings</span>
+            <span role="status">{searching ? 'Searching…' : `${settings.data?.total ?? 0} of ${available} settings`}</span>
           </div>
-          {!shown.length && <EmptyState title="No matching settings" message="Try a different search or category."
+          {!settings.error && !searching && !shown.length && <EmptyState title="No matching settings" message="Try a different search or category."
             action={<Button onClick={() => { setSearch(''); setCategory(''); }}>Reset filters</Button>} />}
-          <div className={styles.groups}>
+          {searching ? <Card flush><TableSkeleton rows={5} columns={2} /></Card> : <div className={styles.groups}>
             {groups.map(group => {
               const items = shown.filter(item => item.group === group);
               if (!items.length) return null;
@@ -98,13 +101,17 @@ export default function SiteConfigPage() {
                 </Card>
               );
             })}
-          </div>
+          </div>}
         </>
       ) : !settings.error && <EmptyState title="No settings available" message="There are no supported settings on this site yet." />}
       {editing && canEdit && (
         <EditSetting initial={editing} close={() => setEditing(null)} reload={async () => {
           const fresh = await settings.refetch({ throwOnError: true });
-          return fresh.data?.rows.find(item => item.key === editing.key);
+          const current = fresh.data?.rows.find(item => item.key === editing.key);
+          if (current || !filtered) return current;
+          // A concurrent change can move the setting outside the current search.
+          const all = await siteConfigApi.read(new AbortController().signal);
+          return all.rows.find(item => item.key === editing.key);
         }} />
       )}
     </>
@@ -136,8 +143,10 @@ function EditSetting({ initial, close, reload }: EditSettingProps) {
     },
     onSuccess: ({ setting: saved, related }) => {
       client.setQueryData<SiteSettings>(settingsKey, current => current && {
+        ...current,
         rows: current.rows.map(item => item.key === saved.key ? saved : related?.key === item.key ? related : item),
       });
+      void client.invalidateQueries({ queryKey: [...settingsKey, 'filtered'] });
       close();
     },
   });

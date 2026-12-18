@@ -43,7 +43,8 @@ export function EditorPopover({ open, title, detail, children, actions, onClose,
     panel.current?.focus({ preventScroll: true });
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected && document.activeElement === document.body) {
-        previous.focus({ preventScroll: true });
+        const current = previous.closest('[data-layer-keys]')?.querySelector<HTMLElement>('[data-layer-name][aria-pressed="true"]');
+        (current ?? previous).focus({ preventScroll: true });
       }
     };
   }, [ready, showPanel]);

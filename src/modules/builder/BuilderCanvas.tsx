@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endOfPage, insertLayers, panelTypes, type Placement } from './layerInsertion';
 import {writeTableCell} from './tableCells';
 import { PageSeoPanel } from './PageSeoPanel';
+import { focusLayer, navigateLayers } from './layerKeys';
 import { useEditorShortcuts } from './useEditorShortcuts';
 import { ChevronRight, ExternalLink, Eye, EyeOff, GripVertical, LayoutGrid, LayoutTemplate, Pencil, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { useBlocker } from 'react-router';
@@ -18,6 +19,8 @@ import { DesignLibrary, type LibraryMode } from './DesignLibrary';
 import { RenameLayer } from './RenameLayer';
 import { MoreActions, LayerActions, type MenuPoint } from './LayerActions';
 import {makeStructure} from './sectionStructures';
+import { layerPath } from './layerPath';
+import { LayerPath } from './LayerLocation';
 import { LayerTreeHeader } from './LayerTreeHeader';
 import { blockChoices } from './blockChoices';
 import {SectionLayoutPicker} from './SectionLayoutPicker';
@@ -171,12 +174,12 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     id: selected, side: layer && catalogue[layer.type]?.holds ? 'inside' : 'after',
   };
   const destination = { tree: treeForInsert, point, choose: setPlacement };
-  function add(kind: string) {
+  function add(kind: string, target = point) {
     if (trial || !catalogue[kind]) return;
     const top = kind === 'section' || catalogue[kind]?.top;
-    if(kind==='section'){setPanel('structure');setPane('canvas');return;}
+    if(kind==='section'){setPlacement(target);setPanel('structure');setPane('canvas');return;}
     const next = makeLayer(kind,Boolean(catalogue[kind]?.holds));
-    const inserted = insertLayers(treeForInsert, [next], point, Boolean(top));
+    const inserted = insertLayers(treeForInsert, [next], target, Boolean(top));
     change({...content, sections: inserted.blocks});
     setInsertedTable(next.id);
     setSelected(next.id);
@@ -297,7 +300,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
       const open = !folded.has(node.id);
       const shown = !hiddenEverywhere(node);
       const Icon = blockIcon(node.type);
-      return <li key={node.id} draggable={!locked}
+      return <li key={node.id} data-layer-id={node.id} draggable={!locked}
         onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setSelected(node.id); setMenu({ id: node.id, x: e.clientX, y: e.clientY }); }}
         onDragStart={e => { e.stopPropagation(); dragged.current = node.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); }}
         onDragEnd={() => { dragged.current = ''; setDrop(null); }}>
@@ -324,7 +327,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
                 <ChevronRight size={15} aria-hidden="true" />
               </button>
             : <span className={rows.noCaret} />}
-          <button type="button" className={rows.name} title={name} aria-pressed={node.id === selected} onClick={() => select(node.id)}>
+          <button type="button" className={rows.name} data-layer-name="" onKeyDown={event => navigateLayers(event, setSelected)} onKeyUp={event => focusLayer(event, setSelected)} title={name} aria-pressed={node.id === selected} onClick={() => select(node.id)}>
             <Icon size={16} aria-hidden="true" />
             <span className={rows.words}><span>{node.advanced?.label ? name : kindName}</span>{words && <small>{words}</small>}</span>
           </button>
@@ -435,22 +438,27 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
         <button type="button" aria-pressed={showLayers} onClick={() => openTab('layers')}>Layers</button>
         {kind === 'page' && <button type="button" aria-haspopup="dialog" onClick={() => setPanel('seo')}>SEO</button>}
       </div>
-      {showLayers ? <section inert={Boolean(trial)} className={studio.sideBody} aria-label="Layers" data-layer-keys="">
+      {showLayers ? <div inert={Boolean(trial)} className={studio.sideBody} data-layer-keys="">
         <LayerTreeHeader collapse={()=>setFolded(new Set(layers.filter(n=>n.blocks?.length).map(n=>n.id)))} expand={()=>setFolded(new Set())} choices={() => blockChoices(content.sections, select)}>
+        <LayerPath path={layerPath(content.sections, selected)} select={setSelected}
+          reveal={ids => setFolded(current => current.size ? new Set([...current].filter(id => !ids.includes(id))) : current)}
+          drop={drop && { side: drop.side, label: layerPath(content.sections, drop.id).at(-1)?.label || 'block' }} />
+        <section aria-label="Layers">
         {/* A phone shows the page first: a long page's layers are drawn when they are opened. */}
         {narrow && pane === 'canvas' ? null : content.sections.length ? tree(content.sections) : <p className={rows.none}>No sections yet. Add one to start the page.</p>}
-        <div className={rows.foot}><Button icon={<Plus size={16} />} fullWidth disabled={locked} onClick={() => { setPlacement(endOfPage); add('section'); }}>Add section</Button></div>
+        <div className={rows.foot}><Button icon={<Plus size={16} />} fullWidth disabled={locked} onClick={() => add('section', endOfPage)}>Add section</Button></div>
+        </section>
         </LayerTreeHeader>
-      </section> : sharedPart && <section className={studio.sideBody} aria-label="Site design settings" inert={Boolean(trial)}>
+      </div> : sharedPart && <section className={studio.sideBody} aria-label="Site design settings" inert={Boolean(trial)}>
         <SitePartNavigator part={sharedPart} content={content} change={change} defaultNotice={defaultNotice}
           member={previewSignedIn} audience={setPreviewSignedIn} active={siteControls?.target}
           open={target => setPanel({ target, from: 'tools' })}
-          addSection={() => { setPlacement(endOfPage); setPane('canvas'); add('section'); }} />
+          addSection={() => add('section', endOfPage)} />
       </section>}
     </>}>
       <section data-builder-canvas="" aria-label="Page canvas" className={studio.canvas} data-device={device}>
         {panel === 'structure' && <SectionLayoutPicker destination={destination} choose={addStructure} close={() => setPanel(null)}/>}
-        {trial || content.sections.length || sharedPart || frameUrl ? <VisualCanvas key={frameUrl ?? ''} src={frameUrl || ''} onKey={press} device={device} content={trial?.doc??content} reveal={trial?.id ?? insertedTable} onCell={edit=>!trial && change(editLayer(content,edit.id,node=>writeTableCell(node,edit)))} onCanvasInsert={mode=>{if(trial||typeof mode!=='string')return;if(mode==='table'){const node=makeLayer('table');const section={...makeLayer('section'),blocks:[node]};change({...content,sections:[...content.sections,section]});setSelected(node.id);setInsertedTable(node.id);setPanel(null);}else if(mode.startsWith('structure:'))addStructure(mode.slice(10),endOfPage);else if(mode==='section')add('section');else if(mode==='blocks'||mode==='import'||mode==='templates')openLibrary(mode,true);}} onAction={(id,action,x,y)=>{if(trial)return;const n=findLayer(content.sections,id);if(!n)return;setSelected(id);if(action==='insert'){openLibrary('blocks', false, {id,side:catalogue[n.type]?.holds?'inside':'after'});return;}if(action==='edit'){setPanel('settings');return;}if(action==='duplicate'){duplicate(n);return;}if(action==='delete'){change(editLayer(content,id,()=>null));setSelected('');return;}setMenu({id,x,y});}} selected={selected} preview={preview || Boolean(trial)} pageKey={pageKey} pageName={pageName || (sharedPart ? 'Site '+sharedPart : pageKey)} sharedPart={sharedPart} previewSignedIn={previewSignedIn} onSelect={id=>{
+        {trial || content.sections.length || sharedPart || frameUrl ? <VisualCanvas key={frameUrl ?? ''} src={frameUrl || ''} onLayerFocus={id=>{if(findLayer(content.sections,id))setSelected(id);}} onKey={press} device={device} content={trial?.doc??content} reveal={trial?.id ?? insertedTable} onCell={edit=>!trial && change(editLayer(content,edit.id,node=>writeTableCell(node,edit)))} onCanvasInsert={mode=>{if(trial||typeof mode!=='string')return;if(mode==='table'){const node=makeLayer('table');const section={...makeLayer('section'),blocks:[node]};change({...content,sections:[...content.sections,section]});setSelected(node.id);setInsertedTable(node.id);setPanel(null);}else if(mode.startsWith('structure:'))addStructure(mode.slice(10),endOfPage);else if(mode==='section')add('section', endOfPage);else if(mode==='blocks'||mode==='import'||mode==='templates')openLibrary(mode,true);}} onAction={(id,action,x,y)=>{if(trial)return;const n=findLayer(content.sections,id);if(!n)return;setSelected(id);if(action==='insert'){openLibrary('blocks', false, {id,side:catalogue[n.type]?.holds?'inside':'after'});return;}if(action==='edit'){setPanel('settings');return;}if(action==='duplicate'){duplicate(n);return;}if(action==='delete'){change(editLayer(content,id,()=>null));setSelected('');return;}setMenu({id,x,y});}} selected={selected} preview={preview || Boolean(trial)} pageKey={pageKey} pageName={pageName || (sharedPart ? 'Site '+sharedPart : pageKey)} sharedPart={sharedPart} previewSignedIn={previewSignedIn} onSelect={id=>{
           if (trial || preview) return;
           if (sharedPart && (id === '@site-content' || id.startsWith('@site:'))) {
             setPanel({ target: id === '@site-content' ? 'content' : id.slice(6), from: 'canvas' });
@@ -459,7 +467,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
           select(id);
         }} onInsert={trial ? () => {} : insertInto} onText={(id,value)=>{const node=findLayer(content.sections,id); const field=node && catalogue[node.type]?.fields?.text; if (field?.kind === 'text' && value.length <= (field.max ?? 2000)) change(editLayer(content,id,n=>({...n,props:{...n.props,text:value}})));}} />
           : <div className={styles.emptyCanvas}><LayoutGrid size={28} aria-hidden="true" /><p>This page has no sections yet.</p>
-            {!preview && <Button onClick={() => { setPlacement(endOfPage); add('section'); }} disabled={locked}>Add first section</Button>}</div>}
+            {!preview && <Button onClick={() => add('section', endOfPage)} disabled={locked}>Add first section</Button>}</div>}
         {trial&&<TemplatePreviewBar name={trial.name} cancel={()=>setTrial(null)} insert={()=>{setPast([...past.slice(-99),content]);setFuture([]);setContent(trial.doc);setSelected(trial.id);setTrial(null);}}/>}
       </section>
     </StudioWork>

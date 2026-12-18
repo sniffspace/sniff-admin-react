@@ -22,10 +22,10 @@ const layerKeys: Record<string, keyof LayerCommands> = { c: 'copy', x: 'cut', v:
  * Finds whether a dialog or menu owns the keyboard. The settings panel stays beside the page, so it
  * gives way unless one of its own controls has the focus.
  */
-function dialogOwnsKeys(target: EventTarget | null) {
+function dialogOwnsKeys(target: EventTarget | null, documentCommand = false) {
   const open = [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="menu"]')];
   return open.some(dialog => !dialog.hasAttribute('data-layer-settings')
-    || (target instanceof Node && target !== dialog && dialog.contains(target)));
+    || (!documentCommand && target instanceof Node && target !== dialog && dialog.contains(target)));
 }
 
 /**
@@ -37,7 +37,8 @@ function dialogOwnsKeys(target: EventTarget | null) {
 export function useEditorShortcuts({ disabled, save, undo, redo, layer }: Commands) {
   const run = useCallback((key: string, shift: boolean) => {
     if (disabled) return;
-    const command = layerKeys[key];
+    if (shift && key !== 'z') return;
+    const command = Object.hasOwn(layerKeys, key) ? layerKeys[key] : undefined;
     if (key === 's') save();
     else if (key === 'y' || (key === 'z' && shift)) redo();
     else if (key === 'z') undo();
@@ -48,20 +49,21 @@ export function useEditorShortcuts({ disabled, save, undo, redo, layer }: Comman
       if (event.defaultPrevented || event.isComposing || event.altKey) return;
       const key = event.key.toLowerCase();
       const control = event.ctrlKey || event.metaKey;
-      const forLayer = key in layerKeys;
+      const forLayer = Object.hasOwn(layerKeys, key);
       if (control === (key === 'delete') || !(forLayer ? layer : ['z', 'y', 's'].includes(key)) || (event.shiftKey && key !== 'z')) return;
       const target = event.target;
-      if (target instanceof Element && target.closest(TYPING)) return;
+      if (disabled || (key !== 's' && target instanceof Element && target.closest(TYPING))) return;
+      if (forLayer && target instanceof Element && target.closest('[data-layer-id]') && !target.matches('[data-layer-name]')) return;
       // Layer keys act on the page, so a focused toolbar or site control keeps its own keys.
       if (forLayer && target instanceof Element && target !== document.body && !target.closest('[data-layer-keys]') && !target.hasAttribute('data-layer-settings')) return;
       // Words chosen with the mouse are what the person means to copy.
       if ((key === 'c' || key === 'x') && window.getSelection()?.toString()) return;
-      if (dialogOwnsKeys(target)) return;
+      if (dialogOwnsKeys(target, !forLayer)) return;
       event.preventDefault();
       if (!event.repeat) run(key, event.shiftKey);
     };
     document.addEventListener('keydown', keydown);
     return () => document.removeEventListener('keydown', keydown);
-  }, [layer, run]);
+  }, [disabled, layer, run]);
   return useCallback((key: string, shift: boolean) => { if (!dialogOwnsKeys(null)) run(key, shift); }, [run]);
 }

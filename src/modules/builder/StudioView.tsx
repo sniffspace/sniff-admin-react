@@ -148,6 +148,7 @@ interface VersionLine {
   live: boolean;
   detail: ReactNode;
   restore?: () => void;
+  preview?: () => void;
 }
 
 /**
@@ -163,6 +164,8 @@ export function StudioVersions({ lines, busy }: { lines: VersionLine[]; busy: bo
       {line.live && <span className={styles.liveNow}>Visitors see this</span>}
       <small>{line.detail}</small>
     </div>
+    {line.preview && <button type="button" aria-haspopup="dialog" aria-label={line.version ? 'Preview version ' + line.version : 'Preview the original page'}
+      onClick={line.preview}>Preview</button>}
     {line.restore && <button type="button" disabled={busy} aria-label={'Restore ' + (line.version ? 'version ' + line.version : 'the original page')} onClick={line.restore}>Restore</button>}
   </li>)}</ul>;
 }

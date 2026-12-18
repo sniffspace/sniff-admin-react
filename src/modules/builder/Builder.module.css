@@ -11,9 +11,11 @@
   .formActions > * { flex: 1; padding-inline: var(--space-2); }
 }
 .canvasRoom { position: relative; min-width: 0; min-height: 9rem; background: var(--color-bg-subtle); }
-.frameWindow { margin-inline: auto; max-width: 100%; background: var(--color-bg-input); overflow: clip; }
+.frameWindow { position: relative; margin-inline: auto; max-width: 100%; background: var(--color-bg-input); overflow: clip; }
 .frameWindow iframe { display: block; max-width: none; border: 0; transform-origin: top left; background: var(--color-bg-surface); }
 .canvasStatus, .emptyCanvas { padding: var(--space-4); text-align: center; color: var(--color-text-secondary); }
 .emptyCanvas { min-height: 22rem; display: flex; align-items: center; flex-direction: column; justify-content: center; gap: var(--space-3); }
 .emptyCanvas p { margin: 0; }
 .canvasRoom > p { padding: var(--space-4); }
+
+.pending { display: grid; gap: var(--space-3); min-width: 0; width: 100%; padding-block: var(--space-2); }

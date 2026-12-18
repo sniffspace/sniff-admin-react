@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { keepPreviousData, useQuery,useQueryClient } from '@tanstack/react-query';
-import { Eye, Pencil, Plus, Trash2, RotateCcw } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Eye, Pencil, Plus, Trash2, RotateCcw, CalendarClock, FilePenLine } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Card, LinkButton, PageHead } from '@/components/ui';
 import { Timestamp } from '@/components/common/Timestamp';
@@ -11,7 +11,10 @@ import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
-import {builderApi} from '../builder/api';
+import { builderApi } from '../builder/api';
+import { ScheduleDialog } from '../builder/PublicationActions';
+import { useRefreshVersions } from '../builder/useRefreshVersions';
+import nav from '@/components/common/FilterNav.module.css';
 import {toast} from '@/hooks/useToast';
 import { formatNumber } from '@/lib/format';
 import { APP_PAGE_STATUS, appPageKeys, appPagesApi } from './api';
@@ -20,9 +23,13 @@ import styles from './AppPages.module.css';
 
 /* Every column sorts on the server (node-admin pages.list.js SORTS); the registry's own order is the default. */
 const TABLE = { sortable: ['position', 'name', 'path', 'group', 'status', 'published_date', 'draft_date'] as const, defaultSort: 'position', defaultOrder: 'asc' as const, filterKeys: ['group', 'status','state'] as const };
+const views = [
+  { label: 'All pages', value: undefined }, { label: 'Drafts', value: 'draft' },
+  { label: 'Scheduled', value: 'scheduled' }, { label: 'Published', value: 'live' }, { label: 'Trash', value: 'bin' },
+];
 const FILTERS: FilterDef[] = [
   { key: 'group', label: 'Group', type: 'select', options: [{ value: 'content', label: 'Content pages' }, { value: 'legal', label: 'Support and legal' }, { value: 'site', label: 'Site pages' }] },
-  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: APP_PAGE_STATUS.draft.label }, { value: 'live', label: APP_PAGE_STATUS.live.label }, { value: 'original', label: APP_PAGE_STATUS.original.label }] },
+  { key: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: APP_PAGE_STATUS.draft.label }, { value: 'scheduled', label: APP_PAGE_STATUS.scheduled.label }, { value: 'live', label: APP_PAGE_STATUS.live.label }, { value: 'original', label: APP_PAGE_STATUS.original.label }] },
 ];
 
 /** Page manager: the 21 app pages, what the app shows on each and what waits as a draft. */
@@ -32,8 +39,11 @@ export default function AppPagesPage() {
   }, []);
   const { can } = useAuth();
   const canEdit = can('pages.edit');
-  const cache=useQueryClient();
+  const refresh = useRefreshVersions();
+  const pending = useRef(false);
+  const [scheduling, setScheduling] = useState<AppPageRow | null>(null);
   const table = useServerTable(TABLE);
+  const currentView = table.params.filters.state === 'bin' ? 'bin' : table.params.filters.status;
   const list = useQuery({ queryKey: appPageKeys.list(table.key), queryFn: ({ signal }) => appPagesApi.list(table.queryParams, signal), placeholderData: keepPreviousData });
   const mayView = (page: AppPageRow) => !page.in_bin && (page.editor !== 'blocks' || can('builder.view'));
   const mayEdit = (page: AppPageRow) => mayView(page) && list.data?.table_ready !== false
@@ -45,7 +55,13 @@ export default function AppPagesPage() {
     { key: 'name', label: 'Page', sortable: true, render: (page) => <span className={styles.pageCell}>{!mayView(page) ? page.name : <Link to={open(page)}>{page.name}</Link>}</span> },
     { key: 'path', label: 'Address', sortable: true, width: '220px', render: (page) => <span className="text-muted">{page.path}</span> },
     { key: 'group', label: 'Group', sortable: true, width: '170px' },
-    { key: 'status', label: 'Status', sortable: true, width: '190px', render: (page) => <Badge tone={page.in_bin?'neutral':APP_PAGE_STATUS[page.status].tone} dot>{page.in_bin?'In bin':APP_PAGE_STATUS[page.status].label}</Badge> },
+    { key: 'status', label: 'Status', sortable: true, width: '190px', render: (page) => (
+      <span className={styles.stamp}>
+        <Badge tone={page.in_bin ? 'neutral' : APP_PAGE_STATUS[page.status].tone} dot>{page.in_bin ? 'In Trash' : APP_PAGE_STATUS[page.status].label}</Badge>
+        {page.scheduled_at && !page.in_bin && <span className={styles.muted}><Timestamp wall value={page.scheduled_at} /> · Sydney</span>}
+        {page.in_bin && page.trashed_at && <Timestamp wall value={page.trashed_at} />}
+      </span>
+    ) },
     {
       key: 'live',
       label: 'Live since',
@@ -81,16 +97,54 @@ export default function AppPagesPage() {
         ),
     },
   ];
-  const location = async(page:AppPageRow,inBin:boolean)=>{
-    const record=await builderApi.entry(page.key);await builderApi.pageLocation(page.key,inBin,record.draft_token,record.live_version);
-    await Promise.all([cache.invalidateQueries({queryKey:appPageKeys.all}),cache.invalidateQueries({queryKey:['builder-entry',page.key]})]);
-    toast.success(inBin?'Page moved to bin':'Page restored');
-  };
+  const managed = (page: AppPageRow) => page.editor === 'blocks' && page.removable === true
+    && page.draft_token !== undefined && page.key.toLowerCase() !== 'home' && page.path !== '/';
+  const available = (page: AppPageRow) => managed(page) && !page.in_bin && !page.scheduled_at;
+  /**
+   * Sends exactly the versions shown when the publisher selected the action.
+   *
+   * @param page - The confirmed row, including its revision markers.
+   * @param action - The requested visibility or Trash change.
+   * @returns Completion after refreshing the directory and editor queries.
+   */
+  async function change(page: AppPageRow, action: 'withdraw' | 'trash' | 'restore' | 'delete') {
+    if (pending.current || !managed(page) || !page.draft_token) return;
+    pending.current = true;
+    const live = page.live?.version ?? 0;
+    try {
+      if (action === 'withdraw') await builderApi.unpublishPage(page.key, page.draft_token, live);
+      else if (action === 'delete') {
+        if (!page.in_bin || !page.trashed_at) return;
+        await builderApi.deletePermanently(page.key, Math.abs(page.id), page.trashed_at, page.draft_token, live);
+      } else await builderApi.pageLocation(page.key, action === 'trash', page.draft_token, live);
+      toast.success({ withdraw: 'Page switched to draft', trash: 'Page moved to Trash', restore: 'Page restored', delete: 'Page permanently deleted' }[action]);
+    } catch (error) {
+      toast.error('Page could not be updated', error instanceof Error ? error.message : 'Refresh the list and try again.');
+    } finally {
+      await refresh();
+      pending.current = false;
+    }
+  }
   const actions: RowActionDef<AppPageRow>[] = [
     { key: 'view', label: 'View page', show: mayView, icon: <Eye size={16} aria-hidden="true" />, to: open },
-    {key:'bin',label:'Delete page',tone:'danger',permission:'builder.publish',show:page=>page.editor==='blocks'&&!page.in_bin,icon:<Trash2 size={16}/>,confirm:page=>({title:'Move '+page.name+' to the bin?',message:'Its address will stop serving this page. You can restore the page and its versions from the bin.',confirmLabel:'Move to bin'}),onSelect:page=>location(page,true)},
-    {key:'restore',label:'Restore page',permission:'builder.publish',show:page=>Boolean(page.in_bin),icon:<RotateCcw size={16}/>,onSelect:page=>location(page,false)},
     { key: 'edit', label: 'Edit page', show: mayEdit, icon: <Pencil size={16} aria-hidden="true" />, to: edit },
+    { key: 'schedule', label: 'Schedule draft', permission: 'builder.publish', icon: <CalendarClock size={16} aria-hidden="true" />,
+      show: page => mayView(page) && page.editor === 'blocks' && Boolean(page.draft && page.draft_token), onSelect: setScheduling },
+    { key: 'withdraw', label: 'Switch to draft', permission: 'builder.publish', icon: <FilePenLine size={16} aria-hidden="true" />,
+      show: page => available(page) && Boolean(page.live),
+      confirm: page => ({ title: 'Switch ' + page.name + ' to draft?', confirmLabel: 'Switch to draft',
+        message: 'Visitors will no longer see this page. ' + (page.draft ? 'Your newer draft will be kept.' : 'The published version will become an editable draft.') }),
+      onSelect: page => change(page, 'withdraw') },
+    { key: 'trash', label: 'Move to Trash', permission: 'builder.publish', tone: 'danger', icon: <Trash2 size={16} aria-hidden="true" />,
+      show: available, confirm: page => ({ title: 'Move ' + page.name + ' to Trash?', confirmLabel: 'Move to Trash',
+        message: 'Visitors will no longer see this page. You can restore it and all its versions from Trash.' }), onSelect: page => change(page, 'trash') },
+    { key: 'restore', label: 'Restore page', permission: 'builder.publish', icon: <RotateCcw size={16} aria-hidden="true" />,
+      show: page => managed(page) && Boolean(page.in_bin), confirm: page => ({ title: 'Restore ' + page.name + '?', confirmLabel: 'Restore page',
+        message: page.live ? 'The previously published version will be visible to visitors again.' : 'This page will return to Drafts.' }), onSelect: page => change(page, 'restore') },
+    { key: 'delete', label: 'Delete permanently', permission: 'builder.publish', tone: 'danger', icon: <Trash2 size={16} aria-hidden="true" />,
+      show: page => managed(page) && Boolean(page.in_bin && page.trashed_at), confirm: page => ({ title: 'Permanently delete ' + page.name + '?',
+        message: 'This removes ' + page.path + ' and all its versions. Shared media will be kept. This cannot be undone.',
+        confirmLabel: 'Delete permanently', typeToConfirm: 'DELETE' }), onSelect: page => change(page, 'delete') },
   ];
 
   return (
@@ -114,10 +168,24 @@ export default function AppPagesPage() {
           Changes can’t be saved yet: the Page manager’s table is not set up on this database. The pages open to read. Ask a developer to run sniff-node/scripts/page-builder-tables-2026-12-09.sql.
         </p>
       ) : null}
+      {can('builder.view') && (
+        <div role="group" aria-label="Page views" className={`${nav.group} ${styles.views}`}>
+          {views.map(({ label, value }) => (
+            <button key={label} type="button" aria-pressed={value === currentView}
+              onClick={() => table.setFilters({ state: value === 'bin' ? 'bin' : undefined, status: value === 'bin' ? undefined : value })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {scheduling?.draft && scheduling.draft_token && (
+        <ScheduleDialog kind="page" pageKey={scheduling.key} entry={{ draft_token: scheduling.draft_token, draft: scheduling.draft }}
+          onClose={() => setScheduling(null)} />
+      )}
       <div className={styles.filters}>
         <FilterPanel
           search={<SearchInput value={table.search} onChange={table.setSearch} label="Search pages" placeholder="Page name or address" />}
-          filters={can('builder.view')?[...FILTERS,{key:'state',label:'Location',type:'select',options:[{value:'active',label:'Active pages'},{value:'bin',label:'Bin'}]}]:FILTERS}
+          filters={can('builder.view')?[...FILTERS,{key:'state',label:'Location',type:'select',options:[{value:'active',label:'Active pages'},{value:'bin',label:'Trash'}]}]:FILTERS}
           values={table.params.filters}
           onChange={table.setFilter}
           onClear={table.clearFilters}
@@ -128,8 +196,8 @@ export default function AppPagesPage() {
       <Card flush>
         <ServerTable<AppPageRow>
           columns={columns}
-          result={list.data}
-          isLoading={list.isPending}
+          result={list.isPlaceholderData ? undefined : list.data}
+          isLoading={list.isPending || list.isPlaceholderData}
           isFetching={list.isFetching}
           error={list.error}
           onRetry={() => void list.refetch()}
@@ -138,16 +206,16 @@ export default function AppPagesPage() {
           onSort={table.sort}
           onPage={table.setPage}
           onPerPage={table.setPerPage}
-          rowTools={(page) => mayView(page) && <>
+          rowTools={(page) => mayView(page) && <span className={styles.shortcuts}>
             <Link to={open(page)} aria-label={'View ' + page.name} title="View page">
               <Eye size={16} aria-hidden="true" />
             </Link>
             {mayEdit(page) && <Link to={edit(page)} aria-label={'Edit ' + page.name} title="Edit page">
               <Pencil size={16} aria-hidden="true" />
             </Link>}
-          </>}
+          </span>}
           rowActions={actions}
-          rowTone={(page) => APP_PAGE_STATUS[page.status].tone}
+          rowTone={(page) => page.in_bin ? 'neutral' : APP_PAGE_STATUS[page.status].tone}
           emptyTitle="No pages match"
           emptyMessage="Try other words or clear the filters."
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}

@@ -27,14 +27,18 @@ function openConfig(access: Permission[], mode: 'ok' | 'stale' | 'failed' | 'emp
     refresh: async () => {}, signOut: async () => {},
   };
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, options: RequestInit) => {
-    const path = new URL(String(input), 'http://localhost').pathname.replace(/^\/api/, '');
+    const url = new URL(String(input), 'http://localhost');
+    const path = url.pathname.replace(/^\/api/, '') + url.search;
     const body = options.body ? JSON.parse(String(options.body)) : undefined;
     calls.push({ path, method: options.method ?? 'GET', body });
     if (mode === 'failed') return Response.json({ success: '0', type: 'unavailable', message: 'Settings unavailable.' }, { status: 503 });
     if (mode === 'stale' && body) return Response.json({ success: '0', type: 'conflict', message: 'Someone else changed this setting.' }, { status: 409 });
     const current = mode === 'stale' && calls.length > 1 ? { ...site, value: 'Latest site' } : site;
+    const all = mode === 'empty' ? [] : [current, social];
+    const rows = url.searchParams.has('category') ? (url.searchParams.has('search') ? [] : [social])
+      : url.searchParams.has('search') ? [current] : all;
     const data = body ? { setting: { ...site, value: body.value, revision: 'b'.repeat(64) } }
-      : { rows: mode === 'empty' ? [] : [current, social] };
+      : { rows, groups: [site.group, social.group], total: rows.length, available: all.length };
     return Response.json({ success: '1', type: 'ok', message: 'Done', data });
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -60,14 +64,18 @@ it('read-only staff can filter the safe settings by category and help without ed
   expect(screen.getByText('View only')).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
   fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Social links' } });
+  expect(await screen.findByText('1 of 2 settings')).toBeVisible();
   expect(screen.queryByText('Example')).toBeNull();
   const search = screen.getByRole('searchbox', { name: 'Search settings' });
   fireEvent.change(search, { target: { value: '  visitors  ' } });
-  expect(screen.getByText('No matching settings')).toBeVisible();
+  expect(await screen.findByText('No matching settings')).toBeVisible();
   fireEvent.change(screen.getByLabelText('Category'), { target: { value: '' } });
-  expect(screen.getByText('Example')).toBeVisible();
+  expect(await screen.findByText('Example')).toBeVisible();
   expect(screen.queryByText('TikTok')).toBeNull();
-  expect(calls).toHaveLength(1);
+  expect(calls.map(call => call.path)).toEqual([
+    '/site-config', '/site-config?category=Social+links',
+    '/site-config?search=visitors&category=Social+links', '/site-config?search=visitors',
+  ]);
 });
 
 it('validates locally, prevents duplicate submissions and updates only the saved setting', async () => {

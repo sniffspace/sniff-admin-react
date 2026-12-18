@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { cardDrag, movedItems } from '../app-pages/cardOrder';
+import { useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { ItemTools } from './ListItem';
@@ -32,6 +33,7 @@ const swapped = <T,>(list: T[], from: number, by: -1 | 1) =>
  * @returns The table as a grid of text boxes.
  */
 export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }: Props) {
+  const group = useId();
   const [selected, setSelected] = useState<[number, number]>([0, 0]);
   const width = Math.max(1, ...rows.map((row) => row.cells?.length ?? 0));
   const grid = (rows.length ? rows : [{ cells: [''] }]).map((row) => ({
@@ -57,7 +59,13 @@ export function TableGridEditor({ rows, change, maxRows, maxColumns, maxLength }
           <tbody>
             {grid.map((row, r) => (
               <tr key={r}>
-                <th scope="row" data-chosen={r === rowIndex || undefined}>{r + 1}</th>
+                <th scope="row" data-chosen={r === rowIndex || undefined} title="Drag to move row"
+                  {...cardDrag(group,String(r),grid.length > 1 ? intent => {
+                    const changed = movedItems(grid,intent);
+                    if (!changed) return;
+                    change(changed.next);
+                    setSelected([changed.to,columnIndex]);
+                  } : undefined)}>{r + 1}</th>
                 {row.cells.map((cell, c) => (
                   <td key={c}>
                     <textarea

@@ -1,7 +1,9 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { Pencil, Plus } from 'lucide-react';
 import { layerName } from '../app-pages/nativeDesign';
 import { PictureBase } from './BuilderPictureField';
 import type { Layer } from './layers';
+import { PreviewPanels } from './PreviewPanels';
 import { Sample } from './TemplatePreview';
 import styles from './TemplatePreview.module.css';
 
@@ -9,7 +11,9 @@ interface Props {
   block: Layer;
   index: number;
   base?: string | null;
+  selected?: string;
   select?: (id: string) => void;
+  insert?: (id: string) => void;
   slots?: Record<string, string>;
   original?: (id: string) => ReactNode;
 }
@@ -20,20 +24,31 @@ interface Props {
  * @param props - The block and any original section placed inside it.
  * @returns A preview with a keyboard-accessible edit target for every block.
  */
-export function ContentBlock({ block, index, base, select, slots, original }: Props) {
+export function ContentBlock({ block, index, base, selected, select, insert, slots, original }: Props) {
   const library = useContext(PictureBase);
+  const edit = useRef<HTMLButtonElement>(null);
+  const current = Boolean(select && selected === block.id);
+  useEffect(() => {
+    if (current) edit.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [current]);
   const container = Array.isArray(block.blocks);
   const name = layerName(block);
   const source = slots?.[block.id];
-  return <div className={styles.offlineBlock}>
+  return <div className={styles.offlineBlock} data-editor-layer={block.id} data-editor-kind={block.type}>
     <div className={styles.blockPart}>
       {container ? <strong>{name}</strong> : <div className={styles.paper}>
         <Sample node={block} depth={0} index={index} base={base ?? library} />
       </div>}
-      {select && <button type="button" aria-label={'Edit ' + name} aria-haspopup="dialog" onClick={() => select(block.id)} />}
+      {select && <button ref={edit} type="button" aria-current={current || undefined} aria-label={'Edit ' + name} aria-haspopup="dialog" onClick={() => select(block.id)}>
+        <span className={styles.editHandle}><Pencil size={14} aria-hidden="true" /></span>
+      </button>}
+      {insert && container && <button className={styles.addHandle} type="button" aria-label={'Add inside ' + name}
+        title={'Add inside ' + name} aria-haspopup="dialog" onClick={() => insert(block.id)}>
+        <Plus size={17} aria-hidden="true" />
+      </button>}
     </div>
     {source && original?.(source)}
-    {block.blocks?.map((child, position) => <ContentBlock key={child.id} index={position} block={child}
-      select={select} base={base} slots={slots} original={original} />)}
+    {container && <PreviewPanels block={block} parts={block.blocks!.map((child, position) => <ContentBlock key={child.id} index={position} block={child}
+      selected={selected} select={select} insert={insert} base={base} slots={slots} original={original} />)} />}
   </div>;
 }

@@ -1,6 +1,7 @@
 import type { HomeCardSelection } from './nativeDesign';
 import type { CellChange } from '../builder/tableCells';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { CardOrder } from './cardOrder';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLinkedLayout } from './linkedLayout';
 import { DESIGN_PATH } from './nativeDesign';
 import { Button } from '@/components/ui';
@@ -24,13 +25,16 @@ type Props = {
   onHomeCard?:(card:HomeCardSelection)=>void;
   onBrochure?: (id: number) => void;
   onInsert?:(mode:string)=>void;
+  onLayerFocus?: (id:string)=>void;
+  onKey?: (key:string,shift:boolean)=>void;
   onAction?:(path:string,action:string,x:number,y:number)=>void;
   onInspect?: (path:string)=>void;
   onPicture?: (target: LiveTarget, file: File) => void;
 };
 
 /** Displays a real visitor route and sends its unsaved field changes to that frame only. */
-export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onBrochure,onInsert,onAction, reveal,history }: Props) {
+export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect, onText, onPicture, onInspect, onCell,onHomeCard,onBrochure,onInsert,onAction,onLayerFocus,onKey, reveal,history }: Props) {
+  const move = useContext(CardOrder);
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(0);
   const origin = new URL(src).origin;
@@ -51,6 +55,22 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
         return;
       }
       if(history)return;
+      if (event.data?.type === 'sniff:builder-focus' && typeof event.data.id === 'string') {
+        onLayerFocus?.(event.data.id);
+        return;
+      }
+      if (event.data?.type === 'sniff:move-entry') {
+        const {from, to, side, path} = event.data;
+        if (typeof path === 'string' && typeof from === 'string' && typeof to === 'string' &&
+            (side === 'before' || side === 'after') && payload.targets.some(t => t.field === path && t.entryId === from && t.movable)) {
+          move?.({path,from,to,side});
+        }
+        return;
+      }
+      if (event.data?.type === 'sniff:builder-key' && typeof event.data.key === 'string') {
+        onKey?.(event.data.key, event.data.shift === true);
+        return;
+      }
       if (page.key === 'brochure' && event.data?.type === 'sniff:add-brochure') {
         onBrochure?.(0);
         return;
@@ -85,7 +105,7 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [origin, onSelect, onText, onPicture, onInspect, onHomeCard,onBrochure,onCell,onInsert,onAction, page.key,payload.targets, values,history]);
+  }, [origin, onSelect, onText, onPicture, onInspect, onHomeCard,onBrochure,onCell,onInsert,onAction,onLayerFocus,onKey,move, page.key,payload.targets, values,history]);
   useEffect(() => {
     if (ready) frame.current?.contentWindow?.postMessage(payload, origin);
   }, [origin, payload, ready]);
@@ -116,6 +136,7 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
         title={page.name + ' live editor'}
         frameRef={frame}
         liveEdit
+        waiting={!ready && !late}
         onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'sniff:screen-hello' }, origin)}
       />
     </>

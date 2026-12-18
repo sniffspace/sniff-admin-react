@@ -2,7 +2,8 @@ import { buttonFields } from './editorUrls';
 import { CanvasSelectionContext } from './selection-focus';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Lock, Plus, RotateCcw } from 'lucide-react';
+import { cardDrag, CardOrder } from './cardOrder';
+import { GripVertical, Lock, Plus, RotateCcw } from 'lucide-react';
 import { Button, inputClassName } from '@/components/ui';
 import fieldStyles from '@/components/ui/Field.module.css';
 import type { AppPage, AppPageField, AppPageListField, AppPageSection } from './api';
@@ -145,6 +146,7 @@ interface SectionPanelProps {
 
 /** The form for a section: what it holds. Showing or hiding it stands above, where every part has it. */
 function SectionPanel({ section, values, problems, actions, onChange, onSelect }: SectionPanelProps) {
+  const moveCard = useContext(CardOrder);
   return (
     <>
       {section.description ? <p className={styles.intro}>{section.description}</p> : null}
@@ -195,8 +197,9 @@ function SectionPanel({ section, values, problems, actions, onChange, onSelect }
                 {showCards && list.length > 0 ? (
                   <div className={styles.cardPicker}>
                     {list.map((entry, index) => (
-                      <button key={entry._id} type="button" className={styles.partButton} onClick={() => onSelect({ kind: 'entry', section: section.id, path: field.path, id: entry._id })}>
-                        <span>{index + 1}. {entryName(field, entry, index, wordsOf)}</span>
+                      <button key={entry._id} {...cardDrag(field.path,entry._id, !actions.busy && !field.locked && !section.locked && list.length > 1 ? moveCard : undefined)}
+                        type="button" className={styles.partButton} onClick={() => onSelect({ kind: 'entry', section: section.id, path: field.path, id: entry._id })}>
+                        <span>{moveCard && !field.locked && !section.locked && list.length > 1 && <GripVertical size={15} aria-hidden="true" />}{index + 1}. {entryName(field, entry, index, wordsOf)}</span>
                         <span>Edit {oneOf(field)}</span>
                       </button>
                     ))}

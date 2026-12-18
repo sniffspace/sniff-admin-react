@@ -114,7 +114,7 @@ export interface RowActionDef<TRow extends Entity> {
   state?: (row: TRow) => unknown;
   onSelect?: (row: TRow) => void | Promise<void>;
   /** A confirm dialog before onSelect; the text names the record. */
-  confirm?: (row: TRow) => { title: string; message: string; confirmLabel?: string };
+  confirm?: (row: TRow) => { title: string; message: string; confirmLabel?: string; typeToConfirm?: string };
 }
 
 export interface BulkActionDef {

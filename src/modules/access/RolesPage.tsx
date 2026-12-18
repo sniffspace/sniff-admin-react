@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useCatalogueSearch } from '@/hooks/useCatalogueSearch';
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Plus, ShieldCheck } from 'lucide-react';
 import { Badge, Card, LinkButton, PageHead } from '@/components/ui';
 import { ColumnVisibilitySwitch } from '@/components/columns/RoleColumns';
@@ -14,11 +15,16 @@ import styles from './Access.module.css';
 
 export default function RolesPage() {
   const { can, user } = useAuth();
-  const [search, setSearch] = useState('');
-  const roles = useQuery({ queryKey: accessKeys.roles, queryFn: ({ signal }) => accessApi.roles(signal) });
-  const term = search.trim().toLowerCase();
-  const rows = roles.data?.rows ?? [];
-  const matches = term ? rows.filter(role => role.name.toLowerCase().includes(term)) : rows;
+  const { search, setSearch, term } = useCatalogueSearch();
+  const roles = useQuery({
+    queryKey: term ? [...accessKeys.roles, { search: term }] : accessKeys.roles,
+    queryFn: ({ signal }) => accessApi.roles(signal, term),
+    placeholderData: keepPreviousData,
+    gcTime: term ? 0 : undefined,
+  });
+  const matches = roles.data?.rows ?? [];
+  const available = roles.data?.available ?? matches.length;
+  const searching = roles.isPlaceholderData || search.trim() !== term;
 
   useEffect(() => {
     document.title = 'Roles · SniffSpace Admin';
@@ -42,21 +48,21 @@ export default function RolesPage() {
         }
       />
       <ColumnVisibilitySwitch />
-      {rows.length > 0 && !roles.error && (
+      {(available > 0 || search || term) && (
         <div className={styles.roleTools}>
-          <SearchInput value={search} onChange={setSearch} label="Search roles" placeholder="Search roles by name" />
+          <SearchInput value={search} onChange={setSearch} label="Search roles" placeholder="Search roles by name or ID" />
           <span role="status">
-            {term ? `Showing ${matches.length} of ${rows.length} roles` : pluralise(rows.length, 'role', 'roles')}
+            {searching ? 'Searching…' : term ? `Showing ${roles.data?.total} of ${available} roles` : pluralise(available, 'role', 'roles')}
           </span>
         </div>
       )}
       {roles.error ? (
         <ErrorState error={roles.error} onRetry={() => void roles.refetch()} />
-      ) : roles.isPending ? (
+      ) : roles.isPending || searching ? (
         <Card flush>
           <TableSkeleton rows={4} columns={3} />
         </Card>
-      ) : roles.data.rows.length === 0 ? (
+      ) : available === 0 ? (
         <EmptyState title="No admin roles" />
       ) : matches.length === 0 ? (
         <EmptyState title="No matching roles" message="Try another name or clear the search." />

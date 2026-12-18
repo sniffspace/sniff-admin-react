@@ -39,6 +39,7 @@ interface Props {
   /** What the frame shows, for screen readers. */
   title: string;
   liveEdit?: boolean;
+  waiting?: boolean;
   /** Whether the frame takes all the height it is given, as the page of the editing screen does. */
   fill?: boolean;
   frameRef?: Ref<HTMLIFrameElement>;
@@ -52,7 +53,7 @@ interface Props {
  * @param props - The address, the device and what to tell the editor.
  * @returns The framed page, with a placeholder until it has loaded.
  */
-export function AppFrame({ src, device, title, frameRef, onLoad, liveEdit = false, fill = liveEdit }: Props) {
+export function AppFrame({ src, device, title, frameRef, onLoad, waiting, liveEdit = false, fill = liveEdit }: Props) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const size = APP_WINDOW[device];
   const { holder, scale, frameWidth, frameHeight } = useCanvasFrame(size.width, size.height, fill, 0, fill && device === 'desktop');
@@ -62,6 +63,7 @@ export function AppFrame({ src, device, title, frameRef, onLoad, liveEdit = fals
         <iframe
           key={src}
           ref={frameRef}
+          inert={waiting || undefined}
           src={frameAddress(src, liveEdit)}
           title={title}
           style={{ width: frameWidth, height: frameHeight, transform: scale === 1 ? undefined : `scale(${scale})` }}
@@ -70,7 +72,7 @@ export function AppFrame({ src, device, title, frameRef, onLoad, liveEdit = fals
             onLoad?.();
           }}
         />
-        {loadedSrc === src ? null : (
+        {(waiting ?? (loadedSrc !== src)) && (
           <div className={styles.loading} role="status" aria-label="Opening the page in the app">
             <span />
             <span />

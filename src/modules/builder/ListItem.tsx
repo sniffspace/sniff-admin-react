@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, CopyPlus, ImageOff, Trash2 } from 'lucide-react';
+import type { cardDrag } from '../app-pages/cardOrder';
+import { GripVertical, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, CopyPlus, ImageOff, Trash2 } from 'lucide-react';
 import styles from './BlockFields.module.css';
 
 interface ToolsProps {
@@ -34,6 +35,7 @@ export function ItemTools({ name, first, last, move, copy, remove, full, sideway
 }
 
 interface ItemProps extends ToolsProps {
+  drag?: ReturnType<typeof cardDrag>;
   /** The entry's place in its list, such as "Question 2". */
   title: string;
   /** The entry's own first words, which it is known by while it is folded. */
@@ -52,11 +54,12 @@ interface ItemProps extends ToolsProps {
  * @param props - The heading, the buttons' settings, whether it folds, and the fields.
  * @returns The entry as a named group.
  */
-export function ListItem({ title, words, picture, open, toggle, copy, children, ...tools }: ItemProps) {
+export function ListItem({ drag, title, words, picture, open, toggle, copy, children, ...tools }: ItemProps) {
   const folds = open !== undefined;
   const [broken, setBroken] = useState('');
   return <div className={styles.item} role="group" aria-label={title} data-open={open || undefined}>
-    <div className={styles.itemHead}>
+    <div {...drag} className={styles.itemHead}>
+      {drag?.draggable && <GripVertical size={15} aria-hidden="true" />}
       {folds
         ? <button type="button" className={styles.itemName} aria-expanded={open} onClick={toggle}>
           <ChevronRight size={16} aria-hidden="true" />
