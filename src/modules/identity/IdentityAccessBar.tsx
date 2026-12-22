@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { calendarPosition } from '@/components/common/calendarPosition';
 import { Info, Clock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { useAccessCode } from './useAccessCode';
 import { useIdentityAccess } from './useIdentityAccess';
+import { topBarTurn } from './topBarTurn';
 import styles from './IdentityAccess.module.css';
 
 /** Shows the access explanation without changing the height of the status bar. */
@@ -67,17 +68,38 @@ function AccessInformation({ text }: { text: string }) {
  * list and every filter's picker - until the window ends; only downloaded files
  * (exports) stay masked, because a file cannot expire. The bar sits on a record's
  * own page (and in the payout dialogs), where the code is entered.
+ *
+ * Owner, 22 Dec 2026: on a page it is drawn in the top bar (Header's slot), as one pill, so it takes no
+ * room above the list and stays in reach while the page scrolls. Inside a popup it stays with the
+ * popup's own content, because the top bar is behind the popup; so does a screen without the top bar.
+ *
+ * @returns {JSX.Element} The strip, drawn in the top bar or in place.
  */
 export function IdentityAccessBar() {
   const access = useIdentityAccess();
   const code = useAccessCode(access.onUnlocked);
+  const marker = useRef<HTMLSpanElement>(null);
+  const token = useRef({}).current;
+  const [topBar, setTopBar] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const popup = marker.current?.closest('[aria-modal="true"], dialog');
+    const slot = popup ? null : document.getElementById('identity-access-slot');
+    setTopBar(slot);
+    if (!slot) return undefined;
+    topBarTurn.join(token);
+    return () => topBarTurn.leave(token);
+  }, [token]);
+  const first = useSyncExternalStore(topBarTurn.subscribe, topBarTurn.first, () => null);
+  /* Where this strip stands in the page: it tells a popup from a page, and takes no room itself. */
+  const place = <span ref={marker} hidden />;
 
   /* Until the first answer arrives, neither state is known - say nothing. */
-  if (access.loading) return null;
+  if (access.loading) return place;
+  /* The top bar shows the strip once; another strip on the same page draws nothing while it waits its turn. */
+  if (topBar && first !== token) return place;
 
-  return (
-    <>
-      <section className={styles.bar} aria-label="Access to real customer details">
+  const bar = (
+      <section className={topBar ? `${styles.bar} ${styles.topBar}` : styles.bar} data-revealed={access.revealed || undefined} aria-label="Access to real customer details">
         <span className={styles.barIcon} aria-hidden="true">
           {access.revealed ? <Eye size={18} /> : <ShieldCheck size={18} />}
         </span>
@@ -110,7 +132,12 @@ export function IdentityAccessBar() {
           )}
         </div>
       </section>
+  );
 
+  return (
+    <>
+      {place}
+      {topBar ? createPortal(bar, topBar) : bar}
       {code.dialog}
     </>
   );

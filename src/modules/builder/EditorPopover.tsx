@@ -1,6 +1,6 @@
 import { useContext, useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, PencilLine } from 'lucide-react';
 import { StudioDockContext } from './studioDock';
 import fields from './EditorFields.module.css';
 import styles from './EditorPopover.module.css';
@@ -17,6 +17,8 @@ interface Props {
   backLabel?: string;
   /** The panel edits the chosen layer, so layer shortcuts keep working beside it. */
   layerSettings?: boolean;
+  /** Puts a Rename button in the heading: what a screen reader calls it, and what a press opens. */
+  nameTool?: { label: string; disabled?: boolean; run: () => void };
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * @param props - The tool's heading, content and what closing it does.
  * @returns A dialog that leaves the page and the bar above it usable, while the tool is open.
  */
-export function EditorPopover({ open, title, detail, children, actions, onClose, busy = false, backLabel = 'Back to Layers', layerSettings = false }: Props) {
+export function EditorPopover({ open, title, detail, children, actions, onClose, busy = false, backLabel = 'Back to Layers', layerSettings = false, nameTool }: Props) {
   const heading = useId();
   const panel = useRef<HTMLDivElement>(null);
   const startedInside = useRef(false);
@@ -43,7 +45,10 @@ export function EditorPopover({ open, title, detail, children, actions, onClose,
     panel.current?.focus({ preventScroll: true });
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected && document.activeElement === document.body) {
-        const current = previous.closest('[data-layer-keys]')?.querySelector<HTMLElement>('[data-layer-name][aria-pressed="true"]');
+        // A pasted layer can replace the original selection. Other commands return to their own trigger.
+        const current = previous.matches('[data-layer-name]')
+          ? previous.closest('[data-layer-keys]')?.querySelector<HTMLElement>('[data-layer-name][aria-pressed="true"]')
+          : null;
         (current ?? previous).focus({ preventScroll: true });
       }
     };
@@ -88,6 +93,9 @@ export function EditorPopover({ open, title, detail, children, actions, onClose,
           <h2 className={styles.title} id={heading} title={title}>{title}</h2>
           {detail && <p className={styles.detail} id={heading + '-detail'} title={detail}>{detail}</p>}
         </div>
+        {nameTool && <button type="button" disabled={busy || nameTool.disabled} onClick={nameTool.run} className={styles.tool} aria-haspopup="dialog" aria-label={nameTool.label} title="Rename">
+          <PencilLine size={17} aria-hidden="true" />
+        </button>}
       </header>
       <div className={`${styles.body} ${fields.fields}`}>{children}</div>
       {actions && <div className={styles.actions}>{actions}</div>}

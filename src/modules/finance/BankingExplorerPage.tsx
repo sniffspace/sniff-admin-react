@@ -60,9 +60,9 @@ export default function BankingExplorerPage() {
           <div><dt>Stored wallet portion</dt><dd>{formatMoney(data.booking.stored_wallet_paid_cents)}</dd></div>
           <div><dt>Stored other payment</dt><dd>{formatMoney(data.booking.stored_other_paid_cents)}</dd></div>
         </dl>
-        <Link to={`/bookings/${data.booking.id}`}>Open booking details</Link>
-        {data.booking.guest_id ? <p><Link to={`/finance/ledger/${data.booking.guest_id}`}>Open guest wallet statement</Link></p> : null}
-        {data.booking.host_id ? <p><Link to={`/finance/transactions?host_id=${data.booking.host_id}`}>Open host transactions</Link></p> : null}
+        <Link to={`/bookings/${data.booking.id}`}>View booking</Link>
+        {data.booking.guest_id ? <p><Link to={`/finance/ledger/${data.booking.guest_id}`}>View guest wallet statement</Link></p> : null}
+        {data.booking.host_id ? <p><Link to={`/finance/transactions?host_id=${data.booking.host_id}`}>View host transactions</Link></p> : null}
       </Card>
       <SourceRows title="Guest wallet movements" rows={data.wallet_rows} />
       <SourceRows title="Host transaction movements" rows={data.host_rows} />

@@ -39,7 +39,7 @@ export default function SpaceAlertsPage() {
     { key: 'postcode_distance', label: 'Radius', sortable: true, render: (r) => r.postcode_distance === null ? 'No radius' : `${r.postcode_distance} km` },
     { key: 'created_date', label: 'Created', sortable: true, render: (r) => r.created_date ? <Timestamp value={r.created_date} wall /> : '—' },
   ];
-  const actions: RowActionDef<SpaceAlert>[] = [{ key: 'open', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/space-alerts/${r.id}` }];
+  const actions: RowActionDef<SpaceAlert>[] = [{ key: 'open', label: 'View space alert', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/space-alerts/${r.id}` }];
   return <>
     <PageHead title="Space alerts" subtitle="Saved searches for customers looking for a nearby space." crumbs={[{ label: 'Marketing' }, { label: 'Space alerts' }]}
       actions={can('alerts.edit') ? <LinkButton to="/marketing/space-alerts/new" variant="primary" icon={<Plus size={17} aria-hidden="true" />}>Add alert</LinkButton> : undefined} />

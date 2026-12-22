@@ -91,6 +91,15 @@
   color: var(--color-text-link);
   text-decoration: underline;
 }
+.previewThumb {
+  position: relative;
+  width: min(100%, 220px);
+  height: 120px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
 .thumb {
   display: block;
   width: 100%;

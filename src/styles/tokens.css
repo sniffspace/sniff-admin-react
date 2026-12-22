@@ -164,6 +164,9 @@
   --space-8: 40px;
   --space-9: 48px;
   --control-height: 40px;
+  /* The space between the blocks above a list (page heading, access strip, tabs, figures, filters).
+     Kept small so the list itself starts high on the screen (client request, 22 Dec 2026). */
+  --list-gap: var(--space-3);
   --fs-label: 0.8125rem; /* 13: a field label, one step under the text it names */
 
   /* ---- radius (from the app's radius.ts) ---- */
@@ -393,4 +396,8 @@
 /* Fingers need the full 44 px; a mouse does not. */
 @media (pointer: coarse), (max-width: 700px) {
   :root { --control-height: 44px; }
+}
+/* On a phone every row above the list counts. */
+@media (max-width: 700px) {
+  :root { --list-gap: var(--space-2); }
 }

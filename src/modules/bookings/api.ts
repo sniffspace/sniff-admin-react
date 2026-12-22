@@ -137,6 +137,12 @@ export interface CustomerPriceSummary {
   total_cents: number;
   host_earnings_cents: number;
   platform_fees: {commission_percent:number;commission_cents:number;guest_fee_cents:number;total_cents:number};
+  /**
+   * The actual profit, sent only with the booking's own page: SniffSpace's fees less what the payment provider
+   * charged. `none` = no card or PayPal payment; `pending` = the fee is not synced yet; `unavailable` = this
+   * database has no payment-fee fields. The two amounts are null until the fee is known.
+   */
+  profit?: { state: 'synced' | 'none' | 'pending' | 'unavailable'; provider_fee_cents: number | null; profit_cents: number | null };
 }
 export interface ProviderMoney {value: string; currency: string}
 export interface BookingPayment {

@@ -35,15 +35,18 @@ export function StatCard({
   note,
   tone = 'neutral',
   icon,
+  compact = false,
 }: {
   label: string;
   value: ReactNode;
   note?: ReactNode;
   tone?: 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info';
   icon?: ReactNode;
+  /** A short tile for the row of figures above a list, so the list starts higher on the screen. */
+  compact?: boolean;
 }) {
   return (
-    <div className={`${styles.stat} ${styles[`stat_${tone}`] ?? ''}`}>
+    <div className={`${styles.stat} ${styles[`stat_${tone}`] ?? ''}`} data-compact={compact ? 'true' : undefined}>
       <div className={styles.statHead}>
         <span className={styles.statLabel}>{label}</span>
         {icon ? (

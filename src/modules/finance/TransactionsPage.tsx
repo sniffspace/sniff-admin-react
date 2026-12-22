@@ -10,6 +10,7 @@ import { Badge, Button, Card, PageHead, StatCard } from '@/components/ui';
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
@@ -90,7 +91,7 @@ export default function TransactionsPage() {
     {key:'host',label:'User',render:r=>r.host ? <Link to={'/customers/'+r.host.id}>{r.host.name}</Link> : '—'},
     {key:'paid',label:'Status',render:r=><span className={styles.statusCell}><Badge tone={ledgerStatus(r).tone} dot>{ledgerStatus(r).label}</Badge>{r.paid && r.paid_at && <small>{<Timestamp value={r.paid_at} wall />}</small>}</span>},
   ];
-  const rowActions: RowActionDef<LedgerRow>[] = [{ key: 'booking', label: 'Open the booking', icon: <Eye size={16} aria-hidden="true" />, show: (r) => Boolean(r.booking && r.booking.id), to: (r) => `/bookings/${r.booking?.id}` }];
+  const rowActions: RowActionDef<LedgerRow>[] = [{ key: 'booking', label: 'View booking', icon: <Eye size={16} aria-hidden="true" />, show: (r) => Boolean(r.booking && r.booking.id), to: (r) => `/bookings/${r.booking?.id}` }];
 
   rowActions.push({key:'edit',label:'Edit transaction',show:editable,onSelect:row=>setAction({row,mode:'edit'})},
     {key:'reverse',label:'Delete (reverse entry)',show:editable,onSelect:row=>setAction({row,mode:'reverse'})});
@@ -103,9 +104,9 @@ export default function TransactionsPage() {
         crumbs={[{ label: 'Finance' }, { label: 'Transactions' }]}
         actions={
           !guestView && can('finance.export') ? (
-            <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
+            <ListTool><Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
               Export CSV
-            </Button>
+            </Button></ListTool>
           ) : undefined
         }
       />
@@ -117,9 +118,9 @@ export default function TransactionsPage() {
       {guestView ? <Movements ledgerColumns /> : <>
       {list.data ? (
         <div className={financeStyles.figures} role="group" aria-label="Transaction totals">
-          <StatCard label="Transactions" value={list.data.total.toLocaleString('en-AU')} icon={<Receipt size={18} />} tone="info" />
-          <StatCard label="Credits" value={formatMoney(list.data.summary.credits_cents)} icon={<ArrowDownLeft size={18} />} tone="success" />
-          <StatCard label="Debits" value={formatMoney(list.data.summary.debits_cents)} icon={<ArrowUpRight size={18} />} tone="danger" />
+          <StatCard compact label="Transactions" value={list.data.total.toLocaleString('en-AU')} icon={<Receipt size={18} />} tone="info" />
+          <StatCard compact label="Credits" value={formatMoney(list.data.summary.credits_cents)} icon={<ArrowDownLeft size={18} />} tone="success" />
+          <StatCard compact label="Debits" value={formatMoney(list.data.summary.debits_cents)} icon={<ArrowUpRight size={18} />} tone="danger" />
         </div>
       ) : null}
       <div className={styles.filters}>

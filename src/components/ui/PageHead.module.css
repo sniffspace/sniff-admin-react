@@ -2,8 +2,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--list-gap);
   font-family: var(--admin-font);
   flex-wrap: wrap;
 }
@@ -18,11 +18,45 @@
   align-items: center;
   gap: var(--space-1);
   list-style: none;
-  margin: 0 0 var(--space-1);
+  margin: 0;
   padding: 0;
   font-size: var(--fs-xs);
   color: var(--color-text-muted);
 }
+/* The way back and the trail, on one line above the title. */
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin-bottom: 2px;
+}
+.textInline .trail { margin-bottom: 0; }
+/* Back: a round arrow that leads the page title (or the breadcrumb, where the title is not drawn). */
+.back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-end: var(--space-2);
+  padding: 0;
+  border: 1px solid var(--admin-button-edge);
+  border-radius: 50%;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.trail .back { width: 28px; height: 28px; margin-inline-end: 0; }
+@media (pointer: coarse), (max-width: 700px) {
+  .back, .trail .back { width: var(--control-height); height: var(--control-height); }
+}
+.back:hover { background: var(--admin-tint); border-color: var(--admin-accent); }
+.back:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+.back svg { flex: none; }
 .crumbs li {
   min-width: 0;
   display: inline-flex;
@@ -39,26 +73,64 @@
   color: var(--color-text-muted);
 }
 .actions :is(a, button) { min-height: var(--control-height); }
+/* Beside a one-line trail the page's buttons are as low as the pill in the top bar, so the heading is one short row
+   and nothing above the list is taller than it needs to be (owner, 22 Dec 2026). A finger keeps the full height. */
+@media (pointer: fine) and (min-width: 701px) {
+  .textInline ~ .actions { gap: var(--space-2); }
+  .textInline ~ .actions :is(a, button) {
+    min-height: 32px;
+    padding-block: 0;
+    padding-inline: var(--space-3);
+    font-size: var(--fs-sm);
+  }
+}
+/* Every button of this page is drawn in the list toolbar (ListTool): nothing is left to hold a row open. */
+.actions:empty { display: none; }
 .crumbs svg { flex: none; }
 .crumbs a:hover {
   color: var(--color-text-link);
 }
+/* The title and its description share one line when there is room (their first lines on one baseline);
+   with less room the description drops under the title. Either way no row is spent on white space. */
 .titleRow {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+/* The top bar already names this page: the trail and the description then share one line. */
+.textInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+.textInline .crumbs ol { margin-bottom: 0; }
+.textInline .titleRow { flex: 1 1 20rem; min-width: 0; }
+/* Only the unseen title inside: the wrapper takes no box, so it leaves no gap before the description. */
+.titleOnlyHidden { display: contents; }
+/* The title with its badge or control, centred on each other as before. */
+.titleMain {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  max-width: 100%;
 }
 .title {
   font-size: var(--fs-2xl);
   font-weight: var(--fw-semibold);
   letter-spacing: -0.02em;
-  line-height: 1.25;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .subtitle {
-  flex-basis: 100%;
+  flex: 1 1 20rem;
+  min-width: 0;
+  margin: 0;
   font-size: var(--fs-xs);
+  line-height: 1.5;
   color: var(--color-text-muted);
 }
 .actions {
@@ -74,9 +146,12 @@
   .title {
     font-size: var(--fs-xl);
   }
+  /* On a phone the description always has the full width under the title. */
+  .subtitle, .textInline .titleRow { flex-basis: 100%; }
 }
 /* A finger needs the full height on a link; a mouse does not, and the trail sits closer to its title. */
 @media (pointer: coarse), (max-width: 700px) {
   /* A plain length: a percentage here is not counted in the item, and the arrow then sits on the next word. */
   .crumbs a { min-height: 44px; margin-block: -13px; }
+  .back { min-height: var(--control-height); }
 }

@@ -23,4 +23,4 @@
 .address { display: block; min-width: 0; overflow-wrap: anywhere; }
 .address small { display: block; color: var(--color-text-secondary); }
 .kinds { composes: group from '../../components/common/FilterNav.module.css'; margin-bottom: var(--space-4); }
-.filters { margin-bottom: var(--space-4); }
+.filters { margin-bottom: var(--list-gap); }

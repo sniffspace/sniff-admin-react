@@ -4,7 +4,7 @@ import { ChevronDown, KeyRound, ShieldCheck, LogOut, Menu, Moon, Plus, Sun, User
 import { useAuth } from '@/context/useAuth';
 import { authAppSignInUrl } from '@/modules/auth/api';
 import { useTheme } from '@/context/useTheme';
-import { MODULES, moduleForPath } from '@/data/modules';
+import { MODULES, moduleForPath, screenLabel } from '@/data/modules';
 import logo from '@/assets/sniffspace-logo.webp';
 import styles from './Header.module.css';
 
@@ -19,6 +19,8 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
   const createRef = useRef<HTMLDivElement>(null);
 
   const current = moduleForPath(pathname);
+  /* "Users" on the list; "New user", "View user" or "Edit user" on one record's screens. */
+  const label = screenLabel(pathname) ?? current?.label;
   const quickCreates = MODULES.filter((m) => m.quickCreate && can(m.permission) && can(m.quickCreate.permission));
 
   /* Click outside / Escape closes either menu. */
@@ -58,15 +60,18 @@ export default function Header({ onMenuClick, menuOpen = false }: { onMenuClick:
         <img src={logo} alt="" width={154} height={74} />
       </Link>
       <div className={styles.where}>
-        {current ? <span className={styles.module}>{current.label}</span> : null}
+        {current ? <span className={styles.module}>{label}</span> : null}
         {current?.key === 'dashboard'
           ? <div className={styles.section} id="dashboard-subtitle" />
+          : current && label !== current.label ? <span className={styles.section}>{current.label}</span>
           : current && current.group !== current.label ? <span className={styles.section}>{current.group}</span> : null}
       </div>
 
       <div className={styles.spacer} />
       {current?.key === 'dashboard' ? <div className={styles.toolbar} id="dashboard-toolbar" /> : null}
 
+      {/* The access strip of the page on screen is drawn here (IdentityAccessBar), so it takes no room in the page. */}
+      <div id="identity-access-slot" className={styles.identitySlot} />
       <div id="page-cue-slot" className={styles.cueSlot} />
       {quickCreates.length ? (
         <div className={styles.menuWrap} ref={createRef}>

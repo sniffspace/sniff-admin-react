@@ -58,8 +58,22 @@ function LibraryList({ kind }: { kind: LibraryKind }) {
   const words = LIBRARY[kind];
   useEffect(() => { document.title = words.many + ' · SniffSpace Admin'; }, [words]);
   const list = useQuery({ queryKey: [...libraryKey, kind, table.key], queryFn: ({ signal }) => libraryApi.list(kind, table.queryParams, signal), placeholderData: keepPreviousData });
+  /**
+   * Moves a library entry to the bin or back, and says in a toast what happened either way.
+   *
+   * @param row - The entry to move.
+   * @param to - Into the bin, or back out of it.
+   * @returns A promise that never rejects, so the question that asked for it always closes.
+   */
   const move = async (row: LibraryRow, to: 'bin' | 'restore') => {
-    await libraryApi.move(kind, row.key, to);
+    try {
+      await libraryApi.move(kind, row.key, to);
+    } catch (failure) {
+      // The request is sent quietly, so a refusal (a Saved section still shown on a page) is said here or nowhere.
+      toast.error(words.one + (to === 'bin' ? ' not moved to bin' : ' not restored'), failure instanceof Error ? failure.message : undefined);
+      void cache.invalidateQueries({ queryKey: libraryKey });
+      return;
+    }
     await cache.invalidateQueries({ queryKey: libraryKey });
     toast.success(to === 'bin' ? words.one + ' moved to bin' : words.one + ' restored', row.name);
   };
@@ -71,11 +85,11 @@ function LibraryList({ kind }: { kind: LibraryKind }) {
     { key: 'in_bin', label: 'Status', width: '150px', render: row => <Badge dot tone={row.in_bin ? 'neutral' : row.live_version ? 'success' : 'warning'}>{row.in_bin ? 'In bin' : row.live_version ? 'Ready to use' : 'Not published'}</Badge> },
   ];
   const actions: RowActionDef<LibraryRow>[] = [
-    { key: 'view', label: 'View', show: row => !row.in_bin, icon: <Eye size={16} aria-hidden="true" />, to: row => libraryPath(kind, row.key) },
-    { key: 'edit', label: 'Edit', permission: 'builder.edit', show: row => !row.in_bin, icon: <Pencil size={16} aria-hidden="true" />, to: row => libraryPath(kind, row.key) + '/edit' },
+    { key: 'view', label: 'View ' + words.one.toLowerCase(), show: row => !row.in_bin, icon: <Eye size={16} aria-hidden="true" />, to: row => libraryPath(kind, row.key) },
+    { key: 'edit', label: 'Edit ' + words.one.toLowerCase(), permission: 'builder.edit', show: row => !row.in_bin, icon: <Pencil size={16} aria-hidden="true" />, to: row => libraryPath(kind, row.key) + '/edit' },
     { key: 'bin', label: 'Move to bin', tone: 'danger', permission: 'builder.publish', show: row => !row.in_bin, icon: <Trash2 size={16} aria-hidden="true" />,
       confirm: row => ({ title: `Move ${row.name} to the bin?`, message: 'You can restore it from the bin.', confirmLabel: 'Move to bin' }), onSelect: row => move(row, 'bin') },
-    { key: 'restore', label: 'Restore', permission: 'builder.publish', show: row => row.in_bin, icon: <RotateCcw size={16} aria-hidden="true" />, onSelect: row => move(row, 'restore') },
+    { key: 'restore', label: 'Restore ' + words.one.toLowerCase(), permission: 'builder.publish', show: row => row.in_bin, icon: <RotateCcw size={16} aria-hidden="true" />, onSelect: row => move(row, 'restore') },
   ];
   return <>
     <PageHead title={words.many} subtitle={words.about} crumbs={[{ label: 'Marketing' }, { label: 'Pages', to: builderPath }, { label: words.many }]}

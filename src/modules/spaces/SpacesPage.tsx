@@ -8,6 +8,7 @@ import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { RowLegend } from '@/components/common/RowLegend';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
@@ -122,10 +123,10 @@ export default function SpacesPage() {
   ];
 
   const rowActions: RowActionDef<SpaceRow>[] = [
-    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (s) => `/spaces/${s.id}` },
+    { key: 'view', label: 'View space', icon: <Eye size={16} aria-hidden="true" />, to: (s) => `/spaces/${s.id}` },
     { key: 'edit', label: 'Edit space', icon: <Pencil size={16} />, permission: 'spaces.edit', to: (s) => `/spaces/${s.id}/edit` },
     { key: 'calendar', label: 'Opening hours', icon: <CalendarDays size={16} />, permission: 'spaces.view', to: (s) => `/spaces/${s.id}?tab=calendar` },
-    { key: 'host', label: 'Open the host', icon: <UserRound size={16} aria-hidden="true" />, to: (s) => `/customers/${s.host_id}`, show: (s) => Boolean(s.host_id) },
+    { key: 'host', label: 'View host', icon: <UserRound size={16} aria-hidden="true" />, to: (s) => `/customers/${s.host_id}`, show: (s) => Boolean(s.host_id) },
   ];
 
   return (
@@ -137,9 +138,9 @@ export default function SpacesPage() {
         actions={
           <>
           {canExport ? (
-            <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
+            <ListTool><Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
               Export CSV{list.data ? ` (${formatNumber(list.data.total)})` : ''}
-            </Button>
+            </Button></ListTool>
           ) : null}
           {can('spaces.edit') ? <LinkButton variant="primary" to="/spaces/new" icon={<Plus size={16} />}>Add space</LinkButton> : null}
           </>

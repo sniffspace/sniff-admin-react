@@ -5,7 +5,7 @@
   margin-bottom: var(--space-3);
 }
 .filters {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .notice {
   margin: 0 0 var(--space-3);
@@ -215,7 +215,7 @@
 /* ---------- tabs: the record's sections, in the admin's one tab look (FilterNav) ---------- */
 .tabs {
   composes: group from '../../components/common/FilterNav.module.css';
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 
 /* ---------- segmented choice (All / Shown / Hidden, which log): the same look ---------- */

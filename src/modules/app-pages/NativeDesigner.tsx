@@ -24,7 +24,7 @@ import { LayerTreeHeader } from '../builder/LayerTreeHeader';
 import { blockChoices } from '../builder/blockChoices';
 import { originalChoices } from './originalChoices';
 import { RenameLayer } from '../builder/RenameLayer';
-import {LayerActions,MoreActions,type MenuPoint} from '../builder/LayerActions';
+import {LayerActions,MoreActions,RenameAction,type MenuPoint} from '../builder/LayerActions';
 import {editLayer,findLayer,hiddenEverywhere,parentLayer,moveLayer,showLayer,type Layer} from '../builder/layers';
 import { dropLayer, type DropSide } from '../builder/relocate';
 import {LayerSection,PageSettingsRow,type LayersPanelProps} from './SectionNav';
@@ -70,6 +70,9 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
   const [menu,setMenu]=useState<(MenuPoint & { target?: { label: string; part: Selection } }) | null>(null);
   const [dialog,setDialog]=useState<'edit'|'rename'|'place'|null>(null);
   const [name,setName]=useState('');
+  // The rename box goes back to the settings it was opened from, or to the Layers list.
+  const [renameBack,setRenameBack]=useState<'edit'|null>(null);
+  const lastDialog=useRef(dialog);
   const [expanded,setExpanded]=useState<Set<string>>(new Set());
   const catalogue=useQuery({queryKey:['builder-catalogue'],queryFn:({signal})=>builderApi.catalogue(signal),enabled:Boolean(active || library || dialog==='edit'),staleTime:300000});
   const specs=catalogue.data??{};
@@ -80,6 +83,12 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
   const toggle=useCallback((id:string,open:boolean)=>setExpanded(old=>{const next=new Set(old);if(open)next.add(id);else next.delete(id);return next;}),[]);
   useEffect(()=>{if(chosen){toggle(chosen,true);setActive(chosen);}},[chosen,toggle,setActive]);
   useEffect(()=>{if(canvasBlock && findLayer(design.blocks,canvasBlock)){setActive(canvasBlock);setDialog('edit');onCanvasHandled();}},[canvasBlock,design.blocks,onCanvasHandled,setActive]);
+  useEffect(()=>{
+    const closed=(lastDialog.current==='edit'||lastDialog.current==='rename')&&dialog===null;
+    lastDialog.current=dialog;
+    // Settings that came back after a rename have no control of their own to hand the keyboard to, so the chosen layer's row takes it.
+    if(closed&&active&&document.activeElement===document.body)document.querySelector<HTMLElement>('[data-layer-id="'+CSS.escape(active)+'"] [data-layer-name]')?.focus({preventScroll:true});
+  },[dialog,active]);
   const save=(next:Design)=>{
     if (!next.slots && !next.rowSlots) { onChange(DESIGN_PATH, JSON.stringify(next)); return; }
     if (next.rowSlots) {
@@ -408,7 +417,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
       setMenu({ id, x, y, target });
     }
   },[canvasAction,handled,setActive,page.sections,values,openEditor,rowCommand,cards]);
-  const renameLayer = (id:string,label:string) => {setActive(id);setName(label);setDialog('rename');};
+  const renameLayer = (id:string,label:string) => {setActive(id);setName(label);setRenameBack(null);setDialog('rename');};
   /** Opens the menu for the list entry under the pointer, or for the part itself. */
   const contextMenu = (event: MouseEvent, id: string, source?: AppPageSection) => {
     event.preventDefault();
@@ -428,6 +437,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
   };
   const tree=(id:string): ReactNode=>{
     const menuButton = (name: string) => <>
+      <RenameAction name={name} disabled={busy} open={() => renameLayer(id, name)} />
       <span className={rows.grip} title="Drag to move" aria-hidden="true"><GripVertical size={15} /></span>
       <MoreActions name={name} expanded={menu?.id === id} open={(x, y) => showMenu(id, x, y)} />
     </>;
@@ -439,6 +449,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
           <button type="button" className={rows.name} title={name} aria-haspopup="dialog" onClick={() => openEditor({ kind: 'page' })}>
             <ContentIcon size={16} aria-hidden="true" /><span className={rows.words}><span>{name}</span></span>
           </button>
+          <RenameAction name={name} disabled={busy} open={() => renameLayer(id, name)} />
           <MoreActions name={name} expanded={menu?.id === id} open={(x, y) => showMenu(id, x, y)} />
         </div>
       </li>;
@@ -576,7 +587,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
       ] : [])
     ]:[
       ...fieldActions,
-      {name:target?'Edit section':'Edit',run:edit},{name:'Appearance',run:()=>setDialog('edit')},{name:'Rename',run:()=>{setName(title);setDialog('rename');}},{name:original ? 'Duplicate section' : 'Duplicate',run:dup},
+      {name:target?'Edit section':'Edit',run:edit},{name:'Appearance',run:()=>setDialog('edit')},{name:'Rename',run:()=>{setName(title);setRenameBack(null);setDialog('rename');}},{name:original ? 'Duplicate section' : 'Duplicate',run:dup},
       ...(original?[{name:'Move into layout',run:()=>setDialog('place')}]:[]),
       ...(original && ['section_heading','value_cards','story_rows','cta_copy','rich_text_section'].includes(original.type) ? [{
         name:'Convert to editable blocks',run:()=>{
@@ -606,8 +617,9 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
         setActive(original.id);setDialog(null);
       }}>Create a section here</Button>
     </Modal>}
-    {dialog==='rename'&&<RenameLayer section={!node || node.type==='section'} value={name} change={setName} close={()=>setDialog(null)} save={clean=>{if(node)blockChange(active,n=>({...n,advanced:{...n.advanced,label:clean}}));else save({...design,names:{...design.names,[active]:clean}});setDialog(null);}}/>}
-    {dialog==='edit'&&(node||original)&&<Modal open layerSettings title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={()=>setDialog(null)}>
+    {dialog==='rename'&&<RenameLayer section={!node || node.type==='section'} value={name} change={setName} backLabel={renameBack ? 'Back to settings' : undefined} close={()=>setDialog(renameBack)} save={clean=>{if(node)blockChange(active,n=>({...n,advanced:{...n.advanced,label:clean}}));else save({...design,names:{...design.names,[active]:clean}});setDialog(renameBack);}}/>}
+    {dialog==='edit'&&(node||original)&&<Modal open layerSettings title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={()=>setDialog(null)}
+      nameTool={{label:'Rename '+title,disabled:busy,run:()=>{setName(title);setRenameBack('edit');setDialog('rename');}}}>
       {catalogue.isLoading&&<BuilderLoading label="Loading block settings…" />}{catalogue.error&&<p role="alert">{catalogue.error.message} <button type="button" onClick={()=>void catalogue.refetch()}>Try again</button></p>}
       <InspectorTabs key={active} openLayer={setActive} addTo={addTo} advanced={Boolean(node)} layer={node??{id:active,type:'section',v:1,style:design.styles[active]}} initial={!node||['section','columns','grid','box'].includes(node.type)?'layout':'content'} change={updated=>{if(node)blockChange(active,()=>updated);else save({...design,styles:{...design.styles,[active]:updated.style??{}}});}}
         layout={node&&['columns','grid'].includes(node.type)?<BlockFields fields={layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>:undefined}>

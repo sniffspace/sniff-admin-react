@@ -8,7 +8,7 @@ import { BookingMessages } from './BookingMessages';
 import creditCardIcon from '@/assets/payment/credit_card.png';
 import paypalIcon from '@/assets/payment/paypal_icon.png';
 import walletIcon from '@/assets/payment/wallet_icon.png';
-import { BookingHistory, LegacyBookingHistory } from './BookingHistory';
+import { BookingLog } from './BookingHistory';
 import { DogPhoto } from '@/modules/dogs/DogPhoto';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
@@ -25,7 +25,6 @@ import type { BookingPerson, BookingRecord } from './api';
 import { CancelBookingDialog } from './CancelBookingDialog';
 import { GiftCardPayment } from './BookingDiscount';
 import { RefundBookingDialog } from './RefundBookingDialog';
-import { RefundHistory } from './RefundHistory';
 import { CreditHostDialog } from './CreditHostDialog';
 import { CloseRefundDialog, MarkRefundSentDialog } from './RefundDialogs';
 import type { RefundTarget } from './RefundDialogs';
@@ -339,7 +338,6 @@ export default function BookingDetailPage() {
           </div>
 
           <RefundCard d={d} canRefund={can('bookings.refund')} onSent={setSending} onClose={setClosing} />
-          <RefundHistory bookingId={d.booking.id} />
           {d.cancellation ? (
             <Card title="Cancellation">
               <dl className={styles.facts}>
@@ -419,7 +417,7 @@ export default function BookingDetailPage() {
             </p>
             {d.chat.messages > 0 && can('chat.view') ? <BookingMessages key={id} id={id} /> : null}
           </Card>
-          {d.history_mode === 'paged' ? <BookingHistory bookingId={id} /> : <LegacyBookingHistory record={d} />}
+          <BookingLog bookingId={id} record={d} />
       </div>
       {debit && can('bookings.refund') ? <DebitCreditDialog id={debit.bookingId ?? id} target={debit} close={() => setDebit(null)} /> : null}
       {can('bookings.cancel') ? <CancelBookingDialog open={cancelOpen} bookingId={d.booking.id} code={d.booking.code || String(d.booking.id)} onClose={() => setCancelOpen(false)} /> : null}

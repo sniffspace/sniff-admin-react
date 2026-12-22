@@ -1,0 +1,101 @@
+/* The "Review changes" popup: every change as a card, old on the left, new on the right. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.change {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  overflow: hidden;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-subtle);
+}
+.label {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.side {
+  min-width: 0;
+  padding: var(--space-3);
+}
+.side + .side {
+  border-left: 1px solid var(--color-border-subtle);
+}
+.sideLabel {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+.value {
+  margin: 0;
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+/* Words taken out: red tint and struck through. Words put in: green tint. The del / ins elements
+   say which is which to a screen reader, so the colour is never the only cue. */
+.side del,
+.side ins {
+  padding: 1px 3px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.side del {
+  background: var(--color-danger-50);
+  color: var(--color-danger-700);
+  text-decoration: line-through;
+}
+.side ins {
+  background: var(--color-success-100);
+  color: var(--color-success-700);
+  text-decoration: none;
+  font-weight: var(--fw-medium);
+}
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-style: italic;
+}
+/* A phone: old above new, each still named. */
+@media (max-width: 600px) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side + .side {
+    border-left: 0;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+}

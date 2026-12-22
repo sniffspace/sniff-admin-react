@@ -63,8 +63,8 @@ export default function GuestBookingsPage() {
     },
   ];
   const actions: RowActionDef<BookingGuest>[] = [
-    { key: 'bookings', label: 'Open bookings', icon: <CalendarCheck size={16} aria-hidden="true" />, to: (g) => bookingsOf(g.id) },
-    ...(can('customers.view') ? [{ key: 'customer', label: 'Open customer', icon: <UserRound size={16} aria-hidden="true" />, to: (g: BookingGuest) => `/customers/${g.id}` }] : []),
+    { key: 'bookings', label: 'View bookings', icon: <CalendarCheck size={16} aria-hidden="true" />, to: (g) => bookingsOf(g.id) },
+    ...(can('customers.view') ? [{ key: 'customer', label: 'View guest', icon: <UserRound size={16} aria-hidden="true" />, to: (g: BookingGuest) => `/customers/${g.id}` }] : []),
   ];
 
   return (

@@ -207,7 +207,7 @@ describe('Reviews tab', () => {
     expect(screen.getByText(/06\/10\/2026, 1:36 pm · booking #500290/)).toBeInTheDocument();
     expect(screen.getByText('No written review.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull();
-    expect(screen.getAllByRole('link', { name: 'Open' })[0]).toHaveAttribute('href', '/reviews/9');
+    expect(screen.getAllByRole('link', { name: 'View review' })[0]).toHaveAttribute('href', '/reviews/9');
     expect(document.body.textContent).not.toContain('***');
   });
 

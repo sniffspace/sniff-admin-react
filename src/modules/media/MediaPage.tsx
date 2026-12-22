@@ -14,6 +14,7 @@ import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { formatDay } from '@/lib/format';
 import { messageOf } from '@/lib/http';
+import { webAddress } from '@/lib/webAddress';
 import { MEDIA_STATUS, mediaApi, mediaKeys, mediaStatus } from './api';
 import type { MediaItem } from './api';
 import styles from './Media.module.css';
@@ -70,7 +71,8 @@ export default function MediaPage() {
     {
       key: 'url',
       label: 'Opens',
-      render: (item) => (item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer">{item.media_type === 'pdf' ? item.pdf_name || 'PDF' : item.url}</a> : <span className="text-muted">—</span>),
+      // Only an http or https address becomes a link; anything else stored is shown as plain text.
+      render: (item) => (webAddress(item.url) ? <a href={webAddress(item.url)!} target="_blank" rel="noopener noreferrer">{item.media_type === 'pdf' ? item.pdf_name || 'PDF' : item.url}</a> : item.url ? <span>{item.media_type === 'pdf' ? item.pdf_name || 'PDF' : item.url}</span> : <span className="text-muted">—</span>),
     },
     { key: 'publish_date', label: 'Published', sortable: true, width: '130px', render: (item) => (item.publish_date ? formatDay(item.publish_date) : <span className="text-muted">—</span>) },
     { key: 'sort_order', label: 'Sort order', sortable: true, width: '120px', align: 'right' },
@@ -78,13 +80,13 @@ export default function MediaPage() {
   ];
   const actions: RowActionDef<MediaItem>[] = canEdit
     ? [
-        { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: open },
-        { key: 'edit', label: 'Edit', icon: <Pencil size={16} aria-hidden="true" />, to: (item) => `${open(item)}/edit` },
+        { key: 'view', label: 'View media item', icon: <Eye size={16} aria-hidden="true" />, to: open },
+        { key: 'edit', label: 'Edit media item', icon: <Pencil size={16} aria-hidden="true" />, to: (item) => `${open(item)}/edit` },
         { key: 'hide', label: 'Hide from the app', icon: <EyeOff size={16} aria-hidden="true" />, show: (item) => item.enabled, onSelect: (item) => status.mutate(item) },
         { key: 'show', label: 'Show in the app', icon: <Eye size={16} aria-hidden="true" />, show: (item) => !item.enabled, onSelect: (item) => status.mutate(item) },
-        { key: 'delete', label: 'Delete', icon: <Trash2 size={16} aria-hidden="true" />, tone: 'danger', onSelect: (item) => setToDelete(item) },
+        { key: 'delete', label: 'Delete media item', icon: <Trash2 size={16} aria-hidden="true" />, tone: 'danger', onSelect: (item) => setToDelete(item) },
       ]
-    : [{ key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: open }];
+    : [{ key: 'view', label: 'View media item', icon: <Eye size={16} aria-hidden="true" />, to: open }];
 
   return (
     <>

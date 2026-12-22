@@ -25,6 +25,10 @@ export interface ModuleDef {
   permission: Permission;
   /** lucide icon name, resolved in the sidebar. */
   icon: string;
+  /** One of its records, in lower case ("user"): the top bar then says "New user", "View user" and "Edit user". */
+  noun?: string;
+  /** Screens under its address that have a fixed name and are not a record ("logs" in /spaces/logs). */
+  named?: readonly string[];
   /** A "+ New …" shortcut in the header. */
   quickCreate?: { label: string; path: string; permission: Permission };
   hideInNav?: boolean;

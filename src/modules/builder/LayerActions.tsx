@@ -2,7 +2,7 @@ import {Fragment,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
   ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Blocks, Bookmark, ClipboardPaste, Copy, CopyPlus, Ellipsis, FolderInput,
-  Paintbrush, PaintBucket, PaintRoller, Pencil, Plus, TextCursorInput, Trash2, type LucideIcon,
+  Paintbrush, PaintBucket, PaintRoller, Pencil, PencilLine, Plus, TextCursorInput, Trash2, type LucideIcon,
 } from 'lucide-react';
 import styles from './Layers.module.css';
 
@@ -25,6 +25,16 @@ const place = (action: LayerAction) => GROUPS.indexOf(lookOf(action.name)?.[2] ?
 /** Gives mouse, touch and keyboard users the same layer actions. */
 export function MoreActions({name,open,expanded}:{name:string;open:(x:number,y:number)=>void;expanded:boolean}){
   return <button type="button" aria-haspopup="menu" aria-expanded={expanded} title={'Actions for '+name} aria-label={'Actions for '+name} className={styles.act} onClick={event=>{const r=event.currentTarget.getBoundingClientRect();open(r.left,r.bottom);}}><Ellipsis size={17} aria-hidden="true"/></button>;
+}
+
+/**
+ * Offers a section or block a name of its own, on the row it has in Layers.
+ *
+ * @param props - The part's present name, what a press opens, and whether the editor is busy.
+ * @returns A button a mouse sees on the row it points at. A finger has the same choice in the row's menu.
+ */
+export function RenameAction({ name, open, disabled }: { name: string; open: () => void; disabled?: boolean }) {
+  return <button type="button" aria-haspopup="dialog" title="Rename" aria-label={'Rename ' + name} className={styles.act + ' ' + styles.rename} disabled={disabled} onClick={open}><PencilLine size={15} aria-hidden="true" /></button>;
 }
 
 /** Positions a keyboard-operable context menu inside the visible viewport. */

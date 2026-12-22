@@ -48,8 +48,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-4);
+  /* A slim strip: its controls keep their full height, the strip adds almost nothing around them. */
+  padding: 2px var(--space-3);
+  margin-bottom: var(--list-gap);
   border: 1px solid var(--color-border-subtle);
   background: var(--color-bg-subtle);
   border-radius: var(--radius-2xl);
@@ -59,8 +60,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border-radius: var(--radius-pill);
   background: var(--color-bg-sidebar-active);
@@ -133,6 +134,50 @@
 }
 
 .shortAction { display: none; }
+
+/* In the top bar (owner, 22 Dec 2026) the strip is one pill: it takes no room in the page and stays in
+   reach while a list scrolls. Its parts are the size of the top bar's own buttons. */
+.topBar {
+  flex-wrap: nowrap;
+  gap: 2px;
+  height: 36px;
+  margin: 0;
+  padding: 0 3px 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  white-space: nowrap;
+}
+.topBar[data-revealed] {
+  background: var(--color-bg-sidebar-active);
+  border-color: color-mix(in srgb, var(--color-brand-500) 40%, var(--color-border-subtle));
+}
+.topBar .barIcon { width: 24px; height: 24px; background: transparent; }
+.topBar .barText { flex: 0 1 auto; }
+.topBar .barTitle { min-height: 0; font-size: var(--fs-label); }
+.topBar .infoButton { flex-basis: 28px; width: 28px; height: 28px; }
+.topBar .barActions { gap: var(--space-1); }
+.topBar .barActions > button {
+  height: 28px;
+  min-height: 28px;
+  padding-inline: 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-label);
+}
+.topBar .clock { height: 28px; padding-inline: var(--space-2); font-size: var(--fs-label); background: var(--color-bg-surface); }
+.topBar .clockLow { background: var(--color-warning-50); }
+/* Less room in the top bar: the words give way and the button says what it does. */
+@media (max-width: 1180px) {
+  .topBar { padding-inline-start: 3px; }
+  .topBar .barIcon { display: none; }
+  .topBar .barTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (max-width: 640px) {
   .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 2px var(--space-2); gap: 4px; }
   .barIcon, .fullAction { display: none; }
@@ -143,4 +188,16 @@
   .barActions .clock { height: 28px; padding-inline: 5px; font-size: var(--fs-xs); }
   .barActions .clock > svg { display: none; }
   .barActions { align-self: start; }
+}
+/* A finger needs the full height; on a phone only the button (and the clock) are left. */
+@media (pointer: coarse), (max-width: 700px) {
+  .topBar { display: flex; height: auto; padding: 0; border: 0; background: transparent; }
+  .topBar[data-revealed] { background: transparent; }
+  .topBar .barText { display: none; }
+  .topBar .barActions { align-self: center; }
+  .topBar .barActions > button { height: var(--control-height); min-height: var(--control-height); min-width: var(--control-height); padding-inline: 0; justify-content: center; border-radius: var(--radius-md); }
+  /* The top bar of a phone has room for the eye alone; the button keeps its full name for screen readers. */
+  .topBar .barActions > button > span { display: none; }
+  .topBar .clock { height: 28px; padding-inline: 5px; font-size: var(--fs-xs); background: var(--color-bg-sidebar-active); }
+  .topBar .clock > svg { display: none; }
 }

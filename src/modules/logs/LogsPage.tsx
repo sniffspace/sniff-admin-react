@@ -5,6 +5,7 @@ import { Download, Eye } from 'lucide-react';
 import type { ColumnDef, FilterDef, RowActionDef } from '@/types';
 import { Badge, Button, Card, PageHead } from '@/components/ui';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { SearchInput } from '@/components/common/SearchInput';
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
@@ -162,7 +163,7 @@ export default function LogsPage() {
 
   /* Every admin list offers its row actions in the same place; the log is read-only, so Open is the one. */
   const rowActions: RowActionDef<LogRow>[] = [
-    { key: 'open', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/system/logs/${r.id}` },
+    { key: 'open', label: 'View activity log', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/system/logs/${r.id}` },
   ];
 
   const data = list.data;
@@ -216,12 +217,12 @@ export default function LogsPage() {
         crumbs={[{ label: 'System' }, { label: 'Activity logs' }]}
         actions={
           can('logs.view') ? (
-            <>
+            <ListTool>
             {nextPart ? <Button variant="secondary" disabled={exporting || !data} onClick={() => void exportCsv(true)}>Start new export</Button> : null}
             <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting} disabled={!data || list.isFetching}>
               {nextPart ? 'Download next part' : 'Export CSV'}
             </Button>
-            </>
+            </ListTool>
           ) : undefined
         }
       />

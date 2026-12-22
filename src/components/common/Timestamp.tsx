@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatDateTime, formatWallClock, SITE_ZONE } from '../../lib/format';
 import { instantOf, instantOfWall } from '../../lib/zones';
+import { timeConversionEnabled } from '../../lib/features';
 import { DateTimeStack } from './DateTimeStack';
 import { TimeConversion } from './TimeConversion';
 
@@ -28,7 +29,8 @@ export interface TimestampProps {
 }
 
 /**
- * One moment, shown the way this admin has always shown it - and, on hover, on
+ * One moment, shown the way this admin has always shown it - and, when the build switches the
+ * conversion card on (VITE_TIME_CONVERSION, off by default since 22 Dec 2026), on hover, on
  * keyboard focus or on a tap, the same moment in the admin's own computer clock,
  * in every Australian state and territory, and in UTC (owner, 4 Dec 2026).
  *
@@ -49,6 +51,15 @@ export function Timestamp({ value, wall = false, zone, spaceZone, stack = false,
       <span className={className} title={title}>
         {children ?? (label === '—' ? empty : label)}
       </span>
+    );
+  }
+
+  if (!timeConversionEnabled()) {
+    /* The conversion card is switched off (VITE_TIME_CONVERSION): the time stays readable by machines, with nothing to open. */
+    return (
+      <time className={className} dateTime={instant.toISOString()} title={title}>
+        {content}
+      </time>
     );
   }
 

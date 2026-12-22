@@ -1,5 +1,5 @@
 .toolbar { margin-bottom: var(--space-3); }
-.filters { margin-bottom: var(--space-4); }
+.filters { margin-bottom: var(--list-gap); }
 .code { color: var(--color-text-link); font-weight: var(--fw-semibold); text-decoration: none; white-space: nowrap; }
 .code:hover { text-decoration: underline; }
 .person { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

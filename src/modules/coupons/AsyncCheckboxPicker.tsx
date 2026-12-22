@@ -6,8 +6,16 @@ import type { CouponOption } from './api';
 import type { ListResult } from '@/types';
 import styles from './Coupons.module.css';
 
-interface Props { kind: 'customers' | 'spaces' | 'bookings'; label: string; selected: number[]; onChange: (ids: number[]) => void; disabled?: boolean; single?: boolean; source?: string; fetchOptions?: (params: { search?: string; page?: number; ids?: string }, signal?: AbortSignal) => Promise<ListResult<CouponOption> & { notice?: string }> }
-export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled, single = false, source = 'coupon', fetchOptions }: Props) {
+interface Props { kind: 'customers' | 'spaces' | 'bookings'; label: string; selected: number[]; onChange: (ids: number[]) => void; disabled?: boolean; single?: boolean; source?: string; error?: string; fetchOptions?: (params: { search?: string; page?: number; ids?: string }, signal?: AbortSignal) => Promise<ListResult<CouponOption> & { notice?: string }> }
+/**
+ * A searchable list of customers, spaces or bookings that keeps the chosen ids.
+ *
+ * @param props - What to search, the chosen ids and their change handler; `error` is the validation message
+ *   shown under the button and announced as its description. The button then carries data-invalid, because
+ *   a button has no aria-invalid state, so a form can still move focus to it.
+ * @returns The button, the chosen items and, while open, the search panel.
+ */
+export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled, single = false, source = 'coupon', fetchOptions, error }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -15,6 +23,7 @@ export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled,
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const errorId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const idsKey = [...selected].sort((a, b) => a - b).join(',');
   useEffect(() => {
@@ -44,9 +53,10 @@ export function AsyncCheckboxPicker({ kind, label, selected, onChange, disabled,
   const pager = results.data?.pagination;
   return <div className={styles.picker} ref={root}>
     <span className={styles.pickerLabel}>{label}</span>
-    <button type="button" ref={trigger} className={styles.pickerTrigger} aria-expanded={open} aria-controls={open ? panelId : undefined} disabled={disabled} onClick={() => setOpen(!open)}>
+    <button type="button" ref={trigger} className={styles.pickerTrigger} aria-expanded={open} aria-controls={open ? panelId : undefined} data-invalid={error ? 'true' : undefined} aria-describedby={error ? errorId : undefined} disabled={disabled} onClick={() => setOpen(!open)}>
       <span>{triggerText}</span><ChevronDown size={18} aria-hidden="true" />
     </button>
+    {error ? <p id={errorId} className={styles.error} role="alert">{error}</p> : null}
     {selected.length ? <div className={styles.chips} role="group" aria-label={`Selected ${kind}`}>{selected.map((id) => <span className={styles.chip} key={id}>{names.get(id) || `${kind === 'customers' ? 'Customer' : kind === 'bookings' ? 'Booking' : 'Space'} #${id}`}
       <button type="button" aria-label={`Remove ${kind === 'customers' ? 'customer' : kind === 'bookings' ? 'booking' : 'space'} ${id}`} disabled={disabled} onClick={() => toggle(id)}><X size={14} aria-hidden="true" /></button></span>)}</div> : null}
     {open ? <div id={panelId} className={styles.pickerPanel} role="group" aria-label={`${label} search and results`}>

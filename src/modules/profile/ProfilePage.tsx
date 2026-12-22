@@ -14,6 +14,8 @@ import { unreadableText } from '@/modules/customers/api';
 import styles from '@/modules/customers/Customers.module.css';
 import { profileApi, profileKeys } from './api';
 import type { Profile, ProfileData, ProfileLimits, ProfileSave } from './api';
+import { PasswordChecklist } from '@/components/common/PasswordChecklist';
+import { PASSWORD_HINT, passwordProblem } from '@/lib/passwordPolicy';
 
 /** The form: every value as typed; the country as the select's value. */
 interface Form {
@@ -68,7 +70,7 @@ const formFrom = (p: Profile): Form => ({
 });
 
 /** Old myAdmin's checks, in its order and with the server's own words (the server checks again and decides). */
-function check(f: Form, limits: ProfileLimits, identityOk: boolean): Errors {
+function check(f: Form, limits: ProfileLimits, identityOk: boolean, email: string | null): Errors {
   const e: Errors = {};
   const name = f.firstname.trim();
   if (!name) e.firstname = 'Please enter your name.';
@@ -105,10 +107,8 @@ function check(f: Form, limits: ProfileLimits, identityOk: boolean): Errors {
     if (!f.mobile.trim()) e.mobile = 'Please enter your mobile number.';
     else if (!/^[0-9+\-\s()]*$/.test(f.mobile)) e.mobile = 'Please enter a valid Australian phone number.';
     if (f.password) {
-      if (f.password.length < 7) e.password = 'Password must have at least 7 characters.';
-      else if (f.password.length > limits.password) e.password = `Password can be up to ${limits.password} characters.`;
-      else if (!/[A-Z]/.test(f.password) || !/\d/.test(f.password) || !/[^A-Za-z0-9\s]/.test(f.password)) e.password = 'Password must have at least one uppercase letter, one digit and one special character.';
-      else if (/\s/.test(f.password)) e.password = 'Whitespace is not allowed in the password.';
+      const problem = passwordProblem(f.password, [f.firstname, f.lastname, f.username, email]);
+      if (problem) e.password = problem;
       else if (!f.confirm_password) e.confirm_password = 'Please confirm the new password.';
       else if (f.confirm_password !== f.password) e.confirm_password = 'Confirm password must be the same as the new password.';
     }
@@ -173,7 +173,7 @@ export default function ProfilePage() {
 
   const submit = async () => {
     if (save.isPending) return;
-    const found = check(form, limits, identityOk);
+    const found = check(form, limits, identityOk, p?.email ?? null);
     setErrors(found);
     if (Object.keys(found).length) {
       setProblemTick((n) => n + 1);
@@ -314,10 +314,10 @@ export default function ProfilePage() {
         {identityOk ? (
           <Card title="Change password" aria-label="Change password" description="Leave both fields empty to keep your current password.">
             <div className={styles.formGrid}>
-              {input('password', 'New password', { type: 'password', max: limits.password, placeholder: 'Enter a new password', autoComplete: 'new-password',
-                hint: `Use 7 to ${limits.password} characters with an uppercase letter, a number and a special character. No spaces.` })}
+              {input('password', 'New password', { type: 'password', max: limits.password, placeholder: 'Enter a new password', autoComplete: 'new-password', hint: PASSWORD_HINT })}
               {input('confirm_password', 'Confirm new password', { type: 'password', max: limits.password,
                 placeholder: 'Re-enter your new password', autoComplete: 'new-password', required: Boolean(form.password) })}
+              <PasswordChecklist value={form.password} personal={[form.firstname, form.lastname, form.username, p.email]} />
             </div>
           </Card>
         ) : null}

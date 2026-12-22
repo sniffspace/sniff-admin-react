@@ -8,6 +8,7 @@ import { Badge, Button, Card, PageHead, selectClassName } from '@/components/ui'
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
@@ -18,6 +19,7 @@ import { formatMoney, formatNumber } from '@/lib/format';
 import styles from '../bookings/Bookings.module.css';
 import fin from './Finance.module.css';
 import { MONTH_NAMES, PAID_LEGEND, PAYOUT_BANK_LEGEND, SHOW_REMAKE_INVOICE, financeApi, financeKeys, paidStatus, payoutBankStatus } from './api';
+import { MaskedBank } from './MaskedBank';
 import type { PayoutRow } from './api';
 import { MarkManyPaidDialog, MarkPaidDialog } from './PayoutDialogs';
 import type { PayoutTarget } from './PayoutDialogs';
@@ -167,6 +169,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
     ...(state === 'paid'
       ? [
           { key: 'paid_at', label: 'Paid on', sortable: true, render: (r) => (r.paid_at ? <Timestamp value={r.paid_at} wall /> : '—') },
+          { key: 'can_pay', label: 'Bank account', sortable: true, sortKey: 'bank', render: (r) => <MaskedBank bank={r.host.bank} /> },
           {
             key: 'status',
             label: 'Status',
@@ -183,11 +186,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
           label: 'Bank account',
           sortable: true,
           sortKey: 'bank',
-          render: (r) => (
-            <Badge tone={payoutBankStatus(r).tone} dot>
-              {payoutBankStatus(r).label}
-            </Badge>
-          ),
+          render: (r) => <MaskedBank bank={r.host.bank} />,
         }] satisfies ColumnDef<PayoutRow>[]),
     {
       key: 'invoice',
@@ -206,8 +205,8 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
 
   const rowActions: RowActionDef<PayoutRow>[] = [
     { key: 'pay', label: 'Mark as paid', icon: <CircleCheck size={16} aria-hidden="true" />, permission: 'finance.payout', show: (r) => state === 'to_pay' && r.can_pay, onSelect: (r) => setPaying(targetOf(r, month, year, label)) },
-    { key: 'open', label: 'Open the month', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `${base}/${r.id}?month=${month}&year=${year}` },
-    { key: 'invoice', label: 'View the invoice', icon: <FileText size={16} aria-hidden="true" />, show: (r) => r.invoice.exists, onSelect: (r) => openInvoice(r.id, month, year) },
+    { key: 'open', label: 'View month', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `${base}/${r.id}?month=${month}&year=${year}` },
+    { key: 'invoice', label: 'View invoice', icon: <FileText size={16} aria-hidden="true" />, show: (r) => r.invoice.exists, onSelect: (r) => openInvoice(r.id, month, year) },
     { key: 'remake', label: 'Make the invoice again', icon: <RefreshCw size={16} aria-hidden="true" />, permission: 'finance.invoice', show: () => SHOW_REMAKE_INVOICE && state === 'paid', onSelect: (r) => remakeInvoice(r) },
   ];
 
@@ -225,37 +224,12 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
         crumbs={[{ label: 'Finance' }, { label: title }]}
         actions={
           can('finance.export') ? (
-            <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
+            <ListTool><Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
               Export CSV
-            </Button>
+            </Button></ListTool>
           ) : undefined
         }
       />
-      <div className={fin.monthBar}>
-        <label>
-          Month
-          <select className={selectClassName} value={month} onChange={(e) => setMonth(Number(e.target.value), year)} aria-label="Month">
-            {MONTH_NAMES.map((name, i) => (
-              <option key={name} value={i + 1}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Year
-          <select className={selectClassName} value={year} onChange={(e) => setMonth(month, Number(e.target.value))} aria-label="Year">
-            {yearOptions().map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className={fin.monthHint}>
-          Credits count by the booking’s month, debits by the month they were made (Sydney time).{list.data?.month.future ? ' This month has not started yet.' : ''}
-        </p>
-      </div>
       {completed ? null : (
         <div className={styles.tabs} role="radiogroup" aria-label="Payout state">
           {(['to_pay', 'paid'] as const).map((value) => (
@@ -281,6 +255,25 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
           search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Host name, email, mobile, host ID or account number" label="Search host payouts" />}
           filters={[]} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={0}
           aside={<RowLegend items={state === 'to_pay' ? PAYOUT_BANK_LEGEND : PAID_LEGEND} />}
+          /* The month being looked at: on the toolbar row, beside the search it narrows. */
+          inline={
+            <>
+              <select className={selectClassName} value={month} onChange={(e) => setMonth(Number(e.target.value), year)} aria-label="Month" title="Month">
+              {MONTH_NAMES.map((name, i) => (
+              <option key={name} value={i + 1}>
+              {name}
+              </option>
+              ))}
+              </select>
+              <select className={selectClassName} value={year} onChange={(e) => setMonth(month, Number(e.target.value))} aria-label="Year" title="Year">
+              {yearOptions().map((y) => (
+              <option key={y} value={y}>
+              {y}
+              </option>
+              ))}
+              </select>
+            </>
+          }
         />
       </div>
       {list.data?.notice ? (
@@ -325,6 +318,9 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
           onClearFilters={() => table.setSearch('')}
         />
       </Card>
+      <p className={fin.monthHint}>
+        Credits count by the booking’s month, debits by the month they were made (Sydney time).{list.data?.month.future ? ' This month has not started yet.' : ''}
+      </p>
       <p className={styles.footnote}>
         {state === 'paid'
           ? 'Settled = credits less debits, never below $0.00. A month settled at $0.00 had debits as large as its credits, so nothing was transferred; its invoice is still generated.'

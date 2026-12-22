@@ -39,7 +39,7 @@ it('reserves directional colour for real money movements across monthly and annu
     const cells = within(row).getAllByRole('cell');
     expect(cells[columns.indexOf('SS fee') - 1]).toHaveClass(positive);
     expect(cells[columns.indexOf('Net movement') - 1]).toHaveClass(negative, strong);
-    for (const name of ['Stripe fees', 'PayPal fees', 'Proc. fees']) {
+    for (const name of ['Stripe fees', 'PayPal fees', 'Guest proc. fees']) {
       expect(cells[columns.indexOf(name) - 1]).toHaveClass(neutral);
     }
     expect(cells[columns.indexOf('Closing balance') - 1]).toHaveTextContent('−$0.50');

@@ -29,6 +29,11 @@
 .field textarea {
   resize: vertical;
 }
+.problem {
+  margin: 0;
+  color: var(--badge-text-danger);
+  overflow-wrap: anywhere;
+}
 .footer {
   display: flex;
   align-items: center;

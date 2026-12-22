@@ -25,6 +25,7 @@ export function InspectorTabs({
   advanced = true,
   openLayer,
   addTo,
+  revision = 0,
 }: {
   layer: Layer;
   change: (layer: Layer) => void;
@@ -36,6 +37,8 @@ export function InspectorTabs({
   openLayer?: (id: string) => void;
   /** Chooses a block to put beside the content of one tab or answer. */
   addTo?: (id: string) => void;
+  /** Changes when the page was replaced by Undo or Redo, so controls that keep their own copy read it again. */
+  revision?: number;
 }) {
   const [tab, setTab] = useState<Tab>(initial);
   const previous = useRef<{ id: string; hidden: unknown[] } | null>(null);
@@ -64,7 +67,7 @@ export function InspectorTabs({
             </button>
           ))}
       </div>
-      <div key={tab} className={styles.pane}>
+      <div key={tab + ':' + revision} className={styles.pane}>
         {tab === 'content' ? (
           <>
             {panelTypes.has(layer.type) && <PanelFields layer={layer} change={change} open={openLayer} insert={addTo} />}

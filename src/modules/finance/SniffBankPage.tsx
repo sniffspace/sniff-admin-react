@@ -79,7 +79,7 @@ function Wallets() {
     { key: 'movements', label: 'Movements', sortable: true, align: 'right', render: (r) => formatNumber(r.movements) },
     { key: 'last_at', label: 'Last movement', sortable: true, render: (r) => (r.last_at ? <Timestamp value={r.last_at} /> : '—') },
   ];
-  const rowActions: RowActionDef<WalletRow>[] = [{ key: 'open', label: 'Open the wallet', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/finance/ledger/${r.id}` }];
+  const rowActions: RowActionDef<WalletRow>[] = [{ key: 'open', label: 'View wallet', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/finance/ledger/${r.id}` }];
 
   return (
     <>

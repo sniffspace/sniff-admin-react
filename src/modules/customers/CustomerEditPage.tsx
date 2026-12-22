@@ -47,11 +47,19 @@ const formFrom = (c: CustomerDetail): CustomerEdit => ({
   business_name: c.business_name,
 });
 
-/** Quick checks before the server's (the server's rules and words decide). */
-function check(form: CustomerEdit, identityOk: boolean): Errors {
+/**
+ * Quick checks before the server's (the server's rules and words decide).
+ *
+ * @param form - The values on the form.
+ * @param identityOk - Whether the real surname and mobile are shown, so they can be checked.
+ * @param storedFirst - The first name the account holds. An account that never finished signing up has none,
+ *   and an unchanged empty name must not stop the other details saving (the field is locked until the access code).
+ * @returns One message per field at fault.
+ */
+function check(form: CustomerEdit, identityOk: boolean, storedFirst: string): Errors {
   const e: Errors = {};
   const first = form.firstname.trim();
-  if (!first) e.firstname = 'Please enter the first name.';
+  if (!first) { if (storedFirst.trim()) e.firstname = 'Please enter the first name.'; }
   else if (first.length > 50) e.firstname = 'First name must be 1 to 50 characters.';
   else if (!NAME_PATTERN.test(first)) e.firstname = "First name can only contain letters, spaces and ' - . characters";
   if (identityOk) {
@@ -154,7 +162,7 @@ function CustomerEditor({ id }: { id: number }) {
 
   const submit = async () => {
     if (save.isPending) return;
-    const found = check(form, identityOk);
+    const found = check(form, identityOk, c.firstname ?? '');
     setErrors(found);
     if (Object.keys(found).length) {
       setProblemTick(n => n + 1);

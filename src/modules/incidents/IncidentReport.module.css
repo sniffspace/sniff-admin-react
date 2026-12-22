@@ -74,4 +74,4 @@
   .overview { grid-template-columns: minmax(0, 1fr); }
   .overview .approximate span { display: inline; }
 }
-.filters { margin-bottom: var(--space-4); }
+.filters { margin-bottom: var(--list-gap); }

@@ -218,13 +218,13 @@ describe('Host payouts', () => {
   it('a host without a bank account cannot be marked paid; without finance.payout nothing can be', async () => {
     mount('/finance/payouts?month=9&year=2026');
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for row 502' }));
-    expect(await screen.findByRole('menuitem', { name: 'Open the month' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'View month' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Mark as paid' })).toBeNull();
   });
   it('without finance.payout: no selection and no Mark as paid', async () => {
     mount('/finance/payouts?month=9&year=2026', ['finance.view']);
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for row 501' }));
-    expect(await screen.findByRole('menuitem', { name: 'Open the month' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'View month' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Mark as paid' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Select row 501' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
@@ -273,7 +273,7 @@ describe('Host payouts', () => {
   it('paid tab: the request asks for paid months; the invoice can be viewed, "Make the invoice again" is hidden for now', async () => {
     mount('/finance/payouts?month=9&year=2026&state=paid');
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for row 501' }));
-    expect(await screen.findByRole('menuitem', { name: 'View the invoice' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'View invoice' })).toBeInTheDocument();
     /* Owner, 4 Dec 2026: "Make the invoice again" hidden as of now (SHOW_REMAKE_INVOICE). */
     expect(screen.queryByRole('menuitem', { name: 'Make the invoice again' })).toBeNull();
     expect(calls.some((c) => c.path.includes('state=paid'))).toBe(true);
@@ -294,7 +294,7 @@ describe('Host completed payments (owner, 3 Dec 2026)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('4 hosts settled for September 2026: $414.00 in total.');
     await userEvent.click(screen.getByRole('button', { name: 'Actions for row 501' }));
     expect(screen.queryByRole('menuitem', { name: 'Mark as paid' })).toBeNull();
-    expect(await screen.findByRole('menuitem', { name: 'View the invoice' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'View invoice' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Make the invoice again' })).toBeNull();
   });
 
@@ -350,19 +350,44 @@ describe('A host’s month', () => {
     const paidMonth = { ...DETAIL, paid: { credit_rows: 1, debit_rows: 0, credits_cents: 1600, debits_cents: 0, amount_cents: 1600 }, invoice: { exists: true, name: 'invoice_september_2026_501.pdf', made_at: madeAt, size: 2048 } };
     handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok(paidMonth) : undefined);
     mount('/finance/payouts/501?month=9&year=2026');
-    expect(await screen.findByRole('button', { name: 'View the invoice' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'View invoice' })).toBeInTheDocument();
     expect(screen.getByText('Generated', { selector: 'dt' }).nextElementSibling).toHaveTextContent(formatDateTime(madeAt));
     expect(screen.queryByRole('button', { name: 'Make it again' })).toBeNull();
   });
 
-  it('the rows with their bookings, no invoice generated yet (a dash), and the bank details only on request', async () => {
+  it('the rows with their bookings, no invoice generated yet (a dash), and before the access code no bank account is read', async () => {
+    accessState = CLOSED;
     mount('/finance/payouts/501?month=9&year=2026');
     expect(await screen.findByRole('heading', { name: "Sarah O'Brien · September 2026" })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '#50047001' })).toHaveAttribute('href', '/bookings/47001');
     expect(screen.getByText('Generated', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^—$/);
+    expect(screen.getByRole('button', { name: 'Show bank details' })).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/payouts/501/bank')).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Show bank details' }));
-    expect(await screen.findByText('123456789')).toBeInTheDocument();
+  });
+
+  /* Owner, 22 Dec 2026: with "Real details are shown" in the top bar, a masked bank account on the same page is confusing. */
+  it('while real details are shown, the Bank account card shows the real account at once: no masked copy, nothing to press, the change still marked', async () => {
+    const bank = { on_file: true, changed_recently: true, changed_at: '2026-12-17T17:17:11.000Z', masked: { bank_name: 'C*********** B***', bsb: '0623**', account_ending: '321' } };
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok({ ...DETAIL, host: { ...DETAIL.host, bank } }) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026');
+    const card = (await screen.findByRole('heading', { name: 'Bank account' })).closest('section')!;
+    expect(await within(card).findByText('123456789')).toBeInTheDocument();
+    expect(within(card).getByText('Westpac')).toBeInTheDocument();
+    expect(within(card).queryByText(/Ending 321/)).toBeNull();
+    expect(within(card).queryByText('C*********** B***')).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Show bank details' })).toBeNull();
+    expect(within(card).getByText('Bank details updated').closest('[data-changed]')).toHaveTextContent('17/12/2026');
+    expect(calls.filter((c) => c.path === '/payouts/501/bank')).toHaveLength(1);
+  });
+
+  it('real details shown to an admin who may not pay hosts: the masked copy stays and the real account is never asked for', async () => {
+    const bank = { on_file: true, changed_recently: false, changed_at: null, masked: { bank_name: 'C*********** B***', bsb: '0623**', account_ending: '321' } };
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok({ ...DETAIL, host: { ...DETAIL.host, bank } }) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026', ['finance.view']);
+    const card = (await screen.findByRole('heading', { name: 'Bank account' })).closest('section')!;
+    expect(within(card).getByText('Ending 321')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Show bank details' })).toBeNull();
+    expect(calls.some((c) => c.path === '/payouts/501/bank')).toBe(false);
   });
 
   const LOCKED: Answer = { status: 403, body: { success: '0', message: 'Enter your access code to see bank details.', type: 'identity_locked', data: null } };
@@ -408,7 +433,6 @@ describe('A host’s month', () => {
     codeServer();
     accessState = OPEN;
     mount('/finance/payouts/501?month=9&year=2026');
-    await userEvent.click(await screen.findByRole('button', { name: 'Show bank details' }));
     expect(await screen.findByText('123456789')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Hide again' }));
     await waitFor(() => expect(screen.queryByText('123456789')).toBeNull());
@@ -418,12 +442,17 @@ describe('A host’s month', () => {
   it('when the server has already ended the window, the page finds out and offers the code again', async () => {
     codeServer();
     accessState = OPEN;
+    const base = handler;
+    /* The screen still believes the window is open; the server refuses the bank account and says the window has ended. */
+    handler = (m, p, b) => {
+      if (p !== '/payouts/501/bank') return base(m, p, b);
+      accessState = CLOSED;
+      return LOCKED;
+    };
     mount('/finance/payouts/501?month=9&year=2026');
     const button = await screen.findByRole('button', { name: 'Show bank details' });
-    expect(await screen.findByRole('button', { name: 'Hide again' })).toBeInTheDocument();
-    accessState = CLOSED;
+    expect(screen.queryByText('123456789')).toBeNull();
     await userEvent.click(button);
-    await userEvent.click(await screen.findByRole('button', { name: 'Show real details' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });
@@ -495,5 +524,95 @@ describe('SniffBank', () => {
     expect(await within(dialog).findByText(/It cannot be more than the balance, \$164\.00/)).toBeInTheDocument();
     expect(within(dialog).getByText('Please enter a note.')).toBeInTheDocument();
     expect(posts('/sniffbank/700/transfer')).toHaveLength(0);
+  });
+});
+
+describe('Host payments: masked bank details and the updated mark (client, 22 Dec 2026)', () => {
+  const MASKED = { bank_name: 'C*********** B***', bsb: '0623**', account_ending: '321' };
+  const withBank = (bank: Record<string, unknown>) => ({ ...DETAIL, host: { ...DETAIL.host, bank: { on_file: true, changed_recently: false, changed_at: null, masked: MASKED, ...bank } } });
+  /* Masked is what an admin sees BEFORE the access code; the two lists below stay masked after it as well. */
+  beforeEach(() => {
+    accessState = CLOSED;
+  });
+
+  it('a host’s month shows the bank account masked, with only the last three digits, without asking for it', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok(withBank({})) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026');
+    const card = (await screen.findByRole('heading', { name: 'Bank account' })).closest('section')!;
+    expect(within(card).getByText('C*********** B***')).toBeInTheDocument();
+    expect(within(card).getByText('0623**')).toBeInTheDocument();
+    expect(within(card).getByText('Ending 321')).toBeInTheDocument();
+    expect(within(card).queryByText('Bank details updated')).toBeNull();
+    expect(calls.some((c) => c.path === '/payouts/501/bank')).toBe(false);
+  });
+
+  it('bank details changed this month are highlighted and say when, as the old page did', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok(withBank({ changed_recently: true, changed_at: '2026-12-17T17:17:11.000Z' })) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026');
+    const mark = await screen.findByText('Bank details updated');
+    const block = mark.closest('[data-changed]')!;
+    expect(block).toHaveAttribute('data-changed', 'true');
+    expect(block).toHaveTextContent('17/12/2026');
+    expect(block).toHaveTextContent('Ending 321');
+  });
+
+  it('a host with no bank account says so, and offers nothing to show', async () => {
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok(withBank({ on_file: false, masked: null })) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026');
+    const card = (await screen.findByRole('heading', { name: 'Bank account' })).closest('section')!;
+    expect(within(card).getByText('Missing')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Show bank details' })).toBeNull();
+  });
+
+  it('the month’s rows are a table with a total, not a long list', async () => {
+    mount('/finance/payouts/501?month=9&year=2026');
+    const table = await screen.findByRole('table', { name: 'September 2026 rows' });
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Booking', 'Entry', 'Visit', 'Written', 'Paid', 'Amount']);
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toHaveTextContent('#50047001');
+    expect(rows[1]).toHaveTextContent('Booking id 50047001 Completed');
+    expect(rows[1]).toHaveTextContent('Not paid yet');
+    expect(rows[1]).toHaveTextContent('+$16.00');
+    expect(rows[2]).toHaveTextContent('−$4.00');
+    expect(rows[3]).toHaveTextContent('Total');
+    expect(rows[3]).toHaveTextContent('$12.00');
+  });
+
+  it('a host with many spaces shows the first few and opens the rest on request', async () => {
+    const spaces = Array.from({ length: 12 }, (_, i) => `Yard ${i + 1}`).join(', ');
+    handler = (m, p) => (m === 'GET' && /^\/payouts\/501\?/.test(p) ? ok({ ...DETAIL, host: { ...DETAIL.host, spaces } }) : undefined);
+    mount('/finance/payouts/501?month=9&year=2026');
+    const more = await screen.findByRole('button', { name: 'Show all 12 spaces' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/Yard 12/)).toBeNull();
+    await userEvent.click(more);
+    expect(screen.getByText(/Yard 12/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show fewer spaces' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('the To pay list shows each host’s masked bank account and marks the one that changed, also while real details are shown', async () => {
+    accessState = OPEN;
+    const rows = [
+      { ...PAYOUT_ROW(501, "Sarah O'Brien"), host: { ...HOST(501, "Sarah O'Brien"), bank: { on_file: true, changed_recently: true, changed_at: '2026-12-17T17:17:11.000Z', masked: MASKED } } },
+      { ...PAYOUT_ROW(502, 'Tom Nguyen'), host: { ...HOST(502, 'Tom Nguyen'), bank: { on_file: true, changed_recently: false, changed_at: null, masked: { bank_name: 'A** B***', bsb: '0330**', account_ending: '777' } } } },
+    ];
+    handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok({ ...PAYOUTS('to_pay'), rows, total: 2 }) : undefined);
+    mount('/finance/payouts?month=9&year=2026');
+    const first = (await screen.findByText("Sarah O'Brien")).closest('tr')!;
+    expect(within(first).getByText('Bank details updated')).toBeInTheDocument();
+    expect(within(first).getByText(/Ending 321/)).toBeInTheDocument();
+    const second = screen.getByText('Tom Nguyen').closest('tr')!;
+    expect(within(second).getByText(/Ending 777/)).toBeInTheDocument();
+    expect(within(second).queryByText('Bank details updated')).toBeNull();
+  });
+
+  it('Host payments (the paid list) shows the masked bank account too', async () => {
+    const rows = PAID_MONTHS.rows.map((r, i) => (i === 0 ? { ...r, host: { ...r.host, bank: { on_file: true, changed_recently: false, changed_at: null, masked: MASKED } } } : r));
+    handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok({ ...PAID_MONTHS, rows }) : undefined);
+    mount('/finance/payouts/completed?month=9&year=2026');
+    const first = (await screen.findByText("Sarah O'Brien")).closest('tr')!;
+    expect(within(first).getByText(/Ending 321/)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Bank account/ })).toBeInTheDocument();
   });
 });

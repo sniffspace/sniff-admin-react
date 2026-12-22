@@ -12,7 +12,7 @@ import { PawLoader } from '@/components/common/PawLoader';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
 import { IdentityAccessBar } from '@/modules/identity';
 import { customerKeys, customersApi, customerStatus, unreadableText } from './api';
 import type { CustomerDetail, FlagColumn } from './api';
@@ -41,6 +41,17 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
       <dd>{value === '' || value === null || value === undefined ? <span className="text-muted">—</span> : value}</dd>
     </div>
   );
+}
+
+/**
+ * A wallet balance with its sign: money SniffSpace owes the person is plain, money the person owes is shown with a
+ * minus sign and marked as owed.
+ *
+ * @param props - The balance in cents.
+ * @returns The amount.
+ */
+function WalletAmount({ cents }: { cents: number }) {
+  return <span className={cents < 0 ? styles.walletOwed : undefined}>{(cents < 0 ? '−' : '') + formatMoney(Math.abs(cents))}</span>;
 }
 
 export default function CustomerDetailPage() {
@@ -80,7 +91,7 @@ export default function CustomerDetailPage() {
   if (record.error) return <ErrorState error={record.error} onRetry={() => void record.refetch()} />;
   if (!record.data || !c) return <PawLoader label="Loading the customer…" />;
 
-  const { counts, flag_meta: meta, notice } = record.data;
+  const { counts, flag_meta: meta, notice, wallets } = record.data;
   const locked = !canEdit || c.deleted;
   const real = (value: string | null) => (value === null ? <span className="text-muted">{unreadableText(c.identity)}</span> : value);
 
@@ -194,7 +205,15 @@ export default function CustomerDetailPage() {
                 <Fact label="Joined" value={<Timestamp value={c.created_date} wall />} />
                 <Fact label="Last sign-in" value={c.last_login_time ? <Timestamp value={c.last_login_time} wall /> : 'Never'} />
                 <Fact label="Profile completed" value={c.profile_completed ? (c.profile_completed_at ? <Timestamp value={c.profile_completed_at} wall /> : 'Yes') : 'No'} />
-                <Fact label="Newsletter" value={`${c.newsletter ? 'Subscribed' : 'Not subscribed'} (changed by the customer in the app)`} />
+                <Fact
+                  label="Newsletter"
+                  value={
+                    <>
+                      {c.newsletter ? 'Subscribed' : 'Not subscribed'}
+                      <small className={styles.factNote}>Changed by the customer in the app</small>
+                    </>
+                  }
+                />
                 <Fact label="Email code at sign-in" value={c.is_2fa_enable === '1' ? 'On' : 'Off'} />
               </dl>
             </Card>
@@ -211,6 +230,26 @@ export default function CustomerDetailPage() {
             </Card>
           </div>
 
+          <div className={styles.stack}>
+          {wallets ? (
+            <Card title="Wallets" aria-label="Wallets" description="The balance now, as the old admin showed it. A minus sign means the person owes SniffSpace.">
+              <dl className={styles.wallets}>
+                {wallets.guest_cents !== null ? (
+                  <div>
+                    <dt>Guest wallet</dt>
+                    <dd><WalletAmount cents={wallets.guest_cents} /></dd>
+                  </div>
+                ) : null}
+                {wallets.host_cents !== null ? (
+                  <div>
+                    <dt>Host wallet</dt>
+                    <dd><WalletAmount cents={wallets.host_cents} /></dd>
+                  </div>
+                ) : null}
+              </dl>
+              {(wallets.guest_cents ?? 0) < 0 || (wallets.host_cents ?? 0) < 0 ? <p className={styles.verifyNote}>Owed to SniffSpace: the amount shown with a minus sign.</p> : null}
+            </Card>
+          ) : null}
           <Card title="Status and verification" description={c.deleted ? 'A deleted account cannot be changed.' : canEdit ? 'Switching the account asks first and is recorded.' : 'Your role can view this only.'}>
             <ul className={styles.switches}>
               <li className={styles.switchRow}>
@@ -246,6 +285,7 @@ export default function CustomerDetailPage() {
               details. “Verified” means all four.
             </p>
           </Card>
+          </div>
         </div>
       )}
 

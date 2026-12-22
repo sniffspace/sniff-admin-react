@@ -7,8 +7,9 @@ import { ErrorState } from '@/components/common/States';
 import { formatMoney } from '@/lib/format';
 import { ApiError, messageOf } from '@/lib/http';
 import { toast } from '@/hooks/useToast';
-import { BookingPriceSummary } from './BookingPriceSummary';
+import { PopupPriceSummary } from './PopupPriceSummary';
 import { bookingsApi, bookingKeys } from './api';
+import { hostDebitHint } from './hostShareHint';
 import type { CreditTarget, LedgerSide, RefundBookingBody, RefundQuote } from './api';
 import { Wallet, Landmark, ArrowRight, Gift } from 'lucide-react';
 import styles from './RefundBooking.module.css';
@@ -109,17 +110,16 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
   </div> : <form onSubmit={prepare} className={styles.form}>
     {quote.bookings.map(b => <section key={b.id} className={styles.booking}><header className={styles.summary}><h3>{b.id === id ? 'Booking' : 'Linked booking'} #{b.code}</h3>
       </header>
-      <section className={styles.priceSummary}>
-        <h3>Price Summary</h3>
-        <BookingPriceSummary panel={b.price_summary} />
-        <dl className={styles.refundDue}>
-          <div><dt>Remaining guest refund</dt><dd>{formatMoney(b.guest.amount)}</dd></div>
-          <div><dt>Remaining host debit</dt><dd>{formatMoney(b.host.amount)}</dd></div>
-          {b.gift_card ? <div><dt>Remaining gift card share</dt><dd>{formatMoney(b.gift_card.amount)}</dd></div> : null}
-        </dl>
-      </section>
+      <div className={styles.work}>
+      <div className={styles.entries}>
+      <dl className={styles.refundDue}>
+        <div><dt>Remaining guest refund</dt><dd>{formatMoney(b.guest.amount)}</dd></div>
+        <div><dt>Remaining host debit</dt><dd>{formatMoney(b.host.amount)}</dd></div>
+        {b.gift_card ? <div><dt>Remaining gift card share</dt><dd>{formatMoney(b.gift_card.amount)}</dd></div> : null}
+      </dl>
       <div className={styles.accounts}>{sides.map(side => {
         const value = draft(b, side);
+        const hostHint = side === 'host' && b.id === id ? hostDebitHint(b.host) : null;
         const change = (patch: Partial<Draft>) => setDrafts(prev => ({ ...prev, [b.id + side]: { ...value, ...patch } }));
         return <fieldset key={side} className={styles.account}><legend>{side === 'guest' ? <Wallet size={17} aria-hidden="true" /> : <Landmark size={17} aria-hidden="true" />}{title[side]}</legend>
           <p className={styles.balance}>Current balance <strong>{formatMoney(b[side].balance)}</strong></p>
@@ -129,7 +129,10 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
           {b[side].recorded ? <p>Already recorded for this booking.</p> : <>
             <div className={styles.fields}><Field label="Entry type">{({ id: inputId }) => <select id={inputId} className={selectClassName} value={value.direction} onChange={e => change({ direction: e.target.value as Draft['direction'] })}><option value="c">Credit</option><option value="d" disabled={side === 'guest' && Boolean(b.guest.credits?.length)}>Debit</option></select>}</Field>
             <Field label="Amount ($)" error={fieldError === 'entries.' + b.id + '.' + side + '.amount_cents' ? error : undefined}>{({ id: inputId }) => <input id={inputId} className={inputClassName} inputMode="decimal" maxLength={12} value={value.amount} onChange={e => change({ amount: e.target.value })} />}</Field>
-            </div><Field label="Ledger description">{({ id: inputId }) => <input id={inputId} className={inputClassName} value={value.description} maxLength={255} onChange={e => change({ description: e.target.value })} />}</Field>
+            </div>
+            {hostHint ? <p className={styles.hint}>{hostHint.text}</p> : null}
+            {hostHint?.useShareCents ? <Button variant="secondary" size="sm" onClick={() => change({ amount: (hostHint.useShareCents! / 100).toFixed(2), direction: 'd' })}>Use the host’s share ({formatMoney(hostHint.useShareCents)})</Button> : null}
+            <Field label="Ledger description">{({ id: inputId }) => <input id={inputId} className={inputClassName} value={value.description} maxLength={255} onChange={e => change({ description: e.target.value })} />}</Field>
           </>}
         </fieldset>;
       })}</div>
@@ -140,7 +143,10 @@ function RefundForm({ quote, id, close, setBusy, onDebit }: { quote: RefundQuote
           <p className={styles.hint}>This part goes back onto the card, never into the wallet. The card shows {formatMoney(b.gift_card.used_cents)} used.</p>
           <Field label="Back onto the card ($)">{({ id: inputId }) => <input id={inputId} className={inputClassName} inputMode="decimal" maxLength={12} value={cardDraft(b)} onChange={e => setCardDrafts(prev => ({ ...prev, [b.id]: e.target.value }))} />}</Field>
         </>}
-      </fieldset> : null}</section>)}
+      </fieldset> : null}
+      </div>
+      <PopupPriceSummary panel={b.price_summary} />
+      </div></section>)}
     <Field label="Reason" required>{({ id: inputId }) => <textarea id={inputId} className={textareaClassName} required maxLength={255} rows={2} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
     <div className={styles.footer}><Button variant="secondary" onClick={close}>Close</Button><Button variant="primary" type="submit" iconRight={<ArrowRight size={16} />}>Review refund</Button></div>
   </form>}</>;
@@ -151,7 +157,7 @@ export function RefundBookingDialog({ open, bookingId, code, onClose, onDebit }:
   const [busy, setBusy] = useState(false);
   const quote = useQuery({ queryKey: ['bookings', 'refund-quote', bookingId], queryFn: ({ signal }) => bookingsApi.refundQuote(bookingId, signal), enabled: open, staleTime: 0 });
   if (!open) return null;
-  return <Modal open size="lg" busy={busy} description="Each adjustment creates a separate ledger entry." title={'Refund booking #' + code} onClose={onClose}>
+  return <Modal open size="xl" busy={busy} description="Each adjustment creates a separate ledger entry." title={'Refund booking #' + code} onClose={onClose}>
     {quote.error ? <ErrorState compact error={quote.error} onRetry={() => void quote.refetch()} /> : quote.data ? <RefundForm key={bookingId} id={bookingId} quote={quote.data} close={onClose} setBusy={setBusy} onDebit={onDebit} /> : <PawLoader layout="section" label="Loading wallet and earnings balances…" />}
   </Modal>;
 }

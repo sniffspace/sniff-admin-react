@@ -235,3 +235,5 @@
 
 .cueSlot { flex: none; }
 .cueSlot:empty { display: none; }
+.identitySlot { display: flex; flex: none; align-items: center; min-width: 0; }
+.identitySlot:empty { display: none; }

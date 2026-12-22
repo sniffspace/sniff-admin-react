@@ -11,6 +11,8 @@ import { accessApi, accessKeys } from './api';
 import type { AdminChallenge } from './api';
 import styles from './NewAdmin.module.css';
 import shared from './Access.module.css';
+import { PasswordChecklist } from '@/components/common/PasswordChecklist';
+import { PASSWORD_HINT, PASSWORD_MAX, passwordProblem } from '@/lib/passwordPolicy';
 
 const initial = { firstname: '', lastname: '', email: '', roll_id: '', password: '', confirm: '', verification_code: '' };
 type Key = keyof typeof initial;
@@ -87,9 +89,8 @@ export default function NewAdminUserPage() {
       else if (new TextEncoder().encode(firstname).length > 47) next.firstname = 'The first name is too long to store securely. Please shorten it.';
       if (!lastname || !namePattern.test(lastname)) next.lastname = 'Enter a surname using letters, spaces, apostrophes, hyphens or full stops.';
       if (!role) next.roll_id = 'Choose an admin role.';
-      if (form.password.length < 12 || form.password.length > 128 || form.password.trim() !== form.password) {
-        next.password = 'Enter 12 to 128 characters without spaces at either end.';
-      }
+      const problem = passwordProblem(form.password, [firstname, lastname, form.email]);
+      if (problem) next.password = problem;
       if (form.password !== form.confirm) next.confirm = 'Passwords do not match.';
       if (!proof || Date.now() >= proof.expires) next.email ??= 'Request an email code before creating the account.';
       else if (!/^\d{6}$/.test(form.verification_code)) next.verification_code = 'Enter the six-digit email code.';
@@ -203,8 +204,9 @@ export default function NewAdminUserPage() {
                       </select>
                     )}
                   </Field>
-                  {input('password', 'Password', 128, 'password', 'Use 12 to 128 characters. The password will never be emailed.')}
-                  {input('confirm', 'Confirm password', 128, 'password')}
+                  {input('password', 'Password', PASSWORD_MAX, 'password', `${PASSWORD_HINT} The password will never be emailed.`)}
+                  {input('confirm', 'Confirm password', PASSWORD_MAX, 'password')}
+                  <PasswordChecklist value={form.password} personal={[form.firstname, form.lastname, form.email]} />
                   <div className={styles.security}><ShieldCheck size={20} aria-hidden="true" />
                     <span>Sign-in also requires a code sent to the verified email address.</span>
                   </div>

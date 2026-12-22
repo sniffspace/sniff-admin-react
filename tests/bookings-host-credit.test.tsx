@@ -142,6 +142,18 @@ describe('Credit the host dialog', () => {
     expect(within(dialog).getByText('$5,466.00')).toBeInTheDocument();
   });
 
+  /* Owner, 22 Dec 2026: the popup exists for the credit, and the price summary pushed it off a small screen. */
+  it('the credit amount comes before the price summary, which folds like the one in the refund popup', async () => {
+    const dialog = await open();
+    const amount = await within(dialog).findByLabelText(/^Credit \(\$\)/);
+    const prices = within(dialog).getByRole('heading', { name: 'Price Summary' });
+    expect(Boolean(amount.compareDocumentPosition(prices) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    const fold = prices.closest('details')!;
+    expect(fold.open).toBe(true);
+    await userEvent.click(prices);
+    expect(fold.open).toBe(false);
+  });
+
   it('sends the amount in cents, the wording and the row the admin saw', async () => {
     const dialog = await open();
     await within(dialog).findByLabelText(/^Credit \(\$\)/);

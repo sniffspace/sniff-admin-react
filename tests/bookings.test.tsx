@@ -158,7 +158,7 @@ describe('Booking record', () => {
     expect(screen.getByText('pi_3UMy')).toBeInTheDocument();
     expect(screen.getByText('Yard flooded')).toBeInTheDocument();
     expect(screen.getByText('p700@example.com')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Rescheduled Log' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Booking Log' })).toBeInTheDocument();
     expect(screen.getByText('Credit - booking cancellation for ID 50047062')).toBeInTheDocument();
     expect(screen.getByText('+$20.00')).toBeInTheDocument();
     expect(screen.getByText('−$3.40')).toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('Bookings scenarios', () => {
     expect(screen.getByText('Old Yard (no longer listed)')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '#500185' })).toHaveAttribute('href', '/bookings/185');
     expect(screen.getByText('No dogs are recorded on this booking.')).toBeInTheDocument();
-    expect(screen.getByText('No booking status has been recorded.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing has been recorded for this booking yet.')).toBeInTheDocument();
     expect(screen.getByText('No wallet entries for this booking.')).toBeInTheDocument();
     expect(screen.getByText('The host is credited when the booking completes.')).toBeInTheDocument();
     expect(screen.getByText('The guest and the host have not messaged about this booking.')).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('Booking record: owner requests of 18 Dec 2026', () => {
     mount('/bookings?status=cancelled');
     await screen.findAllByText('Donna Evans');
     await userEvent.click(screen.getAllByRole('button', { name: /Actions for/ })[0]!);
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Open' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'View booking' }));
     expect(await screen.findByRole('link', { name: 'Back to bookings' })).toHaveAttribute('href', '/bookings?status=cancelled');
   });
 
@@ -313,39 +313,53 @@ describe('Booking record: owner requests of 18 Dec 2026', () => {
     expect(screen.queryByText(/Nothing to pay/)).toBeNull();
   });
 
-  it('the refund history lists each money action: what, when, who, why and what moved', async () => {
+  /* Owner, 22 Dec 2026: every log of a booking is read in the one Booking Log; no extra log cards. */
+  it('one Booking Log holds the status lines, the reschedule and every money action, newest first', async () => {
     handler = (_method, path) => (path === '/bookings/47062/refund-history' ? ok(REFUND_HISTORY) : undefined);
     mount('/bookings/47062');
-    const card = (await screen.findByRole('heading', { name: 'Refund history' })).closest('section')!;
-    const items = await within(card).findAllByRole('listitem');
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent('Refund marked as sent');
-    expect(items[0]).toHaveTextContent('$20.00 sent (Bank transfer)');
-    expect(items[0]).toHaveTextContent('Reference EFT-1');
-    expect(items[0]).toHaveTextContent('By Mia Nguyen');
-    expect(items[1]).toHaveTextContent('Cancelled with settlement, for the guest');
-    expect(within(items[1]!).getByText('Guest wallet')).toBeInTheDocument();
-    expect(items[1]).toHaveTextContent('+$20.00');
-    expect(items[1]).toHaveTextContent('Host earnings');
-    expect(items[1]).toHaveTextContent('−$16.00');
-    expect(items[1]).toHaveTextContent('Gift card');
-    expect(items[1]).toHaveTextContent('+$3.00');
-    expect(items[1]).toHaveTextContent('Reason: Owner asked');
-    expect(items[2]).toHaveTextContent('$15.00 was to be sent');
-    expect(items[2]).toHaveTextContent('By an admin');
+    const log = await screen.findByRole('table', { name: 'Booking Log' });
+    await within(log).findByText('Refund marked as sent');
+    const lines = within(log).getAllByRole('row').slice(1);
+    expect(lines.map((line) => within(line).getAllByRole('cell')[1]!.textContent)).toEqual([
+      'Refund marked as sent', 'Cancelled with settlement, for the guest', 'Refund closed without paying', 'Booking Cancel', 'Rescheduled', 'Payment Done',
+    ]);
+    expect(lines.map((line) => within(line).getAllByRole('cell')[0]!.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(lines[0]).toHaveTextContent('$20.00 sent (Bank transfer)');
+    expect(lines[0]).toHaveTextContent('Reference EFT-1');
+    expect(lines[0]).toHaveTextContent('By Mia Nguyen');
+    expect(within(lines[1]!).getByText('Guest wallet')).toBeInTheDocument();
+    expect(lines[1]).toHaveTextContent('+$20.00');
+    expect(lines[1]).toHaveTextContent('Host earnings');
+    expect(lines[1]).toHaveTextContent('−$16.00');
+    expect(lines[1]).toHaveTextContent('Gift card');
+    expect(lines[1]).toHaveTextContent('+$3.00');
+    expect(lines[1]).toHaveTextContent('Reason: Owner asked');
+    expect(lines[2]).toHaveTextContent('$15.00 was to be sent');
+    expect(lines[2]).toHaveTextContent('By an admin');
+    expect(lines[4]).toHaveTextContent('New visit: 02/11/2026 · 9:00 AM – 11:00 AM (space time)');
+    /* Colour is for the booking status only: a money action and a reschedule stay plain. */
+    expect(lines[3]).toHaveAttribute('data-row-tone', 'danger');
+    expect(lines[0]).not.toHaveAttribute('data-row-tone');
+    expect(lines[4]).not.toHaveAttribute('data-row-tone');
   });
 
-  it('a booking with no refunds says so, and a refund history that cannot load offers Try again', async () => {
+  it('the page has one log card: no separate Refund history and no separate Rescheduled Log', async () => {
     handler = (_method, path) => (path === '/bookings/47062/refund-history' ? ok({ rows: [], truncated: false, identity_revealed: false, identity_pending: 0 }) : undefined);
     mount('/bookings/47062');
-    expect(await screen.findByText('No refunds have been recorded for this booking.')).toBeInTheDocument();
+    const log = await screen.findByRole('table', { name: 'Booking Log' });
+    await waitFor(() => expect(within(log).getAllByRole('row')).toHaveLength(4));
+    expect(screen.queryByRole('heading', { name: 'Refund history' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Rescheduled Log' })).toBeNull();
+    expect(screen.queryByText('No refunds have been recorded for this booking.')).toBeNull();
   });
 
-  it('a refund history that cannot load says so with Try again, and the rest of the page still shows', async () => {
+  it('money actions that cannot load say so with Try again inside the Booking Log, and the other lines still show', async () => {
     handler = (_method, path) => (path === '/bookings/47062/refund-history' ? { status: 500, body: { success: '0', message: 'Something went wrong.', type: 'server_error', data: null } } : undefined);
     mount('/bookings/47062');
-    const card = (await screen.findByRole('heading', { name: 'Refund history' })).closest('section')!;
+    const card = (await screen.findByRole('heading', { name: 'Booking Log' })).closest('section')!;
     expect(await within(card).findByRole('button', { name: /Try again/ })).toBeInTheDocument();
+    expect(within(card).getByText('The refund and credit entries of this booking could not be loaded.')).toBeInTheDocument();
+    expect(within(within(card).getByRole('table', { name: 'Booking Log' })).getByText('Payment Done')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Payment Method' })).toBeInTheDocument();
   });
 });

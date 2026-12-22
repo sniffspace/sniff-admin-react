@@ -12,7 +12,7 @@ const first: VenuePin = { id: 9, label: 'Wattle Run', locality: 'Sydney NSW 2000
   accessible_label: 'Wattle Run, 1 space', latitude: -33.84, longitude: 151.03 };
 const second = { ...first, id: 12, label: 'Fern Paddock', accessible_label: 'Fern Paddock, 1 space', latitude: -33.87 };
 const row: MapRecord = { id: 9, title: first.label, detail: 'Space 77 · Active', pin_id: 9, locality: first.locality, venue: null,
-  address_label: 'Space address', address: null, pin_note: null, href: '/spaces/9', action: 'Open space' };
+  address_label: 'Space address', address: null, pin_note: null, href: '/spaces/9', action: 'View space' };
 const answer: RecordMap = { layers: [{ key: 'spaces', label: 'Spaces' }],
   layer: 'spaces', scope: 'Current space listings', pins: [first, second], bounds: { north: -33.84, south: -33.87, east: 151.03, west: 151.03 },
   coverage: '2 of 3 spaces mapped', missing: 1, missing_label: '1 without coordinates', selected: null, rows: [row], identity_revealed: false };
@@ -66,7 +66,7 @@ it.each([false, true])('opens the named venue at its own coordinates with the ac
   mount();
   await userEvent.click(await screen.findByRole('button', { name: 'Wattle Run, 1 space' }));
   const detail = within(await screen.findByRole('region', { name: 'Map details' }));
-  expect(await detail.findByRole('link', { name: 'Open space' })).toHaveAttribute('href', '/spaces/9');
+  expect(await detail.findByRole('link', { name: 'View space' })).toHaveAttribute('href', '/spaces/9');
   expect(detail.getByText(revealed ? '7 Example Road, Sydney NSW 2000' : first.locality)).toBeInTheDocument();
   expect(detail.queryByText('7 Example Road, Sydney NSW 2000') !== null).toBe(revealed);
   expect(projected).toHaveBeenCalledWith({ lat: second.latitude, lng: second.longitude });

@@ -13,6 +13,7 @@ import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
 import { formatDay, formatNumber, formatWallClock } from '@/lib/format';
 import { messageOf } from '@/lib/http';
+import { webAddress } from '@/lib/webAddress';
 import { toDisplayText } from '@/lib/stored-text';
 import { mediaApi, mediaKeys, mediaStatus } from './api';
 import type { MediaItem } from './api';
@@ -53,10 +54,14 @@ function Facts({ facts }: { facts: [string, ReactNode][] }) {
  */
 function Opens({ item }: { item: MediaItem }) {
   if (!item.url) return <span className="text-muted">{item.media_type === 'pdf' ? 'No PDF uploaded yet, so the app shows no Read button' : 'No link, so the app shows no Read button'}</span>;
+  const label = item.media_type === 'pdf' ? item.pdf_name || 'The PDF' : item.url;
+  const href = webAddress(item.url);
+  // Only an http or https address becomes a link; anything else stored is shown as plain text.
+  if (!href) return <span className={styles.opens}>{label}</span>;
   return (
-    <a className={styles.opens} href={item.url} target="_blank" rel="noopener noreferrer">
+    <a className={styles.opens} href={href} target="_blank" rel="noopener noreferrer">
       {item.media_type === 'pdf' ? <FileText size={16} aria-hidden="true" /> : <ExternalLink size={16} aria-hidden="true" />}
-      <span>{item.media_type === 'pdf' ? item.pdf_name || 'The PDF' : item.url}</span>
+      <span>{label}</span>
     </a>
   );
 }

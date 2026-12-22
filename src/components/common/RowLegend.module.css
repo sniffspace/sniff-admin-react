@@ -41,3 +41,10 @@
   background: var(--row-bar);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--row-color) 22%, var(--color-bg-surface));
 }
+/* On a phone the key reads as one run of text, so its title does not take a line of its own. */
+@media (max-width: 620px) {
+  .legend { display: block; line-height: 1.7; }
+  .title { margin-inline-end: var(--space-2); }
+  .items { display: inline; }
+  .item { margin-inline-end: var(--space-3); }
+}

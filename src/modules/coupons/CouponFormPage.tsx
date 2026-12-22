@@ -10,11 +10,35 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { GiftCardDateField } from '@/modules/gift-cards/GiftCardDateField';
 import { useAuth } from '@/context/useAuth';
 import { toast } from '@/hooks/useToast';
-import { messageOf } from '@/lib/http';
+import { fieldOf, messageOf } from '@/lib/http';
 import { couponApi, couponKeys } from './api';
 import type { CouponForm } from './api';
 import { AsyncCheckboxPicker } from './AsyncCheckboxPicker';
 import styles from './Coupons.module.css';
+
+/* A validation message sits under its own field, every problem at once (owner, 3 Dec 2026). */
+type CouponErrors = Partial<Record<'coupon' | 'discount' | 'start_date' | 'end_date' | 'users' | 'spaces', string>>;
+const SHOWN: readonly string[] = ['coupon', 'discount', 'start_date', 'end_date', 'users', 'spaces'];
+/* Changing one of these form values clears the message of the field named beside it. */
+const CLEARS: Partial<Record<keyof CouponForm, keyof CouponErrors>> = { coupon: 'coupon', discount: 'discount', coupen_type: 'discount', start_date: 'start_date', end_date: 'end_date', users: 'users', allUser: 'users', spaces: 'spaces', allSpace: 'spaces' };
+
+/**
+ * Finds every problem in a coupon before it is sent.
+ *
+ * @param form - The values on the form.
+ * @returns One message per field at fault; empty when the coupon can be sent.
+ */
+function problemsOf(form: CouponForm): CouponErrors {
+  const problems: CouponErrors = {};
+  if (!form.coupon.trim()) problems.coupon = 'Please enter a coupon code.';
+  if (!Number.isFinite(form.discount) || form.discount <= 0 || form.discount > (form.coupen_type === 2 ? 100 : 99999.99)) problems.discount = 'Enter a valid coupon value.';
+  if (!form.start_date) problems.start_date = 'Please select a start date.';
+  if (!form.end_date) problems.end_date = 'Please select an end date.';
+  else if (form.start_date && form.end_date < form.start_date) problems.end_date = 'The end date cannot be before the start date.';
+  if (form.allUser === 0 && !form.users.length) problems.users = 'Select at least one customer.';
+  if (form.allSpace === 0 && !form.spaces.length) problems.spaces = 'Select at least one space.';
+  return problems;
+}
 
 const EMPTY: CouponForm = { coupon: '', discount_liability: 1, coupen_type: 1, discount: 1, start_date: '', end_date: '', no_of_coupen_use: 0, no_of_coupen_use_user: 0, allUser: 1, allSpace: 1, users: [], spaces: [], status: 1 };
 export default function CouponFormPage() {
@@ -27,7 +51,8 @@ export default function CouponFormPage() {
   const access = useIdentityAccess();
   const [form, setForm] = useState<CouponForm>(EMPTY);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<CouponErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const leaving = useRef(false);
@@ -49,15 +74,19 @@ export default function CouponFormPage() {
       : record.isFetching || record.data?.identity === 'revealed' ? <PawLoader layout="section" label="Opening the coupon…" />
       : <p className={styles.gateNotice} role="alert">The coupon’s details did not open after the access code. <Button variant="secondary" onClick={() => void record.refetch()}>Try again</Button></p>}
   </>;
-  const set = <K extends keyof CouponForm>(key: K, value: CouponForm[K]) => { setForm((old) => ({ ...old, [key]: value })); setError(''); setDirty(true); };
+  const set = <K extends keyof CouponForm>(key: K, value: CouponForm[K]) => {
+    setForm((old) => ({ ...old, [key]: value }));
+    const cleared = CLEARS[key];
+    if (cleared) setErrors((old) => { if (!old[cleared]) return old; const next = { ...old }; delete next[cleared]; return next; });
+    setDirty(true);
+  };
+  /* The message is drawn first, so the field is marked by the time focus looks for it (a picker button carries data-invalid). */
+  const focusFirstProblem = () => window.requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus());
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (flight.current) return;
-    if (!form.coupon.trim()) { setError('Please enter a coupon code.'); return; }
-    if (!form.start_date || !form.end_date || form.end_date < form.start_date) { setError('Choose a valid start and end date.'); return; }
-    if (!Number.isFinite(form.discount) || form.discount <= 0 || form.discount > (form.coupen_type === 2 ? 100 : 99999.99)) { setError('Enter a valid coupon value.'); return; }
-    if (form.allUser === 0 && !form.users.length) { setError('Select at least one customer.'); return; }
-    if (form.allSpace === 0 && !form.spaces.length) { setError('Select at least one space.'); return; }
+    const problems = problemsOf(form);
+    if (Object.keys(problems).length) { setErrors(problems); focusFirstProblem(); return; }
     flight.current = true; setBusy(true);
     try {
       const body = { ...form, coupon: form.coupon.trim(), users: form.allUser ? [] : form.users, spaces: form.allSpace ? [] : form.spaces };
@@ -66,34 +95,38 @@ export default function CouponFormPage() {
       toast.success(edit ? 'Coupon updated' : 'Coupon created');
       leaving.current = true;
       navigate(`/marketing/coupons/${result.id}`);
-    } catch (cause) { setError(messageOf(cause)); toast.error('Could not save the coupon', messageOf(cause)); }
+    } catch (cause) {
+      /* The failure is a toast; when the server names a field this form shows, its words go under that field too. */
+      const field = fieldOf(cause);
+      if (field && SHOWN.includes(field)) { setErrors({ [field]: messageOf(cause) }); focusFirstProblem(); }
+      toast.error('Could not save the coupon', messageOf(cause));
+    }
     finally { flight.current = false; setBusy(false); }
   };
   return <>
     <PageHead title={edit ? 'Edit coupon' : 'Add coupon'} subtitle="These rules are checked when a guest enters the code for a booking." crumbs={[{ label: 'Marketing' }, { label: 'Coupons', to: '/marketing/coupons' }, { label: edit ? `#${id}` : 'New' }]} />
     <IdentityAccessBar />
-    <form onSubmit={save} className={styles.formLayout}>
+    <form ref={formRef} onSubmit={save} className={styles.formLayout}>
       <div className={styles.stack}>
         <Card title="Coupon value"><div className={styles.grid}>
-          <Field label="Coupon code" required hint={`${form.coupon.length} of 50 characters${access.revealed ? '' : ' · hidden until access code'}`}>{({ id: fieldId }) => <input id={fieldId} className={inputClassName} type={access.revealed ? 'text' : 'password'} maxLength={50} value={form.coupon} onChange={(e) => set('coupon', e.target.value)} autoComplete="off" />}</Field>
+          <Field label="Coupon code" required error={errors.coupon} hint={`${form.coupon.length} of 50 characters${access.revealed ? '' : ' · hidden until access code'}`}>{({ id: fieldId, describedBy, invalid }) => <input id={fieldId} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClassName} type={access.revealed ? 'text' : 'password'} maxLength={50} value={form.coupon} onChange={(e) => set('coupon', e.target.value)} autoComplete="off" />}</Field>
           <Field label="Funded by" required>{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.discount_liability} onChange={(e) => set('discount_liability', Number(e.target.value) as 1 | 2)}><option value={1}>SniffSpace</option><option value={2}>Host</option></select>}</Field>
           <Field label="Value type" required>{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.coupen_type} onChange={(e) => set('coupen_type', Number(e.target.value) as 1 | 2)}><option value={1}>Fixed amount ($)</option><option value={2}>Percentage (%)</option></select>}</Field>
-          <Field label={form.coupen_type === 1 ? 'Amount ($)' : 'Percentage (%)'} required>{({ id: fieldId }) => <input id={fieldId} className={inputClassName} type="number" min="0.01" max={form.coupen_type === 1 ? 99999.99 : 100} step="0.01" value={form.discount} onChange={(e) => set('discount', Number(e.target.value))} />}</Field>
+          <Field label={form.coupen_type === 1 ? 'Amount ($)' : 'Percentage (%)'} required error={errors.discount}>{({ id: fieldId, describedBy, invalid }) => <input id={fieldId} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClassName} type="number" min="0.01" max={form.coupen_type === 1 ? 99999.99 : 100} step="0.01" value={form.discount} onChange={(e) => set('discount', Number(e.target.value))} />}</Field>
         </div></Card>
         <Card title="Booking dates and limits" description="The customer app checks these dates against the booking date."><div className={styles.grid}>
-          <GiftCardDateField label="Start date" value={form.start_date} onChange={(value) => set('start_date', value)} required />
-          <GiftCardDateField label="End date" value={form.end_date} min={form.start_date || undefined} onChange={(value) => set('end_date', value)} required />
+          <GiftCardDateField label="Start date" value={form.start_date} onChange={(value) => set('start_date', value)} error={errors.start_date} required />
+          <GiftCardDateField label="End date" value={form.end_date} min={form.start_date || undefined} onChange={(value) => set('end_date', value)} error={errors.end_date} required />
           <Field label="Total use limit" hint="0 means unlimited.">{({ id: fieldId }) => <input id={fieldId} className={inputClassName} type="number" min={0} max={2147483647} step={1} value={form.no_of_coupen_use} onChange={(e) => set('no_of_coupen_use', Number(e.target.value))} />}</Field>
           <Field label="Uses per customer" hint="0 means unlimited.">{({ id: fieldId }) => <input id={fieldId} className={inputClassName} type="number" min={0} max={2147483647} step={1} value={form.no_of_coupen_use_user} onChange={(e) => set('no_of_coupen_use_user', Number(e.target.value))} />}</Field>
         </div></Card>
         <Card title="Eligible customers"><Field label="Customer scope">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.allUser} onChange={(e) => set('allUser', Number(e.target.value) as 0 | 1)}><option value={1}>All customers</option><option value={0}>Selected customers</option></select>}</Field>
-          {form.allUser === 0 ? <><p className={styles.hint}>Search works while real details are hidden.</p><AsyncCheckboxPicker kind="customers" label="Select customers" selected={form.users} onChange={(ids) => set('users', ids)} disabled={busy} /></> : null}
+          {form.allUser === 0 ? <><p className={styles.hint}>Search works while real details are hidden.</p><AsyncCheckboxPicker kind="customers" label="Select customers" selected={form.users} onChange={(ids) => set('users', ids)} disabled={busy} error={errors.users} /></> : null}
         </Card>
         <Card title="Eligible spaces"><Field label="Space scope">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.allSpace} onChange={(e) => set('allSpace', Number(e.target.value) as 0 | 1)}><option value={1}>All spaces</option><option value={0}>Selected spaces</option></select>}</Field>
-          {form.allSpace === 0 ? <AsyncCheckboxPicker kind="spaces" label="Select spaces" selected={form.spaces} onChange={(ids) => set('spaces', ids)} disabled={busy} /> : null}
+          {form.allSpace === 0 ? <AsyncCheckboxPicker kind="spaces" label="Select spaces" selected={form.spaces} onChange={(ids) => set('spaces', ids)} disabled={busy} error={errors.spaces} /> : null}
         </Card>
         <Card title="Availability"><Field label="Coupon status">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.status} onChange={(e) => set('status', Number(e.target.value) as 0 | 1)}><option value={1}>Enabled</option><option value={0}>Disabled</option></select>}</Field></Card>
-        {error ? <p className={styles.error} role="alert">{error}</p> : null}
         <div className={styles.saveBar}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/coupons/${id}` : '/marketing/coupons')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save coupon</Button></div>
       </div>
       <Card title="Checkout behaviour"><p>Fixed amounts and percentages apply to the booking subtotal. A coupon that covers the whole booking cost may also cover the guest booking fee under the current checkout rule.</p><p>The selected customer and space limits are checked when the code is applied. Existing bookings keep their recorded values.</p></Card>

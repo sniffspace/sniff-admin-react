@@ -1,7 +1,7 @@
 /* Media: the list, the item's page and its add / edit form, laid out like the other modules' pages
    (gift cards, coupons, dogs): cards of facts beside a side column, and a form with a save bar. */
 .filters {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 
 /* ---------- list ---------- */

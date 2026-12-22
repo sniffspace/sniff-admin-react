@@ -40,7 +40,7 @@ export default function CouponsPage() {
     { key: 'totalused', label: 'Used', sortable: true, align: 'right' },
     { key: 'status', label: 'Status', sortable: true, render: (r) => <Badge tone={COUPON_STATUS[r.status].tone} dot>{COUPON_STATUS[r.status].label}</Badge> },
   ];
-  const actions: RowActionDef<Coupon>[] = [{ key: 'open', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/coupons/${r.id}` }];
+  const actions: RowActionDef<Coupon>[] = [{ key: 'open', label: 'View coupon', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/coupons/${r.id}` }];
   return <>
     <PageHead title="Coupons" subtitle="Guest entered coupon codes and their effective booking rules." crumbs={[{ label: 'Marketing' }, { label: 'Coupons' }]}
       actions={can('discounts.edit') ? <LinkButton to="/marketing/coupons/new" variant="primary" icon={<Plus size={17} aria-hidden="true" />}>Add coupon</LinkButton> : undefined} />

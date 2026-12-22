@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookingPriceSummary, MoneyLine } from './BookingPriceSummary';
+import { MoneyLine } from './BookingPriceSummary';
+import { PopupPriceSummary } from './PopupPriceSummary';
 import type { CustomerPriceSummary } from './api';
 import styles from './RefundBooking.module.css';
 import { Button, Field, inputClassName, selectClassName, textareaClassName } from '@/components/ui';
@@ -95,6 +96,7 @@ export function CreditHostDialog({ open, bookingId, code, onClose, onDebit, pric
       open
       title={`Credit the host for #${code}`}
       description="Record a credit towards the host’s next payout."
+      size="lg"
       onClose={onClose}
       busy={save.isPending}
       footer={
@@ -112,15 +114,14 @@ export function CreditHostDialog({ open, bookingId, code, onClose, onDebit, pric
         {preview.isLoading ? <p>Working out what the host would be credited…</p> : null}
         {preview.isError ? <p role="alert">{messageOf(preview.error)}</p> : null}
 
-        {d && <section className={styles.priceSummary}><h3>Price Summary</h3><BookingPriceSummary panel={priceSummary} /></section>}
-
-        {d && already ? (
+        {d ? <div className={styles.work}><div className={styles.entries}>
+        {already ? (
           <p role="alert">
             This host has already been credited {formatMoney(already.amount_cents)} for this booking. {onDebit ? <Button size="sm" variant="secondary" onClick={() => onDebit(already.row_id)}>Debit this credit</Button> : null}
           </p>
         ) : null}
 
-        {d && !already ? (
+        {!already ? (
           <>
             <Field
               label="Credit ($)"
@@ -179,6 +180,7 @@ export function CreditHostDialog({ open, bookingId, code, onClose, onDebit, pric
             </div>
           </>
         ) : null}
+        </div><PopupPriceSummary panel={priceSummary} /></div> : null}
       </div>
     </Modal>
   );

@@ -336,7 +336,7 @@ function BankBalance({ ytd }: { ytd: BankPeriod }) {
         <div className={styles.formula}>
           <div><small>{ytd.standard_rates ? 'SS 20% fee' : 'SS fee'}</small>per booking</div>
           <span>+</span>
-          <div><small>Processing fee</small>{ytd.standard_rates ? '$1 per booking' : 'as recorded'}</div>
+          <div><small>Guest processing fee</small>{ytd.standard_rates ? '$1 per booking' : 'as recorded'}</div>
           <span>−</span>
           <div><small>Refunds / admin credits</small>as issued</div>
         </div>
@@ -355,7 +355,7 @@ function Highlights({ row }: { row: BankPeriod }) {
   const count = `${formatNumber(row.bookings)} ${row.bookings === 1 ? 'booking' : 'bookings'}`;
   const cards = [
     [row.standard_rates ? 'SS 20% fees in' : 'SS fees in', money(row.commission_cents), count],
-    ['Processing fees in', money(row.processing_cents), row.standard_rates ? `$1 × ${count}` : count],
+    ['Guest processing fees in', money(row.processing_cents), row.standard_rates ? `$1 × ${count}` : count],
     ['Debits out', money(row.debits_cents, 'debit'), 'Refunds + admin credits'],
     ['Net movement', money(row.net_cents), row.net_cents < 0 ? 'Deducted from bank balance' : row.net_cents ? 'Added to bank balance' : 'No change'],
   ] as const;
@@ -367,6 +367,11 @@ function Highlights({ row }: { row: BankPeriod }) {
     </div>
   );
 }
+
+/* One wording for every line that leaves the bank balance alone. The column used to say "Info only"
+   on three rows, an em dash on two more and $0.00 on the rest, so the same fact was written three
+   ways and nobody could tell them apart (owner, 21 Dec 2026). */
+const NO_BANK_CHANGE = 'No change';
 
 /**
  * Presents the recorded booking method for each line and distinguishes missing fees.
@@ -380,7 +385,7 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
     ['Gross sales', 'gross_cents', 'plain'],
     [row.standard_rates ? 'Host payouts (80%)' : 'Host payouts', 'host_cents', 'debit'],
     [row.standard_rates ? 'SniffSpace fee (20%)' : 'SniffSpace fee', 'commission_cents', 'plain'],
-    [row.standard_rates ? 'Processing fee ($1/booking)' : 'Processing fee', 'processing_cents', 'plain'],
+    [row.standard_rates ? 'Guest processing fee ($1/booking)' : 'Guest processing fee', 'processing_cents', 'plain'],
   ] as const;
   return (
     <section className={styles.card}>
@@ -395,7 +400,8 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
             <tr>
               <th scope="col">Line item</th><th scope="col">Stripe</th><th scope="col">PayPal</th>
               {row.other.bookings > 0 && <th scope="col">Other</th>}
-              <th scope="col">Total</th><th scope="col">Bank effect</th>
+              <th scope="col">Total</th>
+              <th scope="col">Bank effect<span className="visually-hidden"> on the SniffSpace bank balance</span></th>
             </tr>
           </thead>
           <tbody>
@@ -403,7 +409,7 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
               <th scope="row">Total payments received</th>
               <td>{settlement(row.stripe.paid_cents, available, row.stripe)}</td><td>{settlement(row.paypal.paid_cents, available, row.paypal)}</td>
               {row.other.bookings > 0 && <td>—</td>}
-              <td className={styles.strong}>{combined(row, row.paid_cents, available)}</td><td>Info only</td>
+              <td className={styles.strong}>{combined(row, row.paid_cents, available)}</td><td className={styles.neutral}>{NO_BANK_CHANGE}</td>
             </tr>
             {lines.map(([label, field, sign]) => {
               const incoming = field === 'commission_cents' || field === 'processing_cents';
@@ -413,7 +419,7 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
                   <th scope="row">{label}</th>
                   {channels.map(channel => <td key={channel}>{money(row[channel][field], sign)}</td>)}
                   <td className={tone}>{money(row[field], sign)}</td>
-                  <td className={incoming ? tone : styles.neutral}>{incoming ? money(row[field]) : '—'}</td>
+                  <td className={incoming ? tone : styles.neutral}>{incoming ? money(row[field]) : NO_BANK_CHANGE}</td>
                 </tr>
               );
             })}
@@ -423,7 +429,7 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
                 <tr key={channel}>
                   <th scope="row">{channel === 'stripe' ? 'Stripe' : 'PayPal'} fees</th>
                   {channels.map(key => <td key={key}>{key === channel ? fee : '—'}</td>)}
-                  <td className={amountTone(row[`${channel}_fees_cents`], true)}>{fee}</td><td>Info only</td>
+                  <td className={amountTone(row[`${channel}_fees_cents`], true)}>{fee}</td><td className={styles.neutral}>{NO_BANK_CHANGE}</td>
                 </tr>
               );
             })}
@@ -431,7 +437,7 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
               <th scope="row">Net to SniffSpace</th>
               <td>{settlement(row.stripe.net_cents, available, row.stripe)}</td><td>{settlement(row.paypal.net_cents, available, row.paypal)}</td>
               {row.other.bookings > 0 && <td>—</td>}
-              <td className={styles.strong}>{combined(row, row.provider_net_cents, available)}</td><td>Info only</td>
+              <td className={styles.strong}>{combined(row, row.provider_net_cents, available)}</td><td className={styles.neutral}>{NO_BANK_CHANGE}</td>
             </tr>
             {!('completed' in row) && ([['Refunds issued (SS credit)', row.refunds_cents], ['Admin credits issued', row.admin_credits_cents]] as const).map(([label, value]) => (
               <tr key={label}>
@@ -458,9 +464,12 @@ function MonthlySummary({ row, name, available }: { row: BankPeriod | FilteredPe
           <strong>Selected payments</strong> include receipts for all matching bookings. Only completed visits contribute to sales, host earnings and bank credits.
           Account-wide refunds and admin credits cannot be allocated to these payments. The running balance and year-to-date totals cover the whole account.
         </> : <>
-          <strong>Bank movement</strong> = SS fees + processing fees − SniffSpace cancellation credits − admin credits.
-          Gross sales exclude processing fees. Host payouts show earnings on completed bookings.
-          Gateway fees do not reduce the bank balance.
+          <strong>Bank effect</strong> is how much that line moves the SniffSpace bank balance. Only the SS fee,
+          the guest processing fee, cancellation credits and admin credits move it, so every other line reads
+          &ldquo;{NO_BANK_CHANGE}&rdquo;: guests&rsquo; payments are mostly the hosts&rsquo; money, and Stripe and PayPal take
+          their fees before the money reaches SniffSpace. <strong>Bank movement</strong> = SS fees + guest processing fees
+          − SniffSpace cancellation credits − admin credits. Gross sales exclude guest processing fees. Host payouts show
+          earnings on completed bookings.
         </>} Only verified receipts contribute to payments received, provider fees and net receipts.
       </div>
     </section>
@@ -605,7 +614,7 @@ function AnnualRow({ row, label, available }: { row: BankPeriod; label: string; 
  * @returns Year-to-date ledger with a closing balance for every month.
  */
 function AnnualSummary({ data }: { data: BankLedger }) {
-  const headings = ['Month', 'Bookings', 'Gross', 'Host payout', 'SS fee', 'Proc. fees', 'Paid', 'Stripe fees', 'PayPal fees', 'Net to SniffSpace', 'Refunds / admin', 'Net movement', 'Closing balance'];
+  const headings = ['Month', 'Bookings', 'Gross', 'Host payout', 'SS fee', 'Guest proc. fees', 'Paid', 'Stripe fees', 'PayPal fees', 'Net to SniffSpace', 'Refunds / admin', 'Net movement', 'Closing balance'];
   return (
     <section className={styles.card}>
       <h2 id="ss-bank-year">Year-to-date summary · {data.year}<small>{data.months.length > 1 ? `Jan–${monthName(data.months.length)}` : 'Jan'}</small></h2>

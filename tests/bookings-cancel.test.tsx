@@ -141,7 +141,7 @@ describe('Cancel booking button', () => {
     expect(await screen.findByRole('menuitem', { name: 'Cancel booking' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Actions for row 47061' }));
-    expect(await screen.findByRole('menuitem', { name: 'Open' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'View booking' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Cancel booking' })).toBeNull();
   });
 });

@@ -100,7 +100,7 @@ export default function GuestWalletPage() {
           <span>Movements</span>
           <strong>{formatNumber(w.movements)}</strong>
           <span>
-            <Link to={`/customers/${w.guest.id}`}>Open the customer</Link>
+            <Link to={`/customers/${w.guest.id}`}>View guest</Link>
           </span>
         </div>
       </div>

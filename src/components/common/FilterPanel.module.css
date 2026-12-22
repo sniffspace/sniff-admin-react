@@ -11,7 +11,8 @@
   align-items: center;
   gap: var(--space-2) var(--space-3);
   flex-wrap: wrap;
-  padding: var(--space-2) var(--space-3);
+  /* One short row above the list, with even room around its controls. */
+  padding: 6px var(--space-3);
 }
 .chips {
   display: flex;
@@ -21,7 +22,7 @@
   min-width: 0;
   max-width: 100%;
   margin: 0;
-  padding: 0 var(--space-3) var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-3);
   list-style: none;
 }
 .chipItem { max-width: 100%; min-width: 0; }
@@ -68,6 +69,27 @@
   border-inline-start: 1px solid var(--admin-border);
   padding-inline-start: var(--space-3);
 }
+/* A page's own always-shown controls (a month and a year), straight after the search. */
+.inline {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.inline select { width: auto; min-width: 0; }
+/* The page's list buttons (Export CSV, ListTool), last on the toolbar row beside the column control. */
+.tools:empty { display: none; }
+.tools:not(:empty) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.bar > .tools:not(:empty) { margin-inline-start: auto; }
+.bar > .columns:not(:empty) + .tools:not(:empty) { margin-inline-start: 0; }
+.tools :is(a, button) { min-height: var(--control-height); }
 .bar:has(> .columns:not(:empty)) .search { flex-basis: 8rem; }
 @media (min-width: 621px) {
   .bar:has(.aside .columns:not(:empty)) .search { flex: 1 1 12rem; }
@@ -197,16 +219,39 @@
 .sliderNumbers input { width: 100%; min-width: 0; }
 
 @media (max-width: 620px) {
-  .bar { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .bar { gap: 6px var(--space-2); padding: 6px var(--space-3); }
   .search { flex: 1 1 8rem; }
   .controls, .chips { padding-inline: var(--space-3); }
-  .aside, .aside:has(.columns:not(:empty)) {
-    flex-basis: 100%;
-    justify-content: space-between;
-    margin-inline-start: 0;
-    gap: var(--space-2);
+  /* On a phone the tools join the search on the first row as icons, and the colour key has the row under them. */
+  .aside, .aside:has(.columns:not(:empty)) { display: contents; }
+  .aside > :first-child { order: 3; flex-basis: 100%; }
+  .bar .toggle { min-width: var(--control-height); padding-inline: 0; justify-content: center; }
+  .bar .toggle > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
+  /* A page's own controls (a month and a year) take the second row with the tools; the search keeps the first. */
+  .bar:has(> .inline) .search { flex-basis: 100%; max-width: none; }
+  /* They take the room the two tool icons leave and narrow a little rather than push a tool onto a line of its own. */
+  .bar:has(> .inline) .inline { flex: 1 1 0; flex-wrap: nowrap; }
+  .bar:has(> .inline) .inline select { flex: 0 1 auto; }
   .aside .columns:not(:empty) { border: 0; padding-inline-start: 0; }
+  /* The two tools are icons here, their names kept for screen readers. */
+  .tools :is(a, button), .aside .columns > button { min-width: var(--control-height); padding-inline: 0; justify-content: center; }
+  .tools :is(a, button) > span, .aside .columns > button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .bar:has(> .columns:not(:empty)) .search { flex: 1 1 5rem; }
   .bar:has(> .columns:not(:empty)) .toggle { padding-inline: var(--space-2); gap: var(--space-1); }
   .bar:has(> .columns:not(:empty)) .toggle > span { gap: var(--space-1); }

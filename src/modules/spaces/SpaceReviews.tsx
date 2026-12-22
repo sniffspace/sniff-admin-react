@@ -177,7 +177,7 @@ export function SpaceReviews({ spaceId, canEdit }: { spaceId: number; canEdit: b
                   </span>
                   <span className={styles.reviewBadges}>
                     <LinkButton to={`/reviews/${r.id}`} size="sm" variant="ghost">
-                      Open
+                      View review
                     </LinkButton>
                     {canEdit ? (
                       <>

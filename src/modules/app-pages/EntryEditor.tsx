@@ -1,3 +1,4 @@
+import { PictureLoading } from '../builder/BuilderLoading';
 import { PictureCrop } from '../builder/PictureCrop';
 import { youtubeId } from './editorUrls';
 import { useId, useState } from 'react';
@@ -117,6 +118,7 @@ interface PictureControlProps {
 /** A picture: what it is now, and a button that replaces it. */
 export function PictureControl({ label, iconSlot = false, name, originalName, url, error, lockReason, actions, onFile, onReset, onRemove }: PictureControlProps) {
   const id = useId();
+  const [failedUrl, setFailedUrl] = useState('');
   const [loaded, setLoaded] = useState<{url:string;width:number;height:number} | null>(null);
   const dimensions = actions.pictureSizes?.[originalName ?? name] ?? (loaded?.url === url ? loaded : null);
   return (
@@ -125,7 +127,16 @@ export function PictureControl({ label, iconSlot = false, name, originalName, ur
         {label}
       </p>
       <div className={shared.picture}>
-        {url ? <img className={shared.thumb} src={url} alt="" loading="lazy" onLoad={event => { const image=event.currentTarget; if(image.naturalWidth && image.naturalHeight)setLoaded({url,width:image.naturalWidth,height:image.naturalHeight}); }} /> : <span className="text-muted">{iconSlot ? 'Original icon' : name || 'No picture'}</span>}
+        {url ? <span className={shared.previewThumb}>
+          {failedUrl === url ? <span className="text-muted">Picture unavailable</span> : <>
+            <img key={url} className={shared.thumb} src={url} alt="" loading="lazy" onError={() => setFailedUrl(url)}
+              onLoad={event => {
+                const image=event.currentTarget;
+                if (image.naturalWidth && image.naturalHeight) setLoaded({url,width:image.naturalWidth,height:image.naturalHeight});
+              }} />
+            {loaded?.url !== url && <PictureLoading label="Loading picture" />}
+          </>}
+        </span> : <span className="text-muted">{iconSlot ? 'Original icon' : name || 'No picture'}</span>}
         {onFile ? (
           <div className={shared.pictureActions}>
             <label className={shared.fileChoose}>

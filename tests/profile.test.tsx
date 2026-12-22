@@ -15,9 +15,9 @@ const MASKED = {
   fax: '', address: '1 Main St', suburb: 'Sydney', state: 'NSW', country_id: 13, postcode: '2000', identity: 'masked',
 };
 const REAL = { ...MASKED, lastname: 'Arora', email: 'rohit@example.com', mobile: '0412345678', identity: 'ok' };
-const LIMITS = { firstname: 50, lastname: 50, username: 30, phone: 10, fax: 10, address: 60, suburb: 45, state: 50, postcode: 4, password: 30 };
+const LIMITS = { firstname: 50, lastname: 50, username: 30, phone: 10, fax: 10, address: 60, suburb: 45, state: 50, postcode: 4, password: 128 };
 const COUNTRIES = [{ id: 13, name: 'Australia' }, { id: 99, name: 'New Zealand' }];
-const PASSWORD = 'Abcde1!x';
+const PASSWORD = 'Brisk7!Wombat-Hq';
 
 type Call = { method: string; path: string; body?: Record<string, unknown> };
 let calls: Call[];
@@ -140,7 +140,7 @@ describe('My profile', () => {
     await userEvent.clear(surname);
     await userEvent.type(surname, 'Sharma');
     await userEvent.type(screen.getByLabelText(/^New password/), PASSWORD);
-    await userEvent.type(screen.getByLabelText(/^Confirm new password/), 'Abcde1!y');
+    await userEvent.type(screen.getByLabelText(/^Confirm new password/), 'Brisk7!Wombat-Hx');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Confirm password must be the same as the new password.')).toBeInTheDocument();
     expect(puts()).toHaveLength(0);
@@ -157,10 +157,23 @@ describe('My profile', () => {
   it('the password rule is checked on the page with the same words, before anything is sent', async () => {
     profile = { ...REAL };
     mount();
-    await userEvent.type(await screen.findByLabelText(/^New password/), 'abcdef1!');
-    await userEvent.type(screen.getByLabelText(/^Confirm new password/), 'abcdef1!');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Password must have at least one uppercase letter, one digit and one special character.')).toBeInTheDocument();
+    const field = await screen.findByLabelText(/^New password/);
+    expect(field).toHaveAttribute('maxlength', '128');
+    expect(screen.getByText('Use 16 to 128 characters with an uppercase letter, a lowercase letter, a digit and a special character. No spaces.')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Rules for a new password' })).toBeInTheDocument();
+    /* Each refusal in the server's own words, and nothing sent: too short, too plain, then the admin's own surname. */
+    for (const [typed, message] of [
+      ['Abcde1!x', 'Password must have at least 16 characters.'],
+      ['brisk7!wombat-hq', 'Password must have at least one uppercase letter, one lowercase letter, one digit and one special character.'],
+      [`${REAL.lastname}7!Wombat-Hq9`, 'Password cannot contain the account\'s name or email address.'],
+    ] as const) {
+      await userEvent.clear(field);
+      await userEvent.clear(screen.getByLabelText(/^Confirm new password/));
+      await userEvent.type(field, typed);
+      await userEvent.type(screen.getByLabelText(/^Confirm new password/), typed);
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+    }
     expect(puts()).toHaveLength(0);
   });
 

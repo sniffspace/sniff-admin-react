@@ -110,7 +110,7 @@ export default function AdminUsersPage() {
   const isSelf = (u: AdminUser) => u.id === me?.id;
   const rowActions: RowActionDef<AdminUser>[] = canEdit
     ? [
-        { key: 'edit', label: 'Edit', show: canManage, icon: <Pencil size={16} aria-hidden="true" />, onSelect: (u) => setEditing(u) },
+        { key: 'edit', label: 'Edit admin user', show: canManage, icon: <Pencil size={16} aria-hidden="true" />, onSelect: (u) => setEditing(u) },
         {
           key: 'deactivate',
           label: 'Deactivate',

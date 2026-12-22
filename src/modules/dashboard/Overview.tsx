@@ -100,7 +100,7 @@ function Finance({ dashboard, overview }: SummaryProps) {
     { label: `Gross sales (${pluralise(flow.bookings, 'booking')})`, value: amount(flow.sales_cents) },
     { label: 'Host earnings', value: amount(flow.host_cents, '−') },
     { label: 'SniffSpace fee', value: amount(flow.commission_cents), tone: 'good' },
-    { label: 'Processing fee', value: amount(flow.processing_cents, '+'), tone: 'good' },
+    { label: 'Guest processing fee', value: amount(flow.processing_cents, '+'), tone: 'good' },
     { label: 'Stripe fees', value: amount(flow.stripe_cents, '−'), tone: flow.stripe_cents ? 'bad' : undefined },
     { label: 'PayPal fees', value: amount(flow.paypal_cents, '−'), tone: flow.paypal_cents ? 'bad' : undefined },
     { label: 'Net SS profit (after gateway fees)', value: amount(flow.net_cents),
@@ -176,7 +176,7 @@ function PeriodIncome({ income, error, retry }: Pick<OverviewProps, 'income' | '
     </div>
     {error ? <ErrorState error={error} onRetry={retry} compact /> : !income ? <ContentSkeleton shape="chart" /> : <>
       <div className={styles.legend}>
-        <span>Gross income</span><span>SS fee</span><span>Processing fee</span><span>Bookings (right axis)</span>
+        <span>Gross income</span><span>SS fee</span><span>Guest processing fee</span><span>Bookings (right axis)</span>
       </div>
       {income.totals.bookings && income.chart_months?.length ?
         <Suspense fallback={<ContentSkeleton shape="chart" />}>
@@ -185,7 +185,7 @@ function PeriodIncome({ income, error, retry }: Pick<OverviewProps, 'income' | '
       <dl className={styles.totals}>
         <div><dt>Gross income</dt><dd>{formatMoney(income.totals.sales_cents)}</dd></div>
         <div><dt>SS fees</dt><dd>{formatMoney(income.totals.commission_cents)}</dd></div>
-        <div><dt>Processing fees</dt><dd>{formatMoney(income.totals.processing_cents)}</dd></div>
+        <div><dt>Guest processing fees</dt><dd>{formatMoney(income.totals.processing_cents)}</dd></div>
       </dl>
     </>}
   </section>;

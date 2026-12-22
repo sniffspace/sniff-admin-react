@@ -48,6 +48,14 @@ export class ApiError extends Error {
   get isTimeout(): boolean {
     return this.status === 0 && this.type === 'timeout';
   }
+  /**
+   * Whether the admin server never answered: the dev proxy said so in its own envelope, or a gateway
+   * answered 502, 503 or 504 in its place. A 503 the admin server itself sends carries its own tag and is
+   * its considered answer, so it does not count.
+   */
+  get isServerDown(): boolean {
+    return this.type === 'api_starting' || this.type === 'api_offline' || this.type === SERVER_DOWN_TYPE;
+  }
   get isUnauthorised(): boolean {
     return this.status === 401;
   }
@@ -63,6 +71,23 @@ const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
 export const NETWORK_MESSAGE = 'Could not reach the server. Check your connection and try again.';
 export const TIMEOUT_MESSAGE = 'The server took too long to answer. Please try again.';
+/* A gateway in front of the admin server answers 502, 503 or 504 with a page of its own when the server is
+   not running. That used to read "Request failed (502)." under the heading "Something went wrong", which
+   told an admin nothing about what to do (owner, 21 Dec 2026). */
+export const SERVER_DOWN_MESSAGE = 'The admin server is not answering. Try again in a moment.';
+const SERVER_DOWN_TYPE = 'server_down';
+
+/**
+ * The error for an answer that is not the admin server's own envelope.
+ *
+ * @param status - The HTTP status of the answer.
+ * @param payload - The parsed body, when there was one.
+ * @returns "Server down" for a gateway's 502, 503 or 504; otherwise the status, as before.
+ */
+function bareFailure(status: number, payload: unknown): ApiError {
+  if (status === 502 || status === 503 || status === 504) return new ApiError(SERVER_DOWN_MESSAGE, status, SERVER_DOWN_TYPE, payload);
+  return new ApiError(`Request failed (${status}).`, status, 'request_error', payload);
+}
 export const UNREADABLE_MESSAGE = 'The server sent a response that could not be read.';
 
 /** Joins without doubling or dropping the slash between the two halves. */
@@ -220,8 +245,9 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   }
 
   if (!response.ok) {
-    notify('danger', `Request failed (${response.status}).`);
-    throw new ApiError(`Request failed (${response.status}).`, response.status, 'request_error', payload);
+    const failure = bareFailure(response.status, payload);
+    notify('danger', failure.message);
+    throw failure;
   }
   notify('success', 'Done.');
   return payload as T;
@@ -258,7 +284,7 @@ async function download(path: string, options: RequestOptions = {}): Promise<{ b
       payload = undefined;
     }
     if (isEnvelope(payload)) throw new ApiError(payload.message || `Request failed (${response.status}).`, response.status, payload.type || 'request_error', payload);
-    throw new ApiError(`Request failed (${response.status}).`, response.status, 'request_error', payload);
+    throw bareFailure(response.status, payload);
   }
   try {
     const blob = await response.blob();

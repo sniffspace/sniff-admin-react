@@ -266,7 +266,7 @@ describe('Customers list', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: /Export CSV/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Actions for row 501' }));
-    expect(screen.getByRole('menuitem', { name: /Open/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'View user' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Deactivate/ })).toBeNull();
   });
 

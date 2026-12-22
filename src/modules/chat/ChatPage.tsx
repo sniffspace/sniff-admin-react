@@ -41,7 +41,7 @@ export default function ChatPage() {
     { key: 'started_at', label: 'Started', sortable: true, render: (r) => r.started_at ? <Timestamp value={r.started_at} wall /> : '—' },
     { key: 'status', label: 'Status', render: (r) => <><Badge tone={chatStatus(r).tone} dot>{chatStatus(r).label}</Badge>{r.archived ? ' · Archived' : ''}</> },
   ];
-  const actions: RowActionDef<ChatRow>[] = [{ key: 'open', label: 'Open conversation', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/communication/chat/${r.id}` }];
+  const actions: RowActionDef<ChatRow>[] = [{ key: 'open', label: 'View conversation', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/communication/chat/${r.id}` }];
   return <>
     <PageHead title="Chat" subtitle="Guest and host conversations, grouped across linked chat records." crumbs={[{ label: 'Communication' }, { label: 'Chat' }]} />
     <div className={styles.filters}><FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} label="Search conversations" placeholder="Name, message, booking or chat ID" />} filters={FILTERS} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(CHAT_STATUS)} />} /></div>

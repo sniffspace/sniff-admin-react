@@ -17,7 +17,7 @@ import {PictureBase} from './BuilderPictureField';
 import {TemplatePreviewBar} from './TemplatePreviewBar';
 import { DesignLibrary, type LibraryMode } from './DesignLibrary';
 import { RenameLayer } from './RenameLayer';
-import { MoreActions, LayerActions, type MenuPoint } from './LayerActions';
+import { MoreActions, LayerActions, RenameAction, type MenuPoint } from './LayerActions';
 import {makeStructure} from './sectionStructures';
 import { layerPath } from './layerPath';
 import { LayerPath } from './LayerLocation';
@@ -82,6 +82,8 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
   const [content, setContent] = useState(initial);
   const [past, setPast] = useState<BuilderContent[]>([]);
   const [future, setFuture] = useState<BuilderContent[]>([]);
+  // Counts Undo and Redo, so the open settings are drawn again from the page that came back.
+  const [steps, setSteps] = useState(0);
   const [folded,setFolded]=useState<Set<string>>(new Set());
   const [selected, setSelected] = useState(initial.sections[0]?.id ?? '');
   const [panel, setPanel] = useState<SiteSelection | LibraryMode | 'settings' | 'rename' | 'seo' | 'structure' | null>(null);
@@ -94,6 +96,9 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
   const [scope,setScope]=useState('');
   const [menu,setMenu]=useState<MenuPoint|null>(null);
   const [rename, setRename] = useState('');
+  // The rename box goes back to the settings it was opened from, or to the Layers list.
+  const [renameBack, setRenameBack] = useState<'settings' | null>(null);
+  const lastPanel = useRef(panel);
   const [confirmPublish,setConfirmPublish]=useState(false);
   const [checking, setChecking] = useState(false);
   const [advice, setAdvice] = useState<PageProblem[]>([]);
@@ -228,12 +233,25 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     setContent(next);
     if (!findLayer(next.sections, selected)) setSelected(next.sections[0]?.id ?? '');
     setMenu(null);
-    setPanel(null);
+    // The settings stay open while their block is still on the page, so a setting can be undone and
+    // tried again without choosing the block a second time. Every other tool closes.
+    if (panel !== 'settings' || !findLayer(next.sections, selected)) setPanel(null);
+    setSteps(count => count + 1);
     setPlacement(null);
     setError('');
     setProblems([]);
     setInsertedTable(undefined);
   };
+  useEffect(() => {
+    // A control that was drawn again cannot keep the keyboard, so its panel takes it: the next key still reaches the editor.
+    if (steps && document.activeElement === document.body) document.querySelector<HTMLElement>('[data-layer-settings]')?.focus({ preventScroll: true });
+  }, [steps]);
+  useEffect(() => {
+    const closed = (lastPanel.current === 'settings' || lastPanel.current === 'rename') && panel === null;
+    lastPanel.current = panel;
+    // Settings that came back after a rename have no control of their own to hand the keyboard to, so the chosen layer's row takes it.
+    if (closed && selected && document.activeElement === document.body) document.querySelector<HTMLElement>('[data-layer-id="' + CSS.escape(selected) + '"] [data-layer-name]')?.focus({ preventScroll: true });
+  }, [panel, selected]);
   const holds = (type: string) => Boolean(catalogue[type]?.holds);
   const removeLayer = (id: string) => { change(editLayer(content, id, () => null)); setSelected(''); setPanel(null); };
   const keepCopy = (node: Layer) => {
@@ -308,7 +326,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
           onDragOver={e => {
             if (!dragged.current) return;
             const box = e.currentTarget.getBoundingClientRect();
-            const side = dropSide(content, dragged.current, node.id, (e.clientY - box.top) / (box.height || 1), holds);
+            const side = dropSide(content, dragged.current, node.id, box.height ? (e.clientY - box.top) / box.height : 0.5, holds);
             if (side) e.preventDefault();
             if (drop?.id !== node.id || drop.side !== side) setDrop(side && { id: node.id, side });
           }}
@@ -319,7 +337,12 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
             const id = dragged.current;
             dragged.current = '';
             setDrop(null);
-            if (id && drop?.id === node.id) change(dropLayer(content, id, node.id, drop.side, holds));
+            if (!id || locked) return;
+            // The pointer can cross the row midpoint after the last dragover.
+            const box = e.currentTarget.getBoundingClientRect();
+            const at = box.height ? (e.clientY - box.top) / box.height : 0.5;
+            const side = dropSide(content, id, node.id, at, holds);
+            if (side) change(dropLayer(content, id, node.id, side, holds));
           }}>
           {node.blocks?.length
             ? <button type="button" className={rows.caret} aria-label={(open ? 'Collapse ' : 'Expand ') + name} aria-expanded={open}
@@ -331,6 +354,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
             <Icon size={16} aria-hidden="true" />
             <span className={rows.words}><span>{node.advanced?.label ? name : kindName}</span>{words && <small>{words}</small>}</span>
           </button>
+          <RenameAction name={name} disabled={locked} open={() => { setSelected(node.id); setRename(name); setRenameBack(null); setPanel('rename'); }} />
           <span className={rows.grip} title="Drag to move" aria-hidden="true"><GripVertical size={15} /></span>
           <button type="button" role="switch" className={rows.act} data-keep={!shown} aria-checked={shown} aria-label={'Show ' + name + ' on the page'}
             title={shown ? 'Shown on the page. Press to hide it.' : 'Hidden on every device. Press to show it.'} disabled={locked}
@@ -389,7 +413,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
     const insert=(siblings:Layer[])=>siblings.flatMap(n=>n.id===node.id?[n,copy]:[n]);
     change(parent?editLayer(content,parent.id,p=>({...p,blocks:insert(p.blocks??[])})):{...content,sections:insert(content.sections)});setSelected(copy.id);
   };
-  const settings=layer && <InspectorTabs key={layer.id} layer={layer} openLayer={select} addTo={addTo} change={updated=>change(editLayer(content,layer.id,()=>updated))} initial={['section','columns','box','grid'].includes(layer.type)?'layout':'content'} layout={['columns','grid'].includes(layer.type)?<BlockFields fields={layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>:undefined}>{layer.type==='saved_section'?<SavedSectionFields value={String(layer.props?.key??'')} change={key=>change(editLayer(content,layer.id,n=>({...n,props:{...n.props,key}})))}/>:<BlockFields key={layer.id} onRemovePicture={layer.type==='picture'?()=>{change(editLayer(content,layer.id,()=>null));setPanel(null);setSelected('');setSide('layers');}:undefined} emptyNote={emptyNote(layer.type)} fields={['columns','grid'].includes(layer.type) ? {} : layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>}{Array.isArray(layer.blocks)&&!panelTypes.has(layer.type)&&<Button size="sm" icon={<Plus size={15} />} onClick={()=>insertInto(layer.id)}>Add block here</Button>}</InspectorTabs>;
+  const settings=layer && <InspectorTabs key={layer.id} revision={steps} layer={layer} openLayer={select} addTo={addTo} change={updated=>change(editLayer(content,layer.id,()=>updated))} initial={['section','columns','box','grid'].includes(layer.type)?'layout':'content'} layout={['columns','grid'].includes(layer.type)?<BlockFields fields={layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>:undefined}>{layer.type==='saved_section'?<SavedSectionFields value={String(layer.props?.key??'')} change={key=>change(editLayer(content,layer.id,n=>({...n,props:{...n.props,key}})))}/>:<BlockFields key={layer.id} onRemovePicture={layer.type==='picture'?()=>{change(editLayer(content,layer.id,()=>null));setPanel(null);setSelected('');setSide('layers');}:undefined} emptyNote={emptyNote(layer.type)} fields={['columns','grid'].includes(layer.type) ? {} : layerFields(layer,catalogue)} values={layer.props??{}} change={props=>change(editLayer(content,layer.id,n=>({...n,props})))}/>}{Array.isArray(layer.blocks)&&!panelTypes.has(layer.type)&&<Button size="sm" icon={<Plus size={15} />} onClick={()=>insertInto(layer.id)}>Add block here</Button>}</InspectorTabs>;
   const layerActions = layer && <div className={inspector.foot}>
         {places.length > 0 && <label className={fields.field}>Move into another section or box<select value="" onChange={e => { if (e.target.value) change(relocateLayer(content,layer.id,e.target.value,Number.MAX_SAFE_INTEGER,type=>Boolean(catalogue[type]?.holds))); }}><option value="">Choose a container</option>{places.map(({ node: n, number }) => <option key={n.id} value={n.id}>{catalogue[n.type]?.label} · {n.advanced?.label ? String(n.advanced.label) : number}</option>)}</select></label>}
         {layer.from && <p className={inspector.note}>Older app versions keep this original section. Hide it on all devices to hide it there too.</p>}
@@ -481,7 +505,7 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
       content={content} defaultNotice={defaultNotice} selection={siteControls} change={change} close={() => setPanel(null)} />}
     {library&&<DesignLibrary key={library} pageKey={sharedPart ? pageKey : undefined} mode={library} destination={destination} pageTemplates={sharedPart || entryKind === 'saved_section' ? undefined : isNewPage(content) ? 'first' : 'listed'} onTry={(sections,name)=>{setTrial({doc:startPage(content,sections) ?? withSections(sections),name,id:sections[0]?.id??''});setPane('canvas');}} catalogue={catalogue} initialName={scope && layer?layerName(layer):pageName||'Page template'} canSave={canSaveTemplate} onClose={()=>setPanel(current => current === library ? null : current)} onAdd={add} onInsert={sections=>{change(withSections(sections));setSelected(sections[0]?.id??'');setInsertedTable(sections[0]?.id);}} makeFile={()=>({format:'sniffspace-layout',version:1,name:pageName||'Page template',sections:fileSections()})}/>}
     {menu&&menuLayer&&<LayerActions point={menu} close={()=>setMenu(null)} actions={[
-      {name:'Edit',run:()=>setPanel('settings')},{name:'Rename',run:()=>{setRename(layerName(menuLayer));setPanel('rename');}},{name:'Duplicate',run:()=>duplicate(menuLayer)},
+      {name:'Edit',run:()=>setPanel('settings')},{name:'Rename',run:()=>{setRename(layerName(menuLayer));setRenameBack(null);setPanel('rename');}},{name:'Duplicate',run:()=>duplicate(menuLayer)},
       {name:'Copy',run:()=>keepCopy(menuLayer)},{name:'Paste',run:()=>pasteAt(menuLayer.id)},
       {name:'Copy style',run:()=>{if(copyStyle(menuLayer))toast.success('Style copied',layerName(menuLayer));}},
       {name:'Paste style',run:()=>{const style=readStyle();if(style)change(editLayer(content,menuLayer.id,n=>({...n,style})));else toast.error('Nothing to paste','Copy a style first.');}},
@@ -493,11 +517,12 @@ export function BuilderCanvas({ pageKey, entryKind, alreadyLive=false, initial, 
       {name:'Save as template',run:()=>{setScope(menuLayer.id);setPanel('save');}},
       {name:'Delete '+(menuLayer.type==='section'?'section':'block'),danger:true,run:()=>removeLayer(menuLayer.id)}
     ]}/>}
-    {inspecting && layer && <Modal open layerSettings title={blockName(layer.type, catalogue[layer.type]?.label) + ' settings'} detail={blockDetail(blockName(layer.type, catalogue[layer.type]?.label), layerName(layer))} backLabel={pane === 'canvas' ? 'Back to canvas' : 'Back to Layers'} onClose={() => setPanel(null)}>
+    {inspecting && layer && <Modal open layerSettings title={blockName(layer.type, catalogue[layer.type]?.label) + ' settings'} detail={blockDetail(blockName(layer.type, catalogue[layer.type]?.label), layerName(layer))} backLabel={pane === 'canvas' ? 'Back to canvas' : 'Back to Layers'} onClose={() => setPanel(null)}
+      nameTool={{ label: 'Rename ' + layerName(layer), disabled: locked, run: () => { setRename(layerName(layer)); setRenameBack('settings'); setPanel('rename'); } }}>
       {settings}
       {layerActions}
     </Modal>}
-    {panel==='rename' && layer && <RenameLayer section={layer.type==='section'} value={rename} change={setRename} close={()=>setPanel(null)} save={clean=>{change(editLayer(content,layer.id,n=>({...n,advanced:{...n.advanced,label:clean}})));setPanel(null);}}/>}
+    {panel==='rename' && layer && <RenameLayer section={layer.type==='section'} value={rename} change={setRename} backLabel={renameBack ? 'Back to settings' : undefined} close={()=>setPanel(renameBack)} save={clean=>{change(editLayer(content,layer.id,n=>({...n,advanced:{...n.advanced,label:clean}})));setPanel(renameBack);}}/>}
     <ConfirmDialog open={confirmPublish} title={'Publish '+(pageName||'page')+'?'} message={<PublishAdvice message={entryKind === 'saved_section' ? 'This changes every page that shows it.' : entryKind ? 'New pages can start from this version. Pages made from it earlier stay as they are.' : publicationMessage(sharedPart ? undefined : content, 'Visitors will see this version when they open the page.')} warnings={advice} />} confirmLabel="Publish" busy={saving} onCancel={()=>setConfirmPublish(false)} onConfirm={()=>void publishCurrent()}/>
     <ConfirmDialog open={blocker.state === 'blocked'} title="Leave without saving?" message="Your unsaved changes will be lost." confirmLabel="Leave" tone="danger" onCancel={() => blocker.reset?.()} onConfirm={() => { copy.forget(); blocker.proceed?.(); }} />
   </Studio></PictureBase.Provider></MediaRights.Provider>;

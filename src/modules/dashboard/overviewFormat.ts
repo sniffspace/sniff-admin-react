@@ -66,7 +66,7 @@ export function exportOverview({ tiles, filters, overview }: DashboardSummary): 
     ['Inactive spaces', tiles.spaces?.not_live], ['Completed bookings', tiles.money?.current.bookings],
     ['Hosts missing bank details', overview.missing_bank_hosts, 'This month, all states'],
     ['Gross sales (AUD)', dollars(flow?.sales_cents)], ['Host earnings (AUD)', dollars(flow?.host_cents)],
-    ['SniffSpace fee (AUD)', dollars(flow?.commission_cents)], ['Processing fee (AUD)', dollars(flow?.processing_cents)],
+    ['SniffSpace fee (AUD)', dollars(flow?.commission_cents)], ['Guest processing fee (AUD)', dollars(flow?.processing_cents)],
     ['Stripe fees (AUD)', dollars(flow?.stripe_cents)], ['PayPal fees (AUD)', dollars(flow?.paypal_cents)],
     ['Net SS profit (AUD)', dollars(flow?.net_cents)], ['SS Bank balance (AUD)', dollars(bank?.balance_cents), 'All time, all states'],
     ['Credits in (AUD)', dollars(bank?.credits_cents), 'All states'], ['Refunds out (AUD)', dollars(bank?.refunds_cents), 'All states'],

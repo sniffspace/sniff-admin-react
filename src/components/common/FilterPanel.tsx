@@ -2,7 +2,7 @@ import { ColumnContext } from '@/components/columns/columnModel';
 import { formatDay } from '@/lib/format';
 import { SliderFilter } from './SliderFilter';
 import { MinimumRating, ReviewStars } from './StarRatingFilter';
-import { lazy, Suspense, useContext, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { isEmptyFilter } from '@/hooks/useServerTable';
 import { DateRangePicker } from './DateRangePicker';
 import { PickerFilter } from './PickerFilter';
 import { usePickerLabel } from './pickerOptions';
+import { listToolSlot } from './listToolSlot';
 import styles from './FilterPanel.module.css';
 
 const DatePicker = lazy(() => import('./DatePicker').then(({ DatePicker }) => ({ default: DatePicker })));
@@ -33,6 +34,8 @@ export interface FilterPanelProps {
   search?: ReactNode;
   /** Shown at the far end of the toolbar row (a list's row-colour key); on a phone it takes its own line. */
   aside?: ReactNode;
+  /** A page's own controls that are always shown, straight after the search (a month and a year). */
+  inline?: ReactNode;
 }
 
 const toOption = (input: OptionInput): Option => (typeof input === 'string' ? { value: input, label: input } : input);
@@ -244,7 +247,7 @@ function FilterControl({ def, value, onChange }: { def: FilterDef; value: Filter
  * removable chips so what is applied is always visible. Changes apply
  * immediately (the table is server-driven and debounced per control).
  */
-export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search, aside, embedded, separateLegend, extraChips, onOpenChange }: FilterPanelProps) {
+export function FilterPanel({ filters, values, onChange, onClear, activeCount, children, search, aside, inline, embedded, separateLegend, extraChips, onOpenChange }: FilterPanelProps) {
   const [open, setOpen] = useState(() => activeCount > 0);
   const controlsId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -268,7 +271,15 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
   }
   const columns = useContext(ColumnContext);
   const anchor = columns && !embedded && !separateLegend ? <span ref={columns.setToolbar} className={styles.columns} /> : null;
-  const tools = aside ? <div className={styles.aside}>{aside}{anchor}</div> : anchor;
+  /* Where the page's list buttons (Export CSV) are drawn: beside the column control, so the page heading stays one short line. */
+  const toolSlot = useRef<HTMLSpanElement | null>(null);
+  const setToolSlot = useCallback((element: HTMLSpanElement | null) => {
+    if (toolSlot.current) listToolSlot.release(toolSlot.current);
+    toolSlot.current = element;
+    if (element) listToolSlot.claim(element);
+  }, []);
+  const listTools = embedded ? null : <span ref={setToolSlot} className={styles.tools} />;
+  const tools = aside ? <div className={styles.aside}>{aside}{anchor}{listTools}</div> : <>{anchor}{listTools}</>;
   const choices = filters.filter((def) => def.type === 'multiselect');
   const fields = filters.filter((def) => def.type !== 'multiselect');
   const renderControl = (def: FilterDef) => (
@@ -277,10 +288,11 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
 
   /* A list with a search box and no filters keeps the same toolbar card as every other list. */
   if (filters.length === 0) {
-    return search || aside ? (
+    return search || aside || inline ? (
       <div className={styles.panel}>
         <div className={styles.bar}>
           {search ? <div className={styles.search}>{search}</div> : null}
+          {inline ? <div className={styles.inline}>{inline}</div> : null}
           {tools}
         </div>
       </div>
@@ -291,6 +303,7 @@ export function FilterPanel({ filters, values, onChange, onClear, activeCount, c
     <div className={embedded ? styles.embedded : styles.panel}>
       <div className={styles.bar}>
         {search ? <div className={styles.search}>{search}</div> : null}
+        {inline ? <div className={styles.inline}>{inline}</div> : null}
         <Button
           ref={toggle}
           variant="secondary"

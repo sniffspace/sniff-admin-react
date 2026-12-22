@@ -8,6 +8,7 @@ import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { SearchInput } from '@/components/common/SearchInput';
 import { RowLegend } from '@/components/common/RowLegend';
 import { Timestamp } from '@/components/common/Timestamp';
@@ -166,7 +167,7 @@ export default function CustomersPage() {
   const columns = directoryColumns({ finance, dogs, spaces, count });
   const dialogUser = list.data?.rows.find(row => row.id === selectedDialog?.id);
   const rowActions: RowActionDef<CustomerRow>[] = [
-    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (c) => `/customers/${c.id}` },
+    { key: 'view', label: 'View user', icon: <Eye size={16} aria-hidden="true" />, to: (c) => `/customers/${c.id}` },
     { key: 'info', label: 'User info', icon: <Info size={16} />, onSelect: row => setSelectedDialog({ id: row.id, kind: 'info' }) },
     ...(canEdit
       ? ([
@@ -202,8 +203,8 @@ export default function CustomersPage() {
         crumbs={[{ label: 'Operations' }, { label: 'Users' }]}
         actions={canExport || canEdit || canCreate ? <>
           {/* The export uses the applied search, so it waits while typed words are still on their way. */}
-          {canExport ? <Button className={canCreate && canEdit ? styles.userAction : undefined} variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}
-            disabled={table.search.trim() !== (table.params.search ?? '')}>Export CSV</Button> : null}
+          {canExport ? <ListTool><Button className={canCreate && canEdit ? styles.userAction : undefined} variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}
+            disabled={table.search.trim() !== (table.params.search ?? '')}>Export CSV</Button></ListTool> : null}
           {canEdit ? <NewUserButton registration={list.data?.registration_url} secondary={canCreate} /> : null}
           {canCreate ? <LinkButton className={styles.userAction} to="/customers/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>New user</LinkButton> : null}
         </> : undefined} />

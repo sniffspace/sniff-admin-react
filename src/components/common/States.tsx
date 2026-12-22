@@ -62,15 +62,25 @@ export function EmptyState({
   );
 }
 
-/** A request failed - the server's own words, a retry, and a different line when there was no server at all. */
+/**
+ * A request failed: the server's own words under a heading that says what kind of failure it was, and a retry.
+ *
+ * @param props.error - What the request threw.
+ * @param props.onRetry - Asks again; no button is drawn without it.
+ * @param props.compact - Draws the smaller block used inside a card or dialog.
+ * @returns The alert block.
+ */
 export function ErrorState({ error, onRetry, compact = false }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
-  const offline = error instanceof ApiError && (error.isNetworkError || error.isTimeout);
+  const offline = error instanceof ApiError && (error.isNetworkError || error.isTimeout || error.isServerDown);
+  /* A missing record is the server's considered answer, not a fault, so it is not headed "Something went wrong". */
+  const missing = error instanceof ApiError && error.status === 404;
+  const title = offline ? 'Could not reach the server' : missing ? 'Not found' : 'Something went wrong';
   return (
     <div className={`${styles.state} ${compact ? styles.compact : ''}`} role="alert">
       <div className={`${styles.icon} ${styles.iconDanger}`} aria-hidden="true">
         {offline ? <WifiOff size={28} /> : <TriangleAlert size={28} />}
       </div>
-      <p className={styles.title}>{offline ? 'Could not reach the server' : 'Something went wrong'}</p>
+      <p className={styles.title}>{title}</p>
       <p className={styles.message}>{messageOf(error)}</p>
       {onRetry ? (
         <div className={styles.action}>

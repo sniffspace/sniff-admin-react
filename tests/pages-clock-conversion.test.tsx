@@ -7,7 +7,7 @@ import AppPagesPage from '@/modules/app-pages/AppPagesPage';
 import AppPageDetailPage from '@/modules/app-pages/AppPageDetailPage';
 
 vi.mock('@/context/useAuth', () => ({ useAuth: () => ({ can: (permission: string) => permission === 'pages.view' }) }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it.each(['/marketing/pages', '/marketing/pages/about'])('converts the Sydney publication and draft clocks at %s', async path => {
   const row = { key:'about', id:1, name:'About Us', path:'/about-us', group:'Content pages', status:'draft',
@@ -29,6 +29,8 @@ it.each(['/marketing/pages', '/marketing/pages/about'])('converts the Sydney pub
     {path:'/marketing/pages',element:<AppPagesPage />}, {path:'/marketing/pages/:key',element:<AppPageDetailPage />},
   ], {initialEntries:[path]});
   const user = userEvent.setup();
+  /* The card is off by default (owner, 22 Dec 2026); this is how it works when the build switches it on. */
+  vi.stubEnv('VITE_TIME_CONVERSION', 'true');
   render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><RouterProvider router={router}/></QueryClientProvider>);
   await screen.findAllByText('About Us');
   const stamps = Array.from(document.querySelectorAll('time'));

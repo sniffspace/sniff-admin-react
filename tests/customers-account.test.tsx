@@ -40,12 +40,16 @@ const BANK = {
 type Call = { method: string; path: string; body?: Record<string, unknown> };
 let calls: Call[];
 let customer: Record<string, unknown>;
+let sessions: { rows: Record<string, unknown>[]; active: number };
+let wallets: { guest_cents: number | null; host_cents: number | null } | null;
 let bankReply: { status: number; message: string; data?: unknown } | null;
 let bank: { rows: Record<string, unknown>[]; wallet_cents: number; notice: string | null; identity_revealed: boolean };
 beforeEach(() => {
   calls = [];
   bank = { ...BANK };
   customer = { ...CUSTOMER };
+  sessions = SESSIONS;
+  wallets = null;
   bankReply = null;
   toast._reset();
   vi.stubGlobal(
@@ -58,8 +62,8 @@ beforeEach(() => {
       let data: unknown = {};
       if (path === '/auth/me') data = session.user;
       else if (path === '/identity-access') data = { status: bank.identity_revealed ? 'open' : 'closed', revealed: bank.identity_revealed, expires_in_seconds: 1800, reveal_minutes: 30 };
-      else if (path === '/customers/501') data = { customer, counts: COUNTS, flag_meta: META, notice: null };
-      else if (path === '/customers/501/sessions') data = SESSIONS;
+      else if (path === '/customers/501') data = { customer, counts: COUNTS, flag_meta: META, notice: null, ...(wallets ? { wallets } : {}) };
+      else if (path === '/customers/501/sessions') data = sessions;
       else if (path === '/customers/501/sessions/sign-out') data = { ended: call.body?.session_id ? 1 : 2 };
       else if (path === '/customers/501/bank' && call.method === 'GET') data = bank;
       else if (path.startsWith('/customers/501/bank') && bankReply) {
@@ -90,14 +94,93 @@ function mount(path: string, permissions: Permission[] = ALL) {
   return router;
 }
 
+describe('Overview: wallets and activity', () => {
+  /* Owner, 22 Dec 2026: the user's page showed no wallet balance, unlike the old admin. */
+  it('shows the guest wallet and the host wallet beside the profile, a negative balance with its minus sign', async () => {
+    wallets = { guest_cents: -1225, host_cents: 4550 };
+    mount('/customers/501');
+    const card = await screen.findByRole('region', { name: 'Wallets' });
+    expect(within(card).getByText('Guest wallet').closest('div')).toHaveTextContent('Guest wallet−$12.25');
+    expect(within(card).getByText('Host wallet').closest('div')).toHaveTextContent('Host wallet$45.50');
+    expect(within(card).getByText('Owed to SniffSpace', { exact: false })).toBeInTheDocument();
+  });
+
+  it('a dog owner has only the guest wallet; an admin without finance sees no wallets at all', async () => {
+    wallets = { guest_cents: 0, host_cents: null };
+    mount('/customers/501');
+    const card = await screen.findByRole('region', { name: 'Wallets' });
+    expect(within(card).queryByText('Host wallet')).toBeNull();
+    expect(within(card).getByText('Guest wallet').closest('div')).toHaveTextContent('$0.00');
+  });
+
+  it('no wallets in the answer, no Wallets card', async () => {
+    mount('/customers/501');
+    expect(await screen.findByRole('heading', { name: 'Activity' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Wallets' })).toBeNull();
+  });
+
+  it('the newsletter line keeps its value short, with the reason as a note', async () => {
+    mount('/customers/501');
+    const value = (await screen.findByText('Newsletter')).closest('div')!;
+    expect(within(value).getByText('Subscribed')).toBeInTheDocument();
+    expect(within(value).getByText('Changed by the customer in the app')).toBeInTheDocument();
+  });
+});
+
 describe('Sessions tab', () => {
   it('lists each device with active / ended and Sydney times', async () => {
     mount('/customers/501?tab=sessions');
     expect(await screen.findByText('Chrome (Windows)')).toBeInTheDocument();
-    expect(screen.getByText('Signed in on 1 device.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Signed in on 1 device right now.', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('Chrome (Windows)').closest('li')).toHaveTextContent('Active');
     expect(screen.getByText('Work phone').closest('li')).toHaveTextContent('Ended');
     expect(screen.getByText(/Last used 24\/10\/2026, 12:00 pm/)).toBeInTheDocument();
+  });
+
+  it('groups the sessions: Active now first, then Ended, each with its count and its own wording', async () => {
+    /* Owner, 22 Dec 2026: it was not clear which session was active. */
+    sessions = {
+      rows: [
+        { id: 12, device: 'Web Browser', kind: 'web', device_ref: '…a6d5a5', active: false, last_active_at: '2026-12-17T20:38:59.000Z', first_seen: '2026-12-17T18:48:12.000Z', expires_at: '2026-12-17T22:38:59.000Z' },
+        { id: 11, device: 'Chrome 142 on Windows', kind: 'web', device_ref: '…182a88', active: true, last_active_at: '2026-12-22T09:00:00.000Z', first_seen: '2026-11-18T18:15:45.000Z', expires_at: '2026-12-22T11:00:00.000Z' },
+        { id: 13, device: 'iPhone 15 (ios)', kind: 'app', device_ref: '', active: true, last_active_at: null, first_seen: null, expires_at: null },
+      ],
+      active: 2,
+    };
+    mount('/customers/501?tab=sessions');
+    const active = await screen.findByRole('region', { name: 'Active now (2)' });
+    const ended = screen.getByRole('region', { name: 'Ended (1)' });
+    expect(active.compareDocumentPosition(ended) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const [chrome, phone] = within(active).getAllByRole('listitem');
+    expect(chrome).toHaveTextContent('Chrome 142 on Windows');
+    expect(chrome).toHaveTextContent('Website · device …182a88');
+    expect(chrome).toHaveTextContent('Active now');
+    expect(chrome).toHaveTextContent('Last used 22/12/2026, 9:00 am · first seen 18/11/2026, 6:15 pm · ends 22/12/2026, 11:00 am if the app is not used');
+    expect(phone).toHaveTextContent('App');
+    expect(phone).toHaveTextContent('Last used: not recorded');
+    const [old] = within(ended).getAllByRole('listitem');
+    expect(old).toHaveTextContent('Ended 17/12/2026, 10:38 pm · last used 17/12/2026, 8:38 pm · first seen 17/12/2026, 6:48 pm');
+    expect(within(old!).queryByRole('button')).toBeNull();
+    expect(within(ended).getByText('An ended session cannot be used again: the person signs in again on that device.', { exact: false })).toBeInTheDocument();
+  });
+
+  it('an ended session whose device was used again later says so, instead of a "last used" after its end', async () => {
+    /* Seen on staging, 22 Dec 2026: the device row keeps being used after this session ended (a new sign-in or the
+       open website), so its last use is the device's, not this session's. */
+    sessions = { rows: [{ id: 12, device: 'Chrome 158 on Windows', kind: 'web', device_ref: '…182a88', active: false, last_active_at: '2026-12-22T16:58:00.000Z', first_seen: null, expires_at: '2026-12-17T22:42:59.000Z' }], active: 0 };
+    mount('/customers/501?tab=sessions');
+    const [row] = within(await screen.findByRole('region', { name: 'Ended (1)' })).getAllByRole('listitem');
+    expect(row).toHaveTextContent('Ended 17/12/2026, 10:42 pm · the device was used again on 22/12/2026, 4:58 pm, after this session ended');
+    expect(row).not.toHaveTextContent('last used');
+  });
+
+  it('with no active session it says so once and offers nothing to sign out of', async () => {
+    sessions = { rows: [{ id: 12, device: 'Web Browser', kind: 'web', device_ref: '…a6d5a5', active: false, last_active_at: null, first_seen: null, expires_at: '2026-12-17T22:38:59.000Z' }], active: 0 };
+    mount('/customers/501?tab=sessions');
+    expect(await screen.findByRole('region', { name: 'Ended (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Not signed in on any device right now.', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /Active now/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Sign out/ })).toBeNull();
   });
 
   it('signing out one device asks, then sends that session id only', async () => {

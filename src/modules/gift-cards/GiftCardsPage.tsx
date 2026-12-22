@@ -40,7 +40,7 @@ export default function GiftCardsPage() {
     { key: 'remaining_cents', label: 'Remaining', sortable: true, align: 'right', render: (r) => formatMoney(r.remaining_cents) },
     { key: 'status', label: 'Status', sortable: true, render: (r) => { const s = GIFT_CARD_STATUS[giftCardStatus(r, today)]; return <Badge tone={s.tone} dot>{s.label}</Badge>; } },
   ];
-  const actions: RowActionDef<GiftCard>[] = [{ key: 'open', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/gift-cards/${r.id}` }];
+  const actions: RowActionDef<GiftCard>[] = [{ key: 'open', label: 'View gift card', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/marketing/gift-cards/${r.id}` }];
   return <>
     <PageHead title="Gift cards" subtitle="Issued value, remaining balance and redemption history." crumbs={[{ label: 'Marketing' }, { label: 'Gift cards' }]}
       actions={can('discounts.edit') ? <LinkButton to="/marketing/gift-cards/new" variant="primary" icon={<Plus size={17} aria-hidden="true" />}>Add gift card</LinkButton> : undefined} />

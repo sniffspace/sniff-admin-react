@@ -207,6 +207,29 @@ describe('Customer edit', () => {
     expect(put()[0]!.body).toMatchObject({ state: 'VIC', firstname: 'Sarah' });
   });
 
+  /* Found 22 Dec 2026: an account that never finished signing up has no first name. The field is locked until
+     the access code, so its "Please enter the first name." stopped every save of the other details. */
+  it('an account stored with no first name: the locked, empty name does not stop the other details saving', async () => {
+    customer = { ...CUSTOMER, firstname: '', identity: 'masked', lastname: null, mobile: null, email: 'sa***@e****.com' } as never;
+    mount('/customers/501/edit');
+    expect(await screen.findByLabelText(/First name/)).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText(/State/), 'VIC');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(put()).toHaveLength(1));
+    expect(screen.queryByText('Please enter the first name.')).toBeNull();
+    expect(put()[0]!.body).toMatchObject({ state: 'VIC', firstname: '' });
+  });
+
+  it('with the real details shown, a name that was never stored may stay empty; a stored name still may not be emptied', async () => {
+    customer = { ...CUSTOMER, firstname: '' } as never;
+    mount('/customers/501/edit');
+    expect(await screen.findByLabelText(/First name/)).toBeEnabled();
+    await userEvent.selectOptions(screen.getByLabelText(/State/), 'VIC');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(put()).toHaveLength(1));
+    expect(put()[0]!.body).toMatchObject({ state: 'VIC', firstname: '' });
+  });
+
   it('leaving with unsaved changes asks first; Cancel without changes just goes back', async () => {
     const router = mount('/customers/501/edit');
     await userEvent.type(await screen.findByLabelText(/First name/), 'x');

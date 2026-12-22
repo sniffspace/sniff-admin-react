@@ -5,7 +5,7 @@
   margin-bottom: var(--space-3);
 }
 .filters {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .notice {
   margin: 0 0 var(--space-3);
@@ -86,16 +86,20 @@
 }
 /* The figures are StatCards (Card.module.css); this only lays them out, three to a row so every label
    fits on one line, two on a narrower screen. */
+/* As many figures in a row as fit: six on a wide screen, so the activity card is one short band, not two tall rows. */
 .counts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-3);
 }
-@media (max-width: 1100px) {
-  .counts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+.factNote { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--color-text-muted); }
+/* Wallets: the two balances side by side, large enough to read at a glance. */
+.wallets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin: 0; }
+.wallets > div { padding: var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-subtle, var(--color-bg-app)); }
+.wallets dt { font-size: var(--fs-xs); color: var(--color-text-muted); }
+.wallets dd { margin: 2px 0 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.walletOwed { color: var(--color-danger-700); }
+
 .switches {
   display: flex;
   flex-direction: column;
@@ -178,7 +182,7 @@
 /* The record's section tabs: the admin's one tab look (FilterNav), wrapping on a phone. */
 .tabs {
   composes: group from '../../components/common/FilterNav.module.css';
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .deletedBanner {
   margin: 0 0 var(--space-3);
@@ -541,6 +545,11 @@
 }
 
 /* ---------- sessions / bank tabs ---------- */
+/* Sessions tab: the active sessions and the ended ones are two groups, each under its own heading. */
+.sessionGroup { margin-top: var(--space-4); }
+.sessionGroup > h3 { margin: 0 0 var(--space-1); font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.sessionName { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.sessionName > span { font-size: var(--fs-xs); color: var(--color-text-muted); }
 .tabHead {
   display: flex;
   align-items: flex-start;

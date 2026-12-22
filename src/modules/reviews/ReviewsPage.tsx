@@ -136,11 +136,11 @@ export default function ReviewsPage() {
   ];
 
   const rowActions: RowActionDef<Review>[] = [
-    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/reviews/${r.id}` },
-    { key: 'edit', label: 'Edit', icon: <Pencil size={16} aria-hidden="true" />, to: (r) => `/reviews/${r.id}/edit`, permission: 'reviews.edit' },
-    { key: 'hide', label: 'Hide', icon: <EyeOff size={16} aria-hidden="true" />, permission: 'reviews.edit', show: (r) => r.visible, onSelect: (r) => setVisibilityFor(r) },
-    { key: 'show', label: 'Show again', icon: <Eye size={16} aria-hidden="true" />, permission: 'reviews.edit', show: (r) => !r.visible, onSelect: (r) => setVisibilityFor(r) },
-    { key: 'delete', label: 'Delete', tone: 'danger', icon: <Trash2 size={16} aria-hidden="true" />, permission: 'reviews.edit', onSelect: (r) => setDeleteFor(r) },
+    { key: 'view', label: 'View review', icon: <Eye size={16} aria-hidden="true" />, to: (r) => `/reviews/${r.id}` },
+    { key: 'edit', label: 'Edit review', icon: <Pencil size={16} aria-hidden="true" />, to: (r) => `/reviews/${r.id}/edit`, permission: 'reviews.edit' },
+    { key: 'hide', label: 'Hide review', icon: <EyeOff size={16} aria-hidden="true" />, permission: 'reviews.edit', show: (r) => r.visible, onSelect: (r) => setVisibilityFor(r) },
+    { key: 'show', label: 'Show review again', icon: <Eye size={16} aria-hidden="true" />, permission: 'reviews.edit', show: (r) => !r.visible, onSelect: (r) => setVisibilityFor(r) },
+    { key: 'delete', label: 'Delete review', tone: 'danger', icon: <Trash2 size={16} aria-hidden="true" />, permission: 'reviews.edit', onSelect: (r) => setDeleteFor(r) },
   ];
 
   return (

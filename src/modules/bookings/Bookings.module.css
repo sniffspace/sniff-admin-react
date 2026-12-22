@@ -6,7 +6,7 @@
   margin-bottom: var(--space-3);
 }
 .filters {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .notice {
   margin: 0 0 var(--space-3);
@@ -23,7 +23,7 @@
 }
 
 /* ---------- status tabs with counts ---------- */
-.tabs { composes: group from '../../components/common/FilterNav.module.css'; margin-bottom: var(--space-4); }
+.tabs { composes: group from '../../components/common/FilterNav.module.css'; margin-bottom: var(--list-gap); }
 
 /* ---------- table cells ---------- */
 .who {
@@ -901,3 +901,8 @@ a.whoName {
 .refundMoves dt { color: var(--color-text-secondary); }
 .refundMoves dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .refundLine { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* The Details cell of a Booking Log line, and the note under the table when a part of the log could not be read. */
+.logDetail { display: grid; gap: var(--space-1); min-width: 0; }
+.logDetail > p { margin: 0; }
+.logNote { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.logNote > p { margin: 0; }

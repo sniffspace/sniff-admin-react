@@ -12,7 +12,13 @@ export interface PayoutHost {
   mobile: string | null;
   account_no: string;
   spaces: string;
-  bank: { on_file: boolean; changed_recently: boolean; changed_at: string | null };
+  bank: {
+    on_file: boolean;
+    changed_recently: boolean;
+    changed_at: string | null;
+    /** The account's masked copy, shown without the access code: never more than the last three digits. */
+    masked?: { bank_name: string; bsb: string; account_ending: string } | null;
+  };
 }
 
 export interface PayoutRow {
@@ -368,14 +374,14 @@ export const ledgerStatus = (r: Pick<LedgerRow, 'paid' | 'reversed'>): StatusDef
  */
 export const PAYOUT_BANK_STATUS = {
   ready: { label: 'On file', tone: 'success' },
-  changed: { label: 'Changed recently', tone: 'warning' },
+  changed: { label: 'Bank details updated', tone: 'warning' },
   missing: { label: 'Missing', tone: 'danger' },
 } as const satisfies Record<string, StatusDef>;
 
 /** The colour key's words, which need "bank account" because the key stands away from the column. */
 export const PAYOUT_BANK_LEGEND: readonly StatusDef[] = [
   { label: 'Bank account on file', tone: PAYOUT_BANK_STATUS.ready.tone },
-  { label: 'Bank account changed recently', tone: PAYOUT_BANK_STATUS.changed.tone },
+  { label: 'Bank details updated', tone: PAYOUT_BANK_STATUS.changed.tone },
   { label: 'No bank account', tone: PAYOUT_BANK_STATUS.missing.tone },
 ];
 

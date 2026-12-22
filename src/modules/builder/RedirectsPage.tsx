@@ -99,8 +99,22 @@ export default function RedirectsPage() {
   const table = useServerTable(TABLE);
   const [editing, setEditing] = useState<Redirect | 'new' | null>(null);
   const list = useQuery({ queryKey: [...redirectsKey, table.key], queryFn: ({ signal }) => redirectsApi.list(table.queryParams, signal), placeholderData: keepPreviousData, enabled: canView });
+  /**
+   * Moves a redirect to the bin or back, and says in a toast what happened either way.
+   *
+   * @param row - The redirect to move.
+   * @param to - Into the bin, or back out of it.
+   * @returns A promise that never rejects, so the question that asked for it always closes.
+   */
   const move = async (row: Redirect, to: 'bin' | 'restore') => {
-    await redirectsApi.move(row.id, to);
+    try {
+      await redirectsApi.move(row.id, to);
+    } catch (failure) {
+      // The request is sent quietly, so a refusal (its page is in the bin, a chain of redirects) is said here or nowhere.
+      toast.error(to === 'bin' ? 'Redirect not moved to bin' : 'Redirect not restored', failure instanceof Error ? failure.message : undefined);
+      void cache.invalidateQueries({ queryKey: redirectsKey });
+      return;
+    }
     await cache.invalidateQueries({ queryKey: redirectsKey });
     toast.success(to === 'bin' ? 'Redirect moved to bin' : 'Redirect restored', row.from_path);
   };

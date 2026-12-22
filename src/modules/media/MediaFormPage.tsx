@@ -10,6 +10,7 @@ import { PawLoader } from '@/components/common/PawLoader';
 import { GiftCardDateField } from '@/modules/gift-cards/GiftCardDateField';
 import { toast } from '@/hooks/useToast';
 import { messageOf } from '@/lib/http';
+import { webAddress } from '@/lib/webAddress';
 import { mediaApi, mediaKeys } from './api';
 import type { MediaForm, MediaItem } from './api';
 import styles from './Media.module.css';
@@ -278,8 +279,8 @@ export default function MediaFormPage() {
                       <strong>{pdf ? pdf.name : storedPdf ? storedPdf.pdf_name : 'No PDF yet'}</strong>
                       {pdf ? (
                         <small>Uploaded when you save.</small>
-                      ) : storedPdf?.url ? (
-                        <a href={storedPdf.url} target="_blank" rel="noopener noreferrer">
+                      ) : webAddress(storedPdf?.url) ? (
+                        <a href={webAddress(storedPdf?.url)!} target="_blank" rel="noopener noreferrer">
                           Open the current PDF
                         </a>
                       ) : (

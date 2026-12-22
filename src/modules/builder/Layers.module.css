@@ -77,9 +77,12 @@
 .act:disabled { opacity: .4; cursor: not-allowed; }
 .grip { display: inline-flex; flex: none; align-items: center; width: 20px; height: 34px; color: var(--color-text-muted); cursor: grab; }
 .grip:active { cursor: grabbing; }
+/* A name of its own is one press away on the row a mouse points at. A finger has Rename in the row's menu, where there is room for it. */
+.rename { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .act:not([data-keep='true'], [aria-expanded='true']) { opacity: 0; }
   .row:is(:hover, :focus-within, [data-on='true']) .act { width: 30px; opacity: 1; }
+  .row:is(:hover, :focus-within, [data-on='true']) .rename { display: inline-grid; }
   .row:hover .grip { color: var(--admin-accent); }
 }
 @media (pointer: coarse) {

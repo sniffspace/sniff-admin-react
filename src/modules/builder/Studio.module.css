@@ -222,7 +222,9 @@
   .work[data-pane='side'] > .canvas { visibility: hidden; }
   .work[data-pane='canvas'] > .side { visibility: hidden; }
   .work[data-pane='side'] > .side { visibility: visible; }
-  .work:has(> .dock > *) > .side { visibility: inherit; }
+  /* A tool is a sheet at the foot here, so the Layers panel stays readable under it; only while the phone shows
+     that panel, or it would be drawn over the page the moment a tool opens. */
+  .work[data-pane='side']:has(> .dock > *) > .side { visibility: inherit; }
   .dock { display: contents; }
   .panes { flex: none; display: flex; padding: 0 var(--space-2) env(safe-area-inset-bottom); border-top: 1px solid var(--admin-border); background: var(--color-bg-surface); }
   .panes button { flex: 1; min-height: 52px; border: 0; border-top: 2px solid transparent; background: transparent; color: var(--color-text-secondary); font: inherit; font-weight: var(--fw-medium); }

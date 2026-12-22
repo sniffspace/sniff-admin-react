@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+/* The page's heading has a Back button, so it is drawn inside a router, as the app draws it. */
+import { MemoryRouter } from 'react-router';
 import { financeApi } from '@/modules/finance/api';
 import SSBankPage from '@/modules/finance/SSBankPage';
 
@@ -26,7 +28,7 @@ async function open() {
   });
   const post = vi.spyOn(financeApi, 'syncBank').mockRejectedValue(new Error('Unexpected request'));
   const client = new QueryClient();
-  const page = render(<QueryClientProvider client={client}><SSBankPage /></QueryClientProvider>);
+  const page = render(<MemoryRouter initialEntries={['/finance/ss-bank']}><QueryClientProvider client={client}><SSBankPage /></QueryClientProvider></MemoryRouter>);
   const button = await screen.findByRole('button', { name: 'Sync' });
   return { page, ledger, post, button, toolbar: within(screen.getByRole('region', { name: 'Payment provider sync' })) };
 }
@@ -93,7 +95,7 @@ it('keeps the running balance first and hands Sync to one server job which survi
   const progress = vi.spyOn(financeApi, 'bankSyncStatus').mockResolvedValue(ready);
   const start = vi.spyOn(financeApi, 'startBankSync').mockResolvedValue(running);
   const stop = vi.spyOn(financeApi, 'stopBankSync').mockResolvedValue({ ...running, state: 'stopping' });
-  const mount = () => render(<QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider>);
+  const mount = () => render(<MemoryRouter initialEntries={['/finance/ss-bank']}><QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider></MemoryRouter>);
   const first = mount();
   const button = await screen.findByRole('button', { name: 'Sync' });
   await waitFor(() => expect(button).toBeEnabled());
@@ -120,7 +122,7 @@ it('recovers from a transient status failure without requiring a refresh or repl
   const idle = { ...batch, examined: 0, synced: 0, skipped: 0, state: 'idle' as const, job_id: null };
   const progress = vi.spyOn(financeApi, 'bankSyncStatus').mockRejectedValueOnce(new Error('Disconnected')).mockResolvedValue(idle);
   const start = vi.spyOn(financeApi, 'startBankSync');
-  render(<QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider>);
+  render(<MemoryRouter initialEntries={['/finance/ss-bank']}><QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider></MemoryRouter>);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Sync' })).toBeEnabled(), { timeout: 2500 });
   expect(progress).toHaveBeenCalledTimes(2);
   expect(start).not.toHaveBeenCalled();
@@ -134,7 +136,7 @@ it('uses the current ledger job on first paint without a second progress request
   const sync_job = { ...batch, state: 'running' as const, job_id: 'job-2' };
   ledger.mockResolvedValue({ sync_available: true, sync_background: true, sync_job, sync_limit: 25, months: [month], year: 2026, ytd: month });
   const progress = vi.spyOn(financeApi, 'bankSyncStatus').mockRejectedValue(new Error('Unexpected poll'));
-  render(<QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider>);
+  render(<MemoryRouter initialEntries={['/finance/ss-bank']}><QueryClientProvider client={new QueryClient()}><SSBankPage /></QueryClientProvider></MemoryRouter>);
   expect(await screen.findByText(/5 checked/)).toBeVisible();
   expect(progress).not.toHaveBeenCalled();
 });

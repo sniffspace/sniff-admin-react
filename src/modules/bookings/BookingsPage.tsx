@@ -8,6 +8,7 @@ import { Badge, Button, Card, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ServerTable } from '@/components/common/ServerTable';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { RowLegend } from '@/components/common/RowLegend';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
@@ -242,10 +243,10 @@ export default function BookingsPage() {
   ];
 
   const rowActions: RowActionDef<BookingRow>[] = [
-    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (b) => `/bookings/${b.id}`, state: () => toRecord },
-    { key: 'guest', label: 'Open the guest', icon: <UserRound size={16} aria-hidden="true" />, to: (b) => `/customers/${b.guest?.id}`, show: (b) => Boolean(b.guest) },
-    { key: 'host', label: 'Open the host', icon: <UserRound size={16} aria-hidden="true" />, to: (b) => `/customers/${b.host?.id}`, show: (b) => Boolean(b.host) },
-    { key: 'space', label: 'Open the space', icon: <Home size={16} aria-hidden="true" />, to: (b) => `/spaces/${b.space.id}`, show: (b) => Boolean(b.space.id) },
+    { key: 'view', label: 'View booking', icon: <Eye size={16} aria-hidden="true" />, to: (b) => `/bookings/${b.id}`, state: () => toRecord },
+    { key: 'guest', label: 'View guest', icon: <UserRound size={16} aria-hidden="true" />, to: (b) => `/customers/${b.guest?.id}`, show: (b) => Boolean(b.guest) },
+    { key: 'host', label: 'View host', icon: <UserRound size={16} aria-hidden="true" />, to: (b) => `/customers/${b.host?.id}`, show: (b) => Boolean(b.host) },
+    { key: 'space', label: 'View space', icon: <Home size={16} aria-hidden="true" />, to: (b) => `/spaces/${b.space.id}`, show: (b) => Boolean(b.space.id) },
     { key: 'cancel', label: 'Cancel booking', tone: 'danger', icon: <Ban size={16} aria-hidden="true" />, permission: 'bookings.cancel', show: (b) => b.status !== 'cancelled', onSelect: (b) => setCancelFor(b) },
   ];
 
@@ -257,9 +258,9 @@ export default function BookingsPage() {
         crumbs={[{ label: 'Operations' }, { label: 'Bookings' }]}
         actions={
           canExport ? (
-            <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
+            <ListTool><Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={() => void exportCsv()} loading={exporting}>
               Export CSV{list.data ? ` (${formatNumber(list.data.total)})` : ''}
-            </Button>
+            </Button></ListTool>
           ) : undefined
         }
       />

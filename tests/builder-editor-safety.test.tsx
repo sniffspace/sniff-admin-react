@@ -48,7 +48,10 @@ it('undoes a typed sentence in one step and still reaches the block deleted befo
   await user.click(within(layers()).getByRole('button', { name: 'Actions for Opening hours' }));
   await user.click(screen.getByRole('menuitem', { name: 'Delete block' }));
   await user.click(row('Creek path'));
+  // Runner stalls are not typing pauses. The timing tests cover the real 750 ms boundary.
+  const typingClock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
   await user.type(screen.getByRole('textbox', { name: 'Text' }), ' that follows the water down to the far gate and back');
+  typingClock.mockRestore();
   await user.keyboard('{Escape}');
   await user.click(undo());
   expect(shown('Creek path')).toBe(1);

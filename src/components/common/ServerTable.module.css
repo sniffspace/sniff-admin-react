@@ -25,7 +25,8 @@
 .scroll {
   container-type: inline-size;
   overflow: auto;
-  max-height: clamp(12rem, 63dvh, 48rem);
+  /* The room left on the screen (useFitToScreen), so the list ends at the bottom of the window; the usual height otherwise. */
+  max-height: var(--fit-height, clamp(12rem, 63dvh, 48rem));
   scroll-padding-block: 44px 42px;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;

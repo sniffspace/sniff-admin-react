@@ -16,7 +16,7 @@ const compactDollars = new Intl.NumberFormat('en-AU', { notation: 'compact', sty
 export function OverviewIncomeChart({ rows, scope }: { rows: MonthlyIncome[]; scope: string }) {
   const description = rows.map(row => [
     row.label, 'gross income ' + formatMoney(row.sales_cents), 'SS fee ' + formatMoney(row.commission_cents),
-    'processing fee ' + formatMoney(row.processing_cents), formatNumber(row.bookings) + ' bookings',
+    'guest processing fee ' + formatMoney(row.processing_cents), formatNumber(row.bookings) + ' bookings',
   ].join(', ')).join('. ');
   return <div className={overviewStyles.plot} role="img" aria-label={`Income, ${scope}. ${description}`}>
     <ResponsiveContainer width="100%" height="100%">
@@ -31,7 +31,7 @@ export function OverviewIncomeChart({ rows, scope }: { rows: MonthlyIncome[]; sc
           formatter={(value, name) => name === 'Bookings' ? formatNumber(Number(value)) : formatMoney(Number(value))} />
         <Bar yAxisId="dollars" dataKey="sales_cents" name="Gross income" fill="var(--color-chart-1)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
         <Bar yAxisId="dollars" dataKey="commission_cents" name="SS fee" fill="var(--color-chart-2)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
-        <Bar yAxisId="dollars" dataKey="processing_cents" name="Processing fee" fill="var(--color-chart-3)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        <Bar yAxisId="dollars" dataKey="processing_cents" name="Guest processing fee" fill="var(--color-chart-3)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
         <Bar yAxisId="bookings" dataKey="bookings" name="Bookings" fill="var(--color-chart-4)" radius={[2, 2, 0, 0]} maxBarSize={18} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>

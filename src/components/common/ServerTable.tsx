@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, TableSkeletonRows } from './States';
 import { ListScrollCue } from './PageScrollCue';
 import { Pagination } from './Pagination';
 import { useScrollHint } from '@/hooks/useScrollHint';
+import { useFitToScreen } from './useFitToScreen';
 import { ColumnControls } from '@/components/columns/ColumnControls';
 import { ColumnContext, hiddenFor, normaliseHidden } from '@/components/columns/columnModel';
 import { RowActionsMenu } from './RowActionsMenu';
@@ -120,6 +121,7 @@ export function ServerTable<TRow extends Entity>({
   const [pending, setPending] = useState<{ action: RowActionDef<TRow>; row: TRow } | null>(null);
   const [busy, setBusy] = useState(false);
   const { viewport, scrollRef, direction, indicatorRef, scroll } = useScrollHint<HTMLElement>();
+  useFitToScreen(viewport);
   const firstRowId = result?.rows[0]?.id;
   useLayoutEffect(() => { if (viewport) viewport.scrollTop = 0; }, [viewport, result?.page, result?.per_page, firstRowId, sortBy, sortOrder]);
 

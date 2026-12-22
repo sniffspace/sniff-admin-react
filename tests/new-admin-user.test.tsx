@@ -74,6 +74,20 @@ it('requires explicit email proof, an assignable role and matching passwords, wi
   fill(/Surname/, "O'Neill");
   fill(/^Email address/, 'Anne@example.test');
   fill(/^Role/, '4');
+  /* The 16-character rule, in the server's own words, before any code is asked for (owner, 22 Dec 2026). */
+  expect(screen.getByLabelText(/^Password/)).toHaveAttribute('maxlength', '128');
+  expect(screen.getByRole('list', { name: 'Rules for a new password' })).toBeInTheDocument();
+  for (const [typed, message] of [
+    ['Example-Only1', 'Password must have at least 16 characters.'],
+    ['example-only-123', 'Password must have at least one uppercase letter, one lowercase letter, one digit and one special character.'],
+    ['Anne-Wombat7!Hq#x', 'Password cannot contain the account\'s name or email address.'],
+  ] as const) {
+    fill(/^Password/, typed);
+    fill(/^Confirm password/, typed);
+    fireEvent.click(submit);
+    expect(screen.getByText(message)).toBeInTheDocument();
+  }
+  expect(writes).toHaveLength(0);
   fill(/^Password/, 'Example-Only-123');
   fill(/^Confirm password/, 'different');
   const send = screen.getByRole('button', { name: 'Send email code' });

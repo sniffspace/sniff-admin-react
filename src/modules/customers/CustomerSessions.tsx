@@ -13,7 +13,32 @@ import { customerKeys, customersApi } from './api';
 import type { SessionRow } from './api';
 import styles from './Customers.module.css';
 
-/** Where the customer is signed in to the app, and signing them out (one device or all). */
+const KINDS: Record<string, string> = { web: 'Website', app: 'App' };
+
+/**
+ * The times of one session in a sentence: an active one says when it ends by itself, an ended one when it ended.
+ *
+ * @param s - The session.
+ * @returns The line under the session's name.
+ */
+function timesOf(s: SessionRow): string {
+  const lastUsed = s.last_active_at ? formatWallClock(s.last_active_at) : null;
+  const firstSeen = s.first_seen ? ` · first seen ${formatWallClock(s.first_seen)}` : '';
+  if (s.active) return `${lastUsed ? `Last used ${lastUsed}` : 'Last used: not recorded'}${firstSeen}${s.expires_at ? ` · ends ${formatWallClock(s.expires_at)} if the app is not used` : ''}`;
+  const ended = s.expires_at ? `Ended ${formatWallClock(s.expires_at)}` : 'Ended, time not recorded';
+  /* The last use is the device's: when it comes after this session ended, it belongs to a later sign-in. Both
+     values are Sydney wall-clock readings in the same form, so they compare as text. */
+  if (lastUsed && s.expires_at && s.last_active_at! > s.expires_at) return `${ended} · the device was used again on ${lastUsed}, after this session ended${firstSeen}`;
+  return `${ended} · ${lastUsed ? `last used ${lastUsed}` : 'last used: not recorded'}${firstSeen}`;
+}
+
+/**
+ * Where the customer is signed in to the app, and signing them out (one device or all). The sessions are read in
+ * two groups, the active ones first, so it is plain which are in use (owner, 22 Dec 2026).
+ *
+ * @param props - The customer's id and name.
+ * @returns The Sessions tab.
+ */
 export function CustomerSessions({ customerId, name }: { customerId: Id; name: string }) {
   const queryClient = useQueryClient();
   const [target, setTarget] = useState<SessionRow | 'all' | null>(null);
@@ -25,7 +50,48 @@ export function CustomerSessions({ customerId, name }: { customerId: Id; name: s
 
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data) return <PawLoader layout="section" label="Loading sessions…" />;
-  const { rows, active } = query.data;
+  const { rows } = query.data;
+  const activeRows = rows.filter((s) => s.active);
+  const endedRows = rows.filter((s) => !s.active);
+  const active = activeRows.length;
+  /**
+   * One group of sessions under its own heading.
+   *
+   * @param key - The group, used for the heading's id.
+   * @param title - The heading, with the count.
+   * @param list - The sessions of the group.
+   * @param hint - A line under the heading, when the group needs one.
+   * @returns The group, or nothing when it is empty.
+   */
+  const group = (key: string, title: string, list: SessionRow[], hint?: string) =>
+    list.length ? (
+      <section aria-labelledby={`sessions-${key}`} className={styles.sessionGroup}>
+        <h3 id={`sessions-${key}`}>{title}</h3>
+        {hint ? <p className={styles.channelHint}>{hint}</p> : null}
+        <ul className={styles.messages}>
+          {list.map((s) => (
+            <li key={s.id} className={styles.message}>
+              <div className={styles.messageHead}>
+                <span className={styles.sessionName}>
+                  <strong>{s.device}</strong>
+                  <span>{[s.kind ? KINDS[s.kind] : '', s.device_ref ? `device ${s.device_ref}` : ''].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className={styles.rowActions}>
+                  {s.active ? <Badge tone="success" dot>Active now</Badge> : <Badge>Ended</Badge>}
+                  {/* An ended session is already closed, so there is nothing to sign out of. */}
+                  {s.active ? (
+                    <Button size="sm" variant="secondary" onClick={() => setTarget(s)} aria-label={`Sign out of ${s.device}`}>
+                      Sign out
+                    </Button>
+                  ) : null}
+                </span>
+              </div>
+              <div className={styles.messageMeta}>{timesOf(s)}</div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null;
 
   const confirm = async () => {
     if (!target) return;
@@ -42,40 +108,18 @@ export function CustomerSessions({ customerId, name }: { customerId: Id; name: s
     <div>
       <div className={styles.tabHead}>
         <p className={styles.channelHint}>
-          {active ? `Signed in on ${active} device${active === 1 ? '' : 's'}.` : 'Not signed in on any device right now.'} A session ends by itself when the app is not used for a
-          while. Times are Sydney time.
+          {active ? `Signed in on ${active} device${active === 1 ? '' : 's'} right now.` : 'Not signed in on any device right now.'} A session ends by itself when the app is not
+          used for a while. Times are Sydney time.
         </p>
-        {rows.length ? (
+        {active ? (
           <Button variant="dangerQuiet" size="sm" icon={<LogOut size={14} aria-hidden="true" />} onClick={() => setTarget('all')}>
             Sign out everywhere
           </Button>
         ) : null}
       </div>
       {!rows.length ? <EmptyState title="No sessions" message="They have not signed in to the new app, or every session has ended." /> : null}
-      {rows.length ? (
-        <ul className={styles.messages}>
-          {rows.map((s) => (
-            <li key={s.id} className={styles.message}>
-              <div className={styles.messageHead}>
-                <span className={styles.messageTitle}>
-                  {s.device} {s.device_ref ? <span className="text-muted">{s.device_ref}</span> : null}
-                </span>
-                <span className={styles.rowActions}>
-                  {s.active ? <Badge tone="success" dot>Active</Badge> : <Badge>Ended</Badge>}
-                  <Button size="sm" variant="ghost" onClick={() => setTarget(s)} aria-label={`Sign out of ${s.device}`}>
-                    Sign out
-                  </Button>
-                </span>
-              </div>
-              <div className={styles.messageMeta}>
-                Last used {s.last_active_at ? formatWallClock(s.last_active_at) : 'not recorded'}
-                {s.first_seen ? ` · first seen ${formatWallClock(s.first_seen)}` : ''}
-                {s.active && s.expires_at ? ` · ends ${formatWallClock(s.expires_at)} if not used` : ''}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {group('active', `Active now (${active})`, activeRows)}
+      {group('ended', `Ended (${endedRows.length})`, endedRows, 'An ended session cannot be used again: the person signs in again on that device. Ended sessions leave this list by themselves.')}
       <ConfirmDialog
         open={Boolean(target)}
         tone="danger"

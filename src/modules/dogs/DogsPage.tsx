@@ -9,6 +9,7 @@ import { Badge, Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { ServerTable } from '@/components/common/ServerTable';
 import { RowLegend } from '@/components/common/RowLegend';
 import { FilterPanel } from '@/components/common/FilterPanel';
+import { ListTool } from '@/components/common/ListTool';
 import { SearchInput } from '@/components/common/SearchInput';
 import { useServerTable } from '@/hooks/useServerTable';
 import { useAuth } from '@/context/useAuth';
@@ -67,9 +68,9 @@ export default function DogsPage() {
     { key: 'state', sortKey: 'status', label: 'Status', sortable: true, render: (d) => <Badge tone={dogStatus(d).tone} dot>{dogStatus(d).label}</Badge> },
   ];
   const rowActions: RowActionDef<Dog>[] = [
-    { key: 'view', label: 'Open', icon: <Eye size={16} aria-hidden="true" />, to: (d) => `/dogs/${d.id}` },
+    { key: 'view', label: 'View dog', icon: <Eye size={16} aria-hidden="true" />, to: (d) => `/dogs/${d.id}` },
     { key: 'edit', label: 'Edit dog', icon: <Pencil size={16} />, permission: 'dogs.edit', to: (d) => `/dogs/${d.id}/edit` },
-    { key: 'owner', label: 'Open the owner', icon: <UserRound size={16} aria-hidden="true" />, to: (d) => `/customers/${d.owner.id}`, show: (d) => Boolean(d.owner.id) },
+    { key: 'owner', label: 'View owner', icon: <UserRound size={16} aria-hidden="true" />, to: (d) => `/customers/${d.owner.id}`, show: (d) => Boolean(d.owner.id) },
   ];
   const exportCsv = async () => {
     setExporting(true);
@@ -79,7 +80,7 @@ export default function DogsPage() {
   };
   return <>
     <PageHead title="Dogs" subtitle="Dog profiles and vaccination status across all owners." crumbs={[{ label: 'Operations' }, { label: 'Dogs' }]}
-      actions={<>{can('dogs.export') ? <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} loading={exporting} onClick={() => void exportCsv()}>Export CSV</Button> : null}
+      actions={<>{can('dogs.export') ? <ListTool><Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} loading={exporting} onClick={() => void exportCsv()}>Export CSV</Button></ListTool> : null}
         {can('dogs.edit') ? <LinkButton to="/dogs/new" variant="primary" icon={<Plus size={16} />}>Add dog</LinkButton> : null}</>} />
     <IdentityAccessBar />
     <div className={styles.filters}><FilterPanel search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Any part of a dog, breed, owner or booking number" label="Search dogs, owners and bookings" />} filters={filtersFor(options.data)} values={table.params.filters} onChange={table.setFilter} onClear={table.clearFilters} activeCount={table.activeFilterCount} aside={<RowLegend items={Object.values(DOG_STATUS)} />} /></div>

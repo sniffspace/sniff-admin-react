@@ -5,6 +5,7 @@ import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/ui';
 import { MediaGallery } from './MediaGallery';
 import { PICTURE_TYPES, pictureUrl, uploadPicture, type MediaPicture } from './pictures';
+import { PictureLoading } from './BuilderLoading';
 import { PictureCrop } from './PictureCrop';
 import { UploadProgress } from './UploadProgress';
 import styles from './PictureField.module.css';
@@ -97,7 +98,9 @@ export function BuilderPictureField({ label, value, change, onRemove, fallbackLa
       ? <div className={styles.frame}><img src={url} alt="" onError={() => setBroken(url)} onLoad={event => {
         const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
         if (width) setSize({ url, width, height });
-      }} /></div>
+      }} />
+        {size?.url !== url && <PictureLoading label="Loading picture" />}
+      </div>
       : <div className={styles.frame} data-empty="">
         {broken && broken === url ? <ImageOff size={22} aria-hidden="true" /> : <ImagePlus size={22} aria-hidden="true" />}
         {name && <strong>{name}</strong>}

@@ -5,7 +5,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .monthBar label {
   display: flex;
@@ -24,11 +24,11 @@
   font-weight: var(--fw-semibold);
   color: var(--color-text-heading);
 }
+/* How the month's figures are counted: fine print under the list, where it takes no room above it. */
 .monthHint {
-  margin: 0;
-  font-size: var(--fs-sm);
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-xs);
   color: var(--color-text-muted);
-  align-self: center;
 }
 
 .cards {
@@ -121,6 +121,44 @@ a + .banks { margin-top: var(--space-3); }
   letter-spacing: 0.02em;
 }
 
+/* A host's bank account, masked: the bank, the BSB and the last three digits (MaskedBank). */
+.maskedBank {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+/* Details changed in the last month: the whole block is tinted until the mark runs out, as the old page's note was. */
+.maskedBank[data-changed='true'] {
+  padding: var(--space-1) var(--space-2);
+  border-inline-start: 3px solid var(--color-row-warning-bar);
+  border-radius: var(--radius-sm);
+  background: var(--admin-amber-bg);
+}
+.maskedBankName { color: var(--color-text-primary); overflow-wrap: anywhere; }
+.maskedBankLine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+.maskedDigits { font-variant-numeric: tabular-nums; }
+.maskedBankMark {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-1);
+  color: var(--admin-amber-text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.maskedBankMark svg { flex: none; }
+.maskedBankWhen { font-weight: var(--fw-regular); }
 .muted {
   margin: 0;
   font-size: var(--fs-sm);

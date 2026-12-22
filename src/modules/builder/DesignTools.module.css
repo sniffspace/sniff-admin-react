@@ -208,6 +208,11 @@
   text-overflow: ellipsis;
 }
 .insertPosition select:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* The rename box: the name, one line about it and the button, with room between them. */
+.renameForm { display: grid; justify-items: start; gap: var(--space-3); }
+.renameForm > label { justify-self: stretch; margin-block: 0; }
+.renameForm > p { margin: 0; color: var(--color-text-secondary); font-size: var(--fs-sm); }
+.renameForm > p[data-problem='true'] { color: var(--badge-text-danger); }
 
 /* A whole page is drawn as a small sheet, so it is never mistaken for one section. */
 

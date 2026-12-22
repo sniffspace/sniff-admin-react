@@ -16,6 +16,9 @@ import type { SpaceEditData, SpaceForm, SpacePhoto } from './api';
 import styles from './SpaceEdit.module.css';
 import { GoogleAddressField } from './GoogleAddressField';
 import { ManualAddressDialog } from './ManualAddressDialog';
+import { ReviewChangesDialog } from './ReviewChangesDialog';
+import { spaceChanges } from './reviewChanges';
+import type { SpaceChange } from './reviewChanges';
 import { AsyncCheckboxPicker } from '@/modules/coupons/AsyncCheckboxPicker';
 
 type Key = keyof SpaceForm;
@@ -132,8 +135,11 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
   const [uploading, setUploading] = useState<{ name: string; state: 'uploading' | 'failed'; message?: string }[]>([]);
   const [placing, setPlacing] = useState(false);
   const [manualAddressOpen, setManualAddressOpen] = useState(false);
+  /* Save first shows what is about to change; the save itself happens on that popup's button. */
+  const [reviewing, setReviewing] = useState(false);
   const leaving = useRef(false);
   const savingRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const createRequestId = useRef(crypto.randomUUID());
 
   useEffect(() => {
@@ -277,7 +283,7 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
     navigate(creating ? '/spaces' : `/spaces/${id}`, { replace: true });
   };
 
-  const submit = async (event?: React.FormEvent, mode: 'draft' | 'publish' = 'publish') => {
+  const submit = async (event?: React.FormEvent, mode: 'draft' | 'publish' = 'publish', reviewed = false) => {
     event?.preventDefault();
     if (savingRef.current) return;
     const found = quickCheck(form, published || (creating && mode === 'publish'), d, creating && mode === 'draft');
@@ -293,7 +299,17 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
     else if (SAFE.test(reason)) found.reason = 'The reason can’t contain < or >.';
     setErrors(found);
     if (Object.keys(found).length) {
+      /* A change put back in the popup can leave a mistake behind: the form shows it, as always. */
+      setReviewing(false);
       toast.error('Please check the form', Object.values(found)[0]);
+      /* The messages are drawn first, so the first field at fault is marked by the time focus looks for it. */
+      window.requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus());
+      return;
+    }
+    /* An existing space: what differs is shown first, and nothing is sent until it is confirmed there.
+       With nothing different the save goes on as before and the server answers that nothing changed. */
+    if (!creating && !reviewed && spaceChanges(d.values, form, d.options).length) {
+      setReviewing(true);
       return;
     }
     savingRef.current = true;
@@ -317,7 +333,25 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
       if (key && key in form) setErrors({ [key]: messageOf(error) });
       else setErrors({ form: messageOf(error) });
       toast.error('Not saved', messageOf(error));
+      /* Back to the form, exactly as typed, with the reason at its field. */
+      setReviewing(false);
     } finally { savingRef.current = false; }
+  };
+
+  const changes = reviewing ? spaceChanges(d.values, form, d.options) : [];
+  /**
+   * Puts one change back to the stored value, on the form itself.
+   *
+   * @param change - The change chosen in the popup.
+   * @returns Nothing.
+   */
+  const revert = (change: SpaceChange) => {
+    setForm((f) => (f ? { ...f, ...Object.fromEntries(change.fields.map((key) => [key, structuredClone(d.values[key])])) } : f));
+    setErrors((e) => ({ ...e, ...Object.fromEntries(change.fields.map((key) => [key, undefined])), form: undefined }));
+    if (changes.length > 1) return;
+    /* That was the last one: the form is the stored space again, so there is nothing to review or to lose. */
+    setReviewing(false);
+    if (!reason.trim()) setDirty(false);
   };
 
   const o = d.options;
@@ -336,7 +370,7 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
         </p>
       ) : null}
       <div className={styles.editorLayout}>
-      <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
+      <form ref={formRef} className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         {creating ? <Card id="space-host" title="Host" description="Select the customer who owns this space. Search works while real details are hidden.">
           <AsyncCheckboxPicker kind="customers" label="Select customer" single source="space-owner" fetchOptions={spacesApi.ownerOptions} selected={ownerId ? [ownerId] : []} onChange={(ids) => { setOwnerId(ids.at(-1) || 0); setDirty(true); }} disabled={busy || form.photos.length > 0} />
           {form.photos.length > 0 ? <p className={styles.note}>The host is locked after a photo has been uploaded into their folder.</p> : null}
@@ -530,6 +564,7 @@ function SpaceFormPage({ rawId }: { rawId?: string }) {
         </div>
       </form>
       </div>
+      <ReviewChangesDialog open={reviewing && changes.length > 0} changes={changes} busy={busy} onConfirm={() => void submit(undefined, 'publish', true)} onClose={() => setReviewing(false)} onRevert={revert} />
       <ManualAddressDialog open={manualAddressOpen} streetTypes={d.options.streetTypes} onClose={() => setManualAddressOpen(false)} onApply={(place) => { setForm((current) => current ? { ...current, ...place } : current); setDirty(true); setErrors((current) => ({ ...current, address: undefined, postcode: undefined, latitude: undefined })); }} />
       <ConfirmDialog
         open={blocker.state === 'blocked'}

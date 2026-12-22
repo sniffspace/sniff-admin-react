@@ -21,7 +21,8 @@ type Session = { end: () => void; cancel: () => void };
 export function blockPosition(hit: Hit, y: number, destination: Destination, catalogue: Catalogue, whole: boolean): Placement | null {
   const { tree, cards } = destination;
   const { id } = hit;
-  if (!id) return endOfPage;
+  // An unmarked part of a populated preview must never send a block to an unrelated section.
+  if (!id) return tree.order.length ? null : endOfPage;
   const key = id.startsWith('sections/') ? id.split('/')[1]! : id;
   const layer = findLayer(tree.blocks, key);
   if ((!layer && !tree.order.includes(key)) || tree.hidden?.includes(key)) return null;
@@ -63,6 +64,7 @@ export function blockPosition(hit: Hit, y: number, destination: Destination, cat
 export function useBlockDrag(destination: Destination | undefined, catalogue: Catalogue,
   insert: (kind: string, point?: Placement) => void, report: (message: string) => void) {
   const session = useRef<Session | null>(null);
+  const request = useRef(0);
   useEffect(() => () => session.current?.cancel(), []);
 
   /**
@@ -91,7 +93,6 @@ export function useBlockDrag(destination: Destination | undefined, catalogue: Ca
     canvas.dataset.addingBlock = '';
     let awaiting = false;
     let timer = 0;
-    let request = 0;
     const frame = canvas.querySelector<HTMLIFrameElement>('[data-frame]:not([hidden]) iframe');
     const origin = frame?.src ? new URL(frame.src).origin : '';
     const whole = kind === 'section' || kind === 'saved_section' || Boolean(catalogue[kind]?.top);
@@ -162,7 +163,7 @@ export function useBlockDrag(destination: Destination | undefined, catalogue: Ca
       pending = null;
       if (frame && rect && origin && rect.width > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
         const scale = rect.width / (frame.offsetWidth || rect.width);
-        const key = String(++request);
+        const key = String(++request.current);
         pending = {key,y,scale,rect};
         frame.contentWindow?.postMessage({type:'sniff:block-point', key, x:(x-rect.left)/scale, y:(y-rect.top)/scale},origin);
         if (awaiting) timer = window.setTimeout(() => {

@@ -110,6 +110,7 @@ describe('Editing a space', () => {
     await userEvent.click(screen.getByText('Fetch'));
     await userEvent.type(screen.getByLabelText('Reason (optional)'), 'Host asked');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     const sent = puts()[0]!.body as Record<string, unknown>;
     expect(sent).toMatchObject({ name: 'Big Yard Bondi', hourrate: 22, activities: [38, 39], fencingtype: 'Wore', timeperbooking: '4.0', host_notification: null, reason: 'Host asked' });
@@ -123,6 +124,7 @@ describe('Editing a space', () => {
     const long = await screen.findByLabelText('Long description');
     await userEvent.type(long, ' call 0412 345 678');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
     expect(await screen.findAllByText(/Please remove the phone number/)).not.toHaveLength(0);
     expect(long).toHaveAttribute('aria-invalid', 'true');
   });
@@ -135,6 +137,16 @@ describe('Editing a space', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findAllByText('Space name cannot contain the < or > characters.')).length).toBeGreaterThan(0);
     expect(puts()).toHaveLength(0);
+  });
+
+  /* Owner rule, 3 Dec 2026: the first field at fault takes focus. On this long form it stayed on Save. */
+  it('a failed quick check moves focus to the first field at fault', async () => {
+    mount();
+    const name = await screen.findByDisplayValue('Big Yard');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Big <Yard>');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(name).toHaveFocus());
   });
 
   it('photos: make cover, move, remove (not below the minimum on a published space), upload adds one', async () => {
@@ -152,6 +164,7 @@ describe('Editing a space', () => {
     await waitFor(() => expect(screen.getByRole('img', { name: 'Space photo 6' })).toHaveAttribute('src', 'https://cdn.example/501/space/new_thumb.jpg'));
     expect(calls.find((c) => c.method === 'POST')?.body).toBe('FORM');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     const sent = (puts()[0]!.body as { photos: { main: string }[] }).photos.map((p) => p.main.replace('https://cdn.example/501/space/', ''));
     expect(sent).toEqual(['p2_main.jpg', 'p1_main.jpg', 'p0_main.jpg', 'p3_main.jpg', 'p4_main.jpg', 'new_main.jpg']);
@@ -176,6 +189,96 @@ describe('Editing a space', () => {
     const group = screen.getByRole('group', { name: /Host wants notice/ });
     await userEvent.click(within(group).getByText('Yes'));
     expect(screen.getByLabelText('Book at least (hours ahead)')).toBeInTheDocument();
+  });
+});
+
+/*
+ * Owner, 22 Dec 2026: Save first shows what is about to change, old beside new; the save happens on
+ * that popup's own button, and a change can be put back from there.
+ */
+describe('Review changes before a space is saved', () => {
+  const edit = async () => {
+    const name = await screen.findByDisplayValue('Big Yard');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Big Yard Bondi');
+    await userEvent.click(screen.getByText('Fetch'));
+    return name;
+  };
+
+  it('Save shows only what changed and sends nothing; Save changes sends it once', async () => {
+    handler = (m) => (m === 'PUT' ? ok({ changed: true, fields: ['name', 'activities'], photos_removed: 0, warnings: [] }) : undefined);
+    const router = mount();
+    await edit();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Review changes' });
+    expect(puts()).toHaveLength(0);
+    expect(within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-labelledby') && within(g).getByRole('heading').textContent)).toEqual(['Space name', 'Activities']);
+    const name = within(dialog).getByRole('group', { name: 'Space name' });
+    expect(name).toHaveTextContent('BeforeBig Yard');
+    expect(name).toHaveTextContent('AfterBig Yard Bondi');
+    expect(name.querySelector('ins')).toHaveTextContent('Bondi');
+    expect(within(dialog).getByRole('group', { name: 'Activities' }).querySelector('ins')).toHaveTextContent('Fetch');
+    const save = within(dialog).getByRole('button', { name: 'Save changes' });
+    await userEvent.dblClick(save);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/spaces/565'));
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0]!.body).toMatchObject({ name: 'Big Yard Bondi', activities: [38, 39] });
+  });
+
+  it('Revert puts the stored value back on the form; with nothing left the popup closes', async () => {
+    mount();
+    const name = await edit();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Review changes' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Revert Space name' }));
+    expect(name).toHaveValue('Big Yard');
+    expect(within(dialog).queryByRole('group', { name: 'Space name' })).toBeNull();
+    expect(within(dialog).getByText('1 change to save. Check it, then save.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Revert Activities' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Review changes' })).toBeNull());
+    expect(screen.getByText('No changes yet.')).toBeInTheDocument();
+    expect(puts()).toHaveLength(0);
+  });
+
+  it('Keep editing goes back to the form exactly as typed', async () => {
+    mount();
+    const name = await edit();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('dialog', { name: 'Review changes' })).toBeNull();
+    expect(name).toHaveValue('Big Yard Bondi');
+    expect(puts()).toHaveLength(0);
+  });
+
+  it('a refused save closes the popup and leaves the form as typed, with the reason', async () => {
+    handler = (m) => (m === 'PUT' ? { status: 409, body: { success: '0', message: 'This space is being changed right now, by the host or another admin. Try again in a moment.', type: 'busy' } } : undefined);
+    const router = mount();
+    const name = await edit();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+    expect((await screen.findAllByText(/being changed right now/)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Review changes' })).toBeNull());
+    expect(name).toHaveValue('Big Yard Bondi');
+    expect(router.state.location.pathname).toBe('/spaces/565/edit');
+  });
+
+  it('with nothing changed Save asks the server as before, without the popup', async () => {
+    handler = (m) => (m === 'PUT' ? ok({ changed: false }) : undefined);
+    mount();
+    await screen.findByDisplayValue('Big Yard');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(screen.queryByRole('dialog', { name: 'Review changes' })).toBeNull();
+    expect(await screen.findByText('Nothing to save')).toBeInTheDocument();
+  });
+
+  it('a mistake on the form is shown first; the popup waits until it is fixed', async () => {
+    mount();
+    const name = await screen.findByDisplayValue('Big Yard');
+    await userEvent.type(name, ' <b>');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findAllByText('Space name cannot contain the < or > characters.')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('dialog', { name: 'Review changes' })).toBeNull();
   });
 });
 

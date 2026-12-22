@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Crop, RotateCcw } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
+import { PictureLoading } from './BuilderLoading';
 import { Button } from '@/components/ui';
 import { cropBounds, originalCrop } from './cropBounds';
 import styles from './PictureCrop.module.css';
@@ -99,7 +100,7 @@ export function PictureCrop({url,disabled,apply,limit=15}:Props) {
       </>}>
       <div className={styles.tools}>
         <p>Choose a shape or zoom in, then drag the picture to position it. A cropped copy keeps the original file intact.</p>
-        <div className={styles.stage}>
+        <div className={styles.stage} data-ready={area ? true : undefined}>
           <div className={styles.frame} style={area ? {aspectRatio:area.w/area.h,width:'min(100%, '+(38*area.w/area.h)+'vh)'} : undefined}
             onPointerDown={event=>{
               if (!area || event.button !== 0 || !event.isPrimary) return;
@@ -117,6 +118,8 @@ export function PictureCrop({url,disabled,apply,limit=15}:Props) {
               onError={()=>setError('The picture is unavailable for cropping. Choose the original file from your device.')}
               style={area ? {width:(100*size.width/area.w)+'%',height:(100*size.height/area.h)+'%',left:(-100*area.x/area.w)+'%',top:(-100*area.y/area.h)+'%'} : {visibility:'hidden'}}/>
           </div>
+          {!area && !error && (local || url) && <PictureLoading label="Loading crop preview" />}
+          {!local && !url && <span>Choose a picture to start cropping.</span>}
         </div>
         {error && <p role="alert">{error}</p>}
         <label className={styles.file}>Choose a local picture
@@ -129,6 +132,7 @@ export function PictureCrop({url,disabled,apply,limit=15}:Props) {
               return;
             }
             setSize({width:0,height:0});
+            setError('');
             setLocal(URL.createObjectURL(file));
             reset();
           }}/>

@@ -1,5 +1,5 @@
 .toolbar { margin: 20px 0 16px; max-width: 460px; }
-.filters { margin-bottom: var(--space-4); }
+.filters { margin-bottom: var(--list-gap); }
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; align-items: start; }

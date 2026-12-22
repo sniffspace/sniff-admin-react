@@ -6,7 +6,7 @@
   margin-bottom: var(--space-3);
 }
 .filters {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .notice {
   margin: 0 0 var(--space-3);

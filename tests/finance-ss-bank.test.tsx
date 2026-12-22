@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+/* The page's heading has a Back button, so it is drawn inside a router, as the app draws it. */
+import { MemoryRouter } from 'react-router';
 import { financeApi } from '@/modules/finance/api';
 import SSBankPage from '@/modules/finance/SSBankPage';
 
@@ -33,7 +35,7 @@ const data = { year: 2026, months: [jan, feb], ytd, sync_available: true, sync_l
  */
 function openBank() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><SSBankPage /></QueryClientProvider>);
+  return render(<MemoryRouter initialEntries={['/finance/ss-bank']}><QueryClientProvider client={client}><SSBankPage /></QueryClientProvider></MemoryRouter>);
 }
 
 afterEach(() => {
@@ -156,4 +158,26 @@ it('shows loading, retry and empty states without retaining old money', async ()
   await user.click(within(await screen.findByRole('alert')).getByRole('button'));
   expect(await screen.findByText('No ledger entries')).toBeInTheDocument();
   expect(api).toHaveBeenCalledTimes(2);
+});
+
+/* Owner, 21 Dec 2026: "Info only" on some lines, a dash on others and $0.00 on the rest said the same thing
+   three ways. Every line that leaves the bank balance alone now reads "No change"; the lines that move it
+   keep their amount. (Added after the wording change, to hold it in place.) */
+it('says "No change" on every monthly line that leaves the bank balance alone', async () => {
+  vi.spyOn(financeApi, 'ssBank').mockResolvedValue(data);
+  const user = userEvent.setup();
+  openBank();
+  await user.click(await screen.findByRole('button', { name: 'Jan 2026' }));
+  const table = screen.getByRole('table', { name: /Jan 2026/ });
+  expect(within(table).getByRole('columnheader', { name: 'Bank effect on the SniffSpace bank balance' })).toBeInTheDocument();
+  const effect = (line: string) => {
+    const cells = within(within(table).getByRole('row', { name: new RegExp(`^${line}`) })).getAllByRole('cell');
+    return cells[cells.length - 1]!.textContent;
+  };
+  for (const line of ['Total payments received', 'Gross sales', 'Host payouts', 'Stripe fees', 'PayPal fees', 'Net to SniffSpace']) {
+    expect(effect(line), line).toBe('No change');
+  }
+  expect(effect('SniffSpace fee')).toBe('+$10.00');
+  expect(effect('Guest processing fee')).toBe('+$1.00');
+  expect(within(table).queryByText('Info only')).toBeNull();
 });

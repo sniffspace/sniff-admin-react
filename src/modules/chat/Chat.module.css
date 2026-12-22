@@ -1,4 +1,4 @@
-.filters { margin-bottom: var(--space-4); }
+.filters { margin-bottom: var(--list-gap); }
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 .hint { color: var(--color-text-muted); font-size: var(--fs-sm); }

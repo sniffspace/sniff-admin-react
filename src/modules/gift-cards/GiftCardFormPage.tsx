@@ -65,6 +65,7 @@ export default function GiftCardFormPage() {
   const queryClient = useQueryClient();
   const record = useQuery({ queryKey: giftCardKeys.one(Number(id)), queryFn: ({ signal }) => giftCardsApi.one(Number(id), signal), enabled: !creating });
   const [form, setForm] = useState<Form>(empty);
+  const formRef = useRef<HTMLFormElement>(null);
   const [loadedId, setLoadedId] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -97,7 +98,12 @@ export default function GiftCardFormPage() {
     if (busyRef.current) return;
     const sent = Boolean(record.data?.sent_at);
     const problems = validate(form, creating, sent, record.data?.expire_date || '', record.data?.created || today());
-    if (Object.keys(problems).length) { setErrors(problems); return; }
+    if (Object.keys(problems).length) {
+      setErrors(problems);
+      /* The messages are drawn first, so the first field at fault is marked by the time focus looks for it. */
+      window.requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus());
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     const details: GiftCardDetails = { from_first_name: form.from_first_name.trim(), from_last_name: form.from_last_name.trim(), from_email: form.from_email.trim(), from_number: form.from_number.trim(), to_first_name: form.to_first_name.trim(), to_last_name: form.to_last_name.trim(), to_email: form.to_email.trim(), occasion: String(form.occasion || '').trim(), message: String(form.message || '').trim() };
@@ -119,7 +125,7 @@ export default function GiftCardFormPage() {
     <PageHead title={creating ? 'Add gift card' : `Edit gift card #${id}`} subtitle={creating ? 'Issue one externally paid gift card using the new app’s sender, recipient and delivery details.' : sent ? 'This card has been sent. Its expiry can be extended.' : 'Update the gift details and delivery date, or extend its expiry.'}
       crumbs={[{ label: 'Marketing' }, { label: 'Gift cards', to: '/marketing/gift-cards' }, { label: creating ? 'Add' : 'Edit' }]} />
     <IdentityAccessBar />
-    <form onSubmit={(event) => void submit(event)} noValidate className={styles.formLayout}>
+    <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate className={styles.formLayout}>
       <div className={styles.stack}>
         {!sent ? <>
           <Card title="Recipient details" description="The person who will use the gift card.">

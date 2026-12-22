@@ -5,7 +5,7 @@
   margin-bottom: var(--space-3);
 }
 .filters {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--list-gap);
 }
 .nameCell {
   display: inline-flex;

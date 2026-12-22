@@ -263,7 +263,7 @@ export function ProviderBookings({ year, month, selection, renderPeriod, beforeP
           <ServerTable<Receipt> columns={columns} totals={totals} result={report.data} isLoading={report.isPending} isFetching={report.isFetching}
             error={report.error} onRetry={() => void report.refetch()} sortBy={table.params.sort} sortOrder={table.params.order}
             onSort={table.sort} onPage={table.setPage} onPerPage={table.setPerPage} rowTone={row => BOOKING_STATUS[row.booking_state ?? 'other']?.tone ?? 'neutral'}
-            rowActions={can('bookings.view') ? [{ key: 'view', label: 'Open booking', icon: <Eye size={16} aria-hidden="true" />, to: row => `/bookings/${row.id}` }] : []}
+            rowActions={can('bookings.view') ? [{ key: 'view', label: 'View booking', icon: <Eye size={16} aria-hidden="true" />, to: row => `/bookings/${row.id}` }] : []}
             hasActiveFilters={table.hasActiveFilters || !!table.params.search} onClearFilters={table.resetFilters}
             emptyTitle="No provider payments" emptyMessage="Try another month or search by booking ID." />
         </Card>

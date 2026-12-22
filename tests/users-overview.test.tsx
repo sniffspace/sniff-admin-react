@@ -52,7 +52,7 @@ function openUsers(grants = permissions, rows = [user]) {
   return { requests, router };
 }
 
-afterEach(() => { vi.unstubAllGlobals(); session.clear(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); session.clear(); });
 
 it('uses the client labels while keeping the existing URLs and permission gates', () => {
   const nav = buildNav(() => true);
@@ -123,6 +123,8 @@ it('keeps colour for the status alone and only requests the full owner directory
 });
 
 it('reads a Sydney join clock once and labels each time conversion column', async () => {
+  /* The card is off by default (owner, 22 Dec 2026); this is how it works when the build switches it on. */
+  vi.stubEnv('VITE_TIME_CONVERSION', 'true');
   const ui = userEvent.setup();
   openUsers();
   await screen.findByText('Alice J***');
@@ -155,15 +157,18 @@ it('has the heading, actions and toolbar every other list has: only the search b
   openUsers([...permissions, 'customers.export']);
   await screen.findByText('Alice J***');
   const heading = screen.getByRole('heading', { level: 1, name: 'Users' });
-  expect(heading).not.toHaveClass('visually-hidden');
+  /* The top bar names the screen, so the list's own title is kept for screen readers and not drawn (owner, 22 Dec 2026). */
+  expect(heading).toHaveClass('visually-hidden');
   const header = heading.closest('header')!;
-  expect(within(header).getByRole('button', { name: 'Export CSV' })).toBeVisible();
+  expect(within(header).queryByRole('button', { name: 'Export CSV' })).toBeNull();
   expect(within(header).getByRole('button', { name: 'New user' })).toBeVisible();
   const toggle = screen.getByRole('button', { name: 'Filters' });
   const bar = toggle.parentElement!;
   expect(within(bar).getByRole('searchbox', { name: 'Search users' })).toBeVisible();
   expect(within(bar).queryAllByRole('combobox')).toHaveLength(0);
-  expect(within(bar).getAllByRole('button')).toEqual([toggle]);
+  /* Export CSV sits on the toolbar row with the search and Filters; no other loose control joins them. */
+  const names = within(bar).getAllByRole('button').map((button) => button.textContent?.trim());
+  expect(names.filter((name) => name !== 'Columns')).toEqual(['Filters', 'Export CSV']);
   await ui.click(within(header).getByRole('button', { name: 'New user' }));
   expect(screen.getByRole('dialog', { name: 'New user' })).toBeVisible();
 });

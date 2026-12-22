@@ -133,6 +133,23 @@
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
 }
+/* A short tile for the figures above a list: the label over the figure, the icon at the side. */
+.stat[data-compact='true'] {
+  position: relative;
+  gap: 0;
+  padding: 6px var(--space-3);
+}
+.stat[data-compact='true']:has(.statIcon) { padding-inline-end: calc(var(--space-3) + 28px + var(--space-2)); }
+.stat[data-compact='true'] .statLabel { font-size: var(--fs-xs); line-height: 1.5; }
+.stat[data-compact='true'] .statIcon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-3);
+  width: 28px;
+  height: 28px;
+  translate: 0 -50%;
+}
+.stat[data-compact='true'] .statValue { font-size: var(--fs-xl); line-height: 1.25; }
 
 @media (max-width: 620px) {
   .header, .body, .stat { padding: var(--space-3); }

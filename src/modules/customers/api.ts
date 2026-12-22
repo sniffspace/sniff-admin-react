@@ -124,6 +124,8 @@ export interface CustomerRecord {
     bookings_as_host: { upcoming: number; cancelled: number; completed: number };
   };
   flag_meta: Record<FlagColumn, FlagMeta>;
+  /** The two wallet balances in cents, sent only to an admin who may read finance; null where the account has no such side. */
+  wallets?: { guest_cents: number | null; host_cents: number | null };
   /** False while this session is showing the masked copies (no access code yet). */
   identity_revealed: boolean;
   notice: string | null;
@@ -177,6 +179,8 @@ export type DeleteMode = 'grace' | 'now';
 export interface SessionRow {
   id: number;
   device: string;
+  /** Where the person is signed in: the website or the phone app. */
+  kind?: 'web' | 'app';
   /** The last characters of the device id, enough to tell two of the same phone apart. */
   device_ref: string;
   active: boolean;
