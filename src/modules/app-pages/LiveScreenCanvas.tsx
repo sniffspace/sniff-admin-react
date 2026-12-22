@@ -26,9 +26,9 @@ type Props = {
   onBrochure?: (id: number) => void;
   onInsert?:(mode:string)=>void;
   onLayerFocus?: (id:string)=>void;
-  onKey?: (key:string,shift:boolean)=>void;
+  onKey?: (key:string,shift:boolean,id?:string)=>void;
   onAction?:(path:string,action:string,x:number,y:number)=>void;
-  onInspect?: (path:string)=>void;
+  onInspect?: (path:string,childId?:string)=>void;
   onPicture?: (target: LiveTarget, file: File) => void;
 };
 
@@ -68,7 +68,8 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
         return;
       }
       if (event.data?.type === 'sniff:builder-key' && typeof event.data.key === 'string') {
-        onKey?.(event.data.key, event.data.shift === true);
+        if (typeof event.data.id === 'string') onKey?.(event.data.key, event.data.shift === true, event.data.id);
+        else onKey?.(event.data.key, event.data.shift === true);
         return;
       }
       if (page.key === 'brochure' && event.data?.type === 'sniff:add-brochure') {
@@ -91,7 +92,10 @@ export function LiveScreenCanvas({ fallback, src, page, device, values, onSelect
       if(event.data?.type==='sniff:canvas-insert'){onInsert?.(event.data.mode);return;}
       if (event.data?.type === 'sniff:screen-inspect' && typeof event.data.path === 'string') {
         const match = payload.targets.find(item => item.path === event.data.path);
-        if (!event.data.entryId || event.data.entryId === match?.entryId) onInspect?.(event.data.path);
+        if (!event.data.entryId || event.data.entryId === match?.entryId) {
+          if (typeof event.data.childId === 'string') onInspect?.(event.data.path, event.data.childId);
+          else onInspect?.(event.data.path);
+        }
         return;
       }
       const target = payload.targets.find((t) => t.path === event.data?.path);

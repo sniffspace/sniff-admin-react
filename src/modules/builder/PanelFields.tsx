@@ -12,6 +12,7 @@ import styles from './BlockFields.module.css';
 interface Props {
   layer: Layer;
   change: (next: Layer) => void;
+  titleChild?: string;
   /** Opens the settings of a block inside a tab or answer. */
   open?: (id: string) => void;
   /** Chooses a block to add beside the content of one tab or answer. */
@@ -25,7 +26,7 @@ interface Props {
  * @param props - Selected layer, the editor's undoable change handler, and the ways to the blocks inside.
  * @returns The paired controls for each item.
  */
-export function PanelFields({ layer, change, open, insert }: Props) {
+export function PanelFields({ layer, change, open, insert, titleChild }: Props) {
   const [removing, setRemoving] = useState<number | null>(null);
   const questions = layer.type === 'accordion';
   const limit = questions ? 50 : 12;
@@ -33,7 +34,7 @@ export function PanelFields({ layer, change, open, insert }: Props) {
   const children = layer.blocks ?? [];
   const existing = Array.isArray(layer.props?.labels) ? layer.props.labels : [];
   const count = Math.max(existing.length, children.length);
-  const items = useOpenItem(count);
+  const items = useOpenItem(count, children.findIndex(child => child.id === titleChild));
   const labels = Array.from({ length: count }, (_, i) => String(existing[i] ?? ''));
   const update = (next: string[], blocks: Layer[]) => change({ ...layer, props: { ...layer.props, labels: next }, blocks });
   const add = () => {
@@ -77,7 +78,7 @@ export function PanelFields({ layer, change, open, insert }: Props) {
         first={!paired || index === 0} last={!paired || index === count - 1} full={!paired || count >= limit}
         move={by => move(index, by)} copy={() => copy(index)} remove={() => setRemoving(index)}>
         <label className={styles.field}>{questions ? 'Question' : 'Name'}
-          <input value={label} maxLength={questions ? 300 : 80} onChange={e =>
+          <input data-initial-focus={titleChild && child?.id === titleChild ? '' : undefined} value={label} maxLength={questions ? 300 : 80} onChange={e =>
             update(labels.map((entry, i) => i === index ? e.target.value : entry), children)} />
         </label>
         {child?.type === 'text' ? <label className={styles.field}>{questions ? 'Answer' : 'Content'}

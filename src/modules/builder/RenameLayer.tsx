@@ -22,7 +22,7 @@ export function RenameLayer({section,value,change,save,close,backLabel}:Props) {
     {/* The button always works: a name that cannot be saved sends the keyboard to the field, where the line under it says why. */}
     <form className={styles.renameForm} noValidate onSubmit={event=>{event.preventDefault();if (problem) field.current?.focus(); else save(clean);}}>
       <label className={styles.insertPosition}>Layer name
-        <input ref={field} value={value} maxLength={100} required aria-describedby={hint} aria-invalid={!!problem}
+        <input data-initial-focus="" ref={field} value={value} maxLength={100} required aria-describedby={hint} aria-invalid={!!problem}
           onFocus={event=>event.currentTarget.select()} onChange={event=>change(event.target.value)} />
       </label>
       <p id={hint} aria-live="polite" data-problem={problem ? 'true' : undefined}>{problem || 'This changes the name in Layers. Visitors still see the same wording.'}</p>

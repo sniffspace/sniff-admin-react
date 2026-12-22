@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { cardDrag } from '../app-pages/cardOrder';
-import { GripVertical, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, CopyPlus, ImageOff, Trash2 } from 'lucide-react';
+import { GripVertical, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, CopyPlus, PencilLine, ImageOff, Trash2 } from 'lucide-react';
 import styles from './BlockFields.module.css';
 
 interface ToolsProps {
@@ -61,10 +61,11 @@ export function ListItem({ drag, title, words, picture, open, toggle, copy, chil
     <div {...drag} className={styles.itemHead}>
       {drag?.draggable && <GripVertical size={15} aria-hidden="true" />}
       {folds
-        ? <button type="button" className={styles.itemName} aria-expanded={open} onClick={toggle}>
+        ? <button type="button" className={styles.itemName} aria-expanded={open} title={open ? 'Collapse ' + tools.name : 'Edit ' + tools.name} onClick={toggle}>
           <ChevronRight size={16} aria-hidden="true" />
           {picture && (broken === picture ? <i><ImageOff size={16} aria-hidden="true" /></i> : <img src={picture} alt="" onError={() => setBroken(picture)} />)}
           <span>{words || title}</span>
+          {!open && <PencilLine size={15} aria-hidden="true" />}
         </button>
         : <span>{title}</span>}
       {/* A folded entry is known by its own words, so they get the room of the button that is used least. */}

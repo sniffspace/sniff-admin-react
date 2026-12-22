@@ -4,9 +4,10 @@ import { Modal } from '@/components/common/Modal';
 import { PictureLoading } from './BuilderLoading';
 import { Button } from '@/components/ui';
 import { cropBounds, originalCrop } from './cropBounds';
+import { cropSource } from './cropSource';
 import styles from './PictureCrop.module.css';
 
-type Props = { url:string; disabled:boolean; apply:(file:File)=>void; limit?:number };
+type Props = { url:string; fileName?:string; disabled:boolean; apply:(file:File)=>void; limit?:number };
 const ratios = [['Original',0],['Square',1],['Landscape',4/3],['Wide',16/9],['Banner',3],['Portrait',4/5],['Story',9/16]] as const;
 
 /**
@@ -15,7 +16,7 @@ const ratios = [['Original',0],['Square',1],['Landscape',4/3],['Wide',16/9],['Ba
  * @param props - Image address, upload availability, size limit in MB and the approved upload callback.
  * @returns The position control and its keyboard and touch accessible crop dialogue.
  */
-export function PictureCrop({url,disabled,apply,limit=15}:Props) {
+export function PictureCrop({url,fileName,disabled,apply,limit=15}:Props) {
   const [open,setOpen] = useState(false);
   const [size,setSize] = useState({width:0,height:0});
   const [settings,setSettings] = useState(originalCrop);
@@ -27,6 +28,17 @@ export function PictureCrop({url,disabled,apply,limit=15}:Props) {
   const drag = useRef<{pointer:number;left:number;top:number;x:number;y:number} | null>(null);
   const area = cropBounds(size.width,size.height,settings);
   useEffect(()=>()=>{ if (local) URL.revokeObjectURL(local); },[local]);
+
+  /**
+   * Uses the uploaded file directly when the media host only allows display.
+   *
+   * @returns Nothing. Older pictures still use the existing remote preview.
+   */
+  const start = () => {
+    const original = cropSource(url || fileName || '');
+    if (original && typeof URL.createObjectURL === 'function') setLocal(URL.createObjectURL(original));
+    setOpen(true);
+  };
 
   const reset = () => {
     setSettings(originalCrop);
@@ -92,7 +104,7 @@ export function PictureCrop({url,disabled,apply,limit=15}:Props) {
   };
   const changed = area && (area.w !== size.width || area.h !== size.height);
   return <>
-    <Button size="sm" variant="secondary" icon={<Crop size={15} aria-hidden="true" />} disabled={disabled} onClick={()=>setOpen(true)}>Position and crop</Button>
+    <Button size="sm" variant="secondary" icon={<Crop size={15} aria-hidden="true" />} disabled={disabled} onClick={start}>Position and crop</Button>
     <Modal open={open} size="lg" title="Position and crop" onClose={close} busy={saving}
       footer={<>
         <Button variant="ghost" disabled={saving} onClick={close}>Cancel</Button>

@@ -100,7 +100,10 @@
   overflow-wrap: anywhere;
   text-align: left;
 }
-.panelGroup .panelButton { width: 100%; }
+.panelTitle { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.panelTitle .panelButton, .panelTitle .panelChoices { min-width: 0; }
+.panelTitle > .panelChoices, .panelGroup .panelButton { flex: 1; }
+.panelEdit { flex: none; cursor: pointer; }
 .panelButton:is([aria-pressed='true'], [aria-expanded='true'], :hover:not(:disabled)) {
   color: var(--color-text-link);
   background: var(--color-bg-selected);
@@ -114,28 +117,45 @@
   outline-offset: -2px;
   border-radius: var(--radius-sm);
 }
-.editHandle, .blockPart > button.addHandle {
-  position: absolute;
+/* Keep the canvas actions aligned with the visitor editor toolbar. */
+.offlineBlock { --tool-size: 34px; --tool-icon: 17px; }
+.panelEdit, .editHandle, .blockPart > button.addHandle {
   display: inline-grid;
   place-items: center;
-  inset: 0 0 auto auto;
-  width: 34px;
-  height: 34px;
-  color: var(--color-text-on-brand);
+  box-sizing: border-box;
+  width: var(--tool-size);
+  height: var(--tool-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #fff;
   background: #116754;
-  border-radius: var(--radius-sm);
-  opacity: 0;
+  border-radius: 6px;
+  touch-action: manipulation;
 }
-.editHandle { pointer-events: none; }
-.offlineBlock[data-editor-kind='section'] > .blockPart .editHandle { right: 50%; border-radius: 5px 0 0 5px; }
-.blockPart > button.addHandle { right: 34px; pointer-events: none; }
+:is(.panelEdit, .editHandle, .addHandle) svg { width: var(--tool-icon); height: var(--tool-icon); pointer-events: none; }
+.editHandle, .blockPart > button.addHandle {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.blockPart:has(.editHandle) { padding-inline-end: calc(var(--tool-size) + var(--space-2)); overflow-wrap: anywhere; }
+.blockPart:has(> button.addHandle) { padding-inline-end: calc(2 * var(--tool-size) + var(--space-2)); }
+.blockPart:has(> button.addHandle) .editHandle { right: var(--tool-size); border-radius: 6px 0 0 6px; }
+.blockPart > button.addHandle { border-radius: 0 6px 6px 0; }
 .blockPart:is(:hover,:focus-within) > button.addHandle { pointer-events: auto; }
-.offlineBlock[data-editor-kind='section'] > .blockPart > button.addHandle { right: calc(50% - 34px); border-radius: 0 5px 5px 0; }
 .blockPart:is(:hover,:focus-within) :is(.editHandle,button.addHandle) { opacity: 1; }
-.blockPart > button.addHandle:is(:hover,:focus-visible) { background: var(--admin-accent); }
-@media (pointer: coarse), (max-width: 760px) {
-  .blockPart > button.addHandle { opacity: 1; pointer-events: auto; width: 44px; height: 44px; }
-  .offlineBlock[data-editor-kind] > .blockPart > button.addHandle { right: 0; border-radius: var(--radius-sm); }
-  .blockPart:has(> button.addHandle) { min-height: 44px; padding-inline-end: 52px; }
-  .blockPart:has(> button.addHandle) .editHandle { display: none; }
+.panelEdit:hover, .blockPart > button.addHandle:hover, button:hover > .editHandle { background: #0a503f; }
+.panelEdit:active, .blockPart > button.addHandle:active, button:active > .editHandle { background: #073d32; }
+.panelEdit:focus-visible, .blockPart > button.addHandle:focus-visible, button:focus-visible > .editHandle {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+@media (any-pointer: coarse), (hover: none), (max-width: 760px) {
+  .offlineBlock { --tool-size: 44px; --tool-icon: 19px; }
+  .blockPart:has(.editHandle) { min-height: var(--tool-size); }
+  .editHandle, .blockPart > button.addHandle { opacity: 1; }
+  .blockPart > button.addHandle { pointer-events: auto; }
 }

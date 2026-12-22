@@ -173,7 +173,7 @@ export const LayerSection = memo(function LayerSection({ section, focus, tools, 
             return (
               <li key={field.path}>
                 <div className={rows.row} data-on={chosen} data-problem={problem}>
-                  <button type="button" className={rows.name} title={field.label} aria-current={chosen ? 'true' : undefined}
+                  <button type="button" className={rows.name} title={field.label} data-field-path={field.path} aria-current={chosen ? 'true' : undefined}
                     onClick={() => onSelect({ kind: 'field', section: section.id, path: field.path })}>
                     <Icon size={15} aria-hidden="true" />
                     <span className={rows.words}><span>{field.label}</span></span>

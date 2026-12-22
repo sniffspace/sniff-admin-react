@@ -18,8 +18,8 @@ type Props = {
   onCell?:(edit:CellChange)=>void;
   history?:{side:'before'|'after';ids:string[]};reveal?:string;onCanvasInsert?:(mode:string)=>void;onAction?:(id:string,action:string,x:number,y:number)=>void;
   onLayerFocus?: (id:string)=>void;
-  onKey?: (key: string, shift: boolean) => void;
-  preview: boolean; onSelect: (id: string) => void; onInsert: (id: string) => void;
+  onKey?: (key: string, shift: boolean, id?: string) => void;
+  preview: boolean; onSelect: (id: string, childId?: string) => void; onInsert: (id: string) => void;
 };
 
 /**
@@ -63,12 +63,19 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
         return;
       }
       if(!preview && event.data?.type==='sniff:canvas-insert'){onCanvasInsert?.(event.data.mode);return;}
-      if (!preview && event.data?.type === 'sniff:builder-key' && typeof event.data.key === 'string') { onKey?.(event.data.key, event.data.shift === true); return; }
+      if (!preview && event.data?.type === 'sniff:builder-key' && typeof event.data.key === 'string') {
+        if (typeof event.data.id === 'string') onKey?.(event.data.key, event.data.shift === true, event.data.id);
+        else onKey?.(event.data.key, event.data.shift === true);
+        return;
+      }
       if (preview || typeof event.data?.id !== 'string') return;
       if(event.data.type==='sniff:table-cell'){onCell?.(event.data);return;}
       if(event.data.type==='sniff:builder-action'){const r=frame.current!.getBoundingClientRect();onAction?.(event.data.id,event.data.action,r.left+Number(event.data.x||0)*scale,r.top+Number(event.data.y||0)*scale);return;}
       if (event.data.type === 'sniff:builder-text' && typeof event.data.value === 'string') onText(event.data.id,event.data.value);
-      if (event.data.type === 'sniff:builder-select') onSelect(event.data.id);
+      if (event.data.type === 'sniff:builder-select') {
+        if (typeof event.data.childId === 'string') onSelect(event.data.id, event.data.childId);
+        else onSelect(event.data.id);
+      }
       if (event.data.type === 'sniff:builder-add') onInsert(event.data.id);
     };
     window.addEventListener('message', receive);
@@ -89,6 +96,7 @@ export function VisualCanvas({ src, device, content, selected, preview, onSelect
     {sharedPart && <SiteContentSummary part={sharedPart} document={content} member={previewSignedIn} phone={device === 'phone'}
       edit={preview || history ? undefined : target => onSelect('@site:' + target)} />}
     {content.sections.map((block, index) => <ContentBlock key={block.id} block={block} index={index} selected={selected}
+      menu={preview || history ? undefined : (id, x, y) => onAction?.(id, 'menu', x, y)}
       select={preview || history ? undefined : onSelect} insert={preview || history ? undefined : onInsert} />)}
   </div>;
   return <div className={styles.canvasRoom} ref={holder}>

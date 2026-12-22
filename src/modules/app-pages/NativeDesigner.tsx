@@ -1,5 +1,5 @@
 import { BuilderLoading } from '../builder/BuilderLoading';
-import {endOfPage, insertLayers, panelTypes, type Placement} from '../builder/layerInsertion';
+import {endOfPage, insertLayerCopy, insertLayers, panelTypes, pastePlacement, type Placement} from '../builder/layerInsertion';
 import { CardOrder, movedCards } from './cardOrder';
 import { focusLayer, navigateLayers } from '../builder/layerKeys';
 import { copyLayer, readLayer } from '../builder/layerClipboard';
@@ -17,6 +17,7 @@ import {PictureBase} from '../builder/BuilderPictureField';
 import {BlockFields} from '../builder/BlockFields';
 import {InspectorTabs} from '../builder/InspectorTabs';
 import {DesignLibrary,type LibraryMode} from '../builder/DesignLibrary';
+import { useLibraryRequest } from '../builder/useLibraryRequest';
 import { SavedSectionFields } from '../builder/SavedSectionFields';
 import { layerPath } from '../builder/layerPath';
 import { LayerPath } from '../builder/LayerLocation';
@@ -30,6 +31,7 @@ import { dropLayer, type DropSide } from '../builder/relocate';
 import {LayerSection,PageSettingsRow,type LayersPanelProps} from './SectionNav';
 import {materialiseLayer,convertOriginal,DESIGN_PATH,designOf,exportDesign,layerName,makeLayer,placeOriginal,portableSection,type Design} from './nativeDesign';
 import {entryName,isList,type Selection,type Value,type Values} from './pageParts';
+import { fieldBlock, paragraphTarget } from './fieldCopy';
 import {blankBlock,blankEntry,insertAfter,withIds,copyOf,moveEntry,wordsOf,type LocalEntry,type LocalBlock,type LocalList} from './listOps';
 import type { AppPageSection } from './api';
 import { blockDetail, blockIcon, blockName } from '../builder/blockIcons';
@@ -40,13 +42,14 @@ const ContentIcon = blockIcon('rich_text');
 
 export type CanvasAction={path:string;action:string;x:number;y:number;serial:number};
 interface Props extends LayersPanelProps {
-  shortcuts?: {ref:React.Ref<(key:string,shift:boolean)=>void>;disabled:boolean;save:()=>void;undo:()=>void;redo:()=>void};
-  layerState?:[string, (id:string) => void];brochures?:React.ReactNode;onReplace?:(fields:Values)=>void;previewing?:boolean;onChange:(path:string,value:Value)=>void;openEditor:(part:Selection)=>void;canSave:boolean;canManageMedia?:boolean;onTry:(design:Design,name:string,id:string)=>void;canvasAction?:CanvasAction;onChooseStructure:(point:Placement)=>void;onReveal?:(id:string)=>void;requestedLibrary:{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null;canvasBlock:string;onCanvasHandled:()=>void}
+  shortcuts?: {ref:React.Ref<(key:string,shift:boolean,id?:string)=>void>;disabled:boolean;save:()=>void;undo:()=>void;redo:()=>void};
+  layerState?:[string, (id:string) => void];brochures?:React.ReactNode;onReplace?:(fields:Values)=>void;previewing?:boolean;onChange:(path:string,value:Value)=>void;openEditor:(part:Selection)=>void;canSave:boolean;canManageMedia?:boolean;onTry:(design:Design,name:string,id:string)=>void;canvasAction?:CanvasAction;onChooseStructure:(point:Placement)=>void;onReveal?:(id:string)=>void;requestedLibrary:{mode:LibraryMode|null;serial:number;append?:boolean;target?:string}|null;canvasBlock:string;canvasChild?:string;onCanvasHandled:()=>void}
 
 /** Edits original page sections and newly inserted blocks in one ordered layer tree. */
-export function NativeDesigner({shortcuts,layerState,brochures,onReplace,previewing,page,values,problems,selection,busy,onSelect,onToggle,onChange,openEditor,canSave,canManageMedia=false,onTry,canvasAction,onChooseStructure,onReveal,requestedLibrary,canvasBlock,onCanvasHandled}:Props){
+export function NativeDesigner({shortcuts,layerState,brochures,onReplace,previewing,page,values,problems,selection,busy,onSelect,onToggle,onChange,openEditor,canSave,canManageMedia=false,onTry,canvasAction,onChooseStructure,onReveal,requestedLibrary,canvasBlock,canvasChild,onCanvasHandled}:Props){
   const design=useMemo(()=>designOf(page,values[DESIGN_PATH]),[page,values]);
-  const [library,setLibrary]=useState<LibraryMode|null>(null);
+  const [library, setLibraryMode] = useState<LibraryMode | null>(null);
+  const [libraryVisit, setLibrary] = useLibraryRequest(setLibraryMode);
   const [position, setPosition] = useState<Placement | null>(null);
   const localLayer = useState('');
   const [active, setActive] = layerState ?? localLayer;
@@ -63,12 +66,13 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
     else if (requestedLibrary.append) setActive('');
     setDialog(null);
     setLibrary(requestedLibrary.mode);
-  }, [requestedLibrary, setActive]);
+  }, [requestedLibrary, setActive, setLibrary]);
   const [only,setOnly]=useState('');
   const [rowContext,setRowContext]=useState<{part:Selection;index:number}|null>(null);
   const [handled,setHandled]=useState(-1);
-  const [menu,setMenu]=useState<(MenuPoint & { target?: { label: string; part: Selection } }) | null>(null);
+  const [menu,setMenu]=useState<(MenuPoint & { paragraph?: string; target?: { label: string; part: Selection } }) | null>(null);
   const [dialog,setDialog]=useState<'edit'|'rename'|'place'|null>(null);
+  const [titleEdit, setTitleEdit] = useState<{ child: string; request: number } | null>(null);
   const [name,setName]=useState('');
   // The rename box goes back to the settings it was opened from, or to the Layers list.
   const [renameBack,setRenameBack]=useState<'edit'|null>(null);
@@ -82,7 +86,14 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
   const chosen=selection && selection.kind!=='page'?selection.section:'';
   const toggle=useCallback((id:string,open:boolean)=>setExpanded(old=>{const next=new Set(old);if(open)next.add(id);else next.delete(id);return next;}),[]);
   useEffect(()=>{if(chosen){toggle(chosen,true);setActive(chosen);}},[chosen,toggle,setActive]);
-  useEffect(()=>{if(canvasBlock && findLayer(design.blocks,canvasBlock)){setActive(canvasBlock);setDialog('edit');onCanvasHandled();}},[canvasBlock,design.blocks,onCanvasHandled,setActive]);
+  useEffect(() => {
+    if (!canvasBlock || !findLayer(design.blocks, canvasBlock)) return;
+    setLibrary(null);
+    setActive(canvasBlock);
+    setTitleEdit(previous => canvasChild ? { child: canvasChild, request: (previous?.request ?? 0) + 1 } : null);
+    setDialog('edit');
+    onCanvasHandled();
+  }, [canvasBlock, canvasChild, design.blocks, onCanvasHandled, setActive, setLibrary]);
   useEffect(()=>{
     const closed=(lastDialog.current==='edit'||lastDialog.current==='rename')&&dialog===null;
     lastDialog.current=dialog;
@@ -135,17 +146,6 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
   const insertDesign = (sections: Layer[], after = active) =>
     insertLayers(design, sections, { id: after, side: 'after' }, true);
 
-  /**
-   * Saves copies next to their source and selects the first copy.
-   *
-   * @param sections Copies to add.
-   * @returns Nothing.
-   */
-  const addSections = (sections: Layer[]) => {
-    save(insertDesign(sections));
-    setActive(sections[0]?.id ?? '');
-    if (sections[0]) toggle(sections[0].id, true);
-  };
   const cards = useMemo(() => {
     const labels:Record<string,string> = {};
     for (const section of page.sections) {
@@ -295,25 +295,53 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
     setActive(from);
     onReveal?.(from);
   };
-  const dup=()=>{
-    if(original){const section=portableSection(original,values,design.hiddenFields);section.advanced={label:title+' copy'};if(design.styles[active])section.style=design.styles[active];addSections([section]);return;}
-    if (!node) return;
-    const copy = materialiseLayer(page, values, design, node, true);
-    const parent=parentLayer(design.blocks,node.id);
-    if(!parent){addSections([copy]);return;}
-    blockChange(parent.id,n=>({...n,blocks:n.blocks?.flatMap(child=>child.id===active?[child,copy]:[child])}));setActive(copy.id);
+  /**
+   * Resolves action IDs again at command time so prior selection cannot change the target.
+   *
+   * @param id - Focused or explicitly requested layer.
+   * @returns Nothing. A successful copy becomes the new selection.
+   */
+  const dup = (id = active) => {
+    const source = page.sections.find(section => section.id === id);
+    if (source?.locked || busy || previewing) return;
+    const block = findLayer(design.blocks, id);
+    const copy = source ? portableSection(source, values, design.hiddenFields)
+      : block && materialiseLayer(page, values, design, block, true);
+    if (!copy) return;
+    if (source) {
+      copy.advanced = { label: (design.names[id] || source.label) + ' copy' };
+      if (design.styles[id]) copy.style = design.styles[id];
+    }
+    const next = insertLayerCopy(design, id, copy);
+    if (next === design) return;
+    save(next);
+    setActive(copy.id);
+    toggle(parentLayer(next.blocks, copy.id)?.id ?? copy.id, true);
+    onReveal?.(copy.id);
   };
-  const remove=()=>{
-    if(original || (node && (node.type==='section'||node.type==='saved_section') && design.order.includes(active))){save({...design,hidden:[...new Set([...design.hidden,active])]});}
-    else if(node){const { [active]:removed,...names}=design.names;void removed;save({...design,names,order:design.order.filter(id=>id!==active),blocks:editLayer({sections:design.blocks},active,()=>null).sections});}
-    setActive('');setDialog(null);
+  const remove = (id = active) => {
+    const source = page.sections.find(section => section.id === id);
+    const block = findLayer(design.blocks, id);
+    if (source?.locked || (!source && !block)) return;
+    if (source || (block && (block.type === 'section' || block.type === 'saved_section') && design.order.includes(id))) {
+      save({ ...design, hidden: [...new Set([...design.hidden, id])] });
+    } else {
+      const names = { ...design.names };
+      delete names[id];
+      save({ ...design, names, order: design.order.filter(key => key !== id),
+        blocks: editLayer({ sections: design.blocks }, id, () => null).sections });
+    }
+    setActive('');
+    setDialog(null);
   };
-  const keepCopy = () => {
-    const copy = node ? materialiseLayer(page, values, design, node)
-      : original && !original.locked ? portableSection(original, values, design.hiddenFields) : null;
+  const keepCopy = (id = active) => {
+    const block = findLayer(design.blocks, id);
+    const source = page.sections.find(section => section.id === id);
+    const copy = block ? materialiseLayer(page, values, design, block)
+      : source && !source.locked ? portableSection(source, values, design.hiddenFields) : null;
     if (!copy) return false;
     if (!copyLayer(copy)) { toast.error('Not copied', 'This browser is blocking storage.'); return false; }
-    toast.success('Copied', title);
+    toast.success('Copied', design.names[id] || source?.label || layerName(copy));
     return true;
   };
   const press = useEditorShortcuts({
@@ -321,17 +349,21 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
     save: () => shortcuts?.save(), undo: () => shortcuts?.undo(), redo: () => shortcuts?.redo(),
     layer: {
       copy: keepCopy,
-      cut: () => { if (keepCopy()) remove(); },
-      duplicate: () => { if (!original?.locked) dup(); },
-      remove: () => { if (node || (original && !original.locked)) remove(); },
-      paste: () => {
+      cut: id => { if (keepCopy(id)) remove(id); },
+      duplicate: dup,
+      remove,
+      paste: (id = active) => {
+        const block = findLayer(design.blocks, id);
+        const source = page.sections.find(section => section.id === id);
+        if (source?.locked || (id && !block && !source && id !== 'page_body')) return;
+        const host = source?.switch?.path;
         const copy = readLayer(specs);
         if (!copy) { toast.error('Nothing to paste', 'Copy a section or block first.'); return; }
         const whole = copy.type === 'section' || copy.type === 'saved_section' || Boolean(specs[copy.type]?.top);
-        const at: Placement = !whole && insideOriginal ? {id:insideOriginal,side:'inside'}
-          : {id:active,side:!whole && node && holds(node.type) ? 'inside' : 'after'};
+        const at: Placement = whole ? { id, side: 'after' } : host && cards[host] ? { id: host, side: 'inside' }
+          : pastePlacement(design.blocks, id, Boolean(block && holds(block.type)));
         save(insertLayers(design,[copy],at,whole));
-        if (active && at.side === 'inside') toggle(active,true);
+        if (id && at.side === 'inside') toggle(id,true);
         setActive(copy.id);
         setDialog(null);
         onReveal?.(copy.id);
@@ -367,10 +399,36 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
     if(!canvasAction || handled===canvasAction.serial)return;
     setHandled(canvasAction.serial);
     const {path,action,x,y}=canvasAction;
+    if (action === 'edit' || action === 'menu') setLibrary(null);
     const id=path.startsWith('design/')?path.slice(7):path.split('/')[1];
     if(!id)return;
     const native=page.sections.find(s=>s.id===id);
     const field=native?.fields.find(f=>f.path===path || path.startsWith(f.path+'/'));
+    if (action === 'duplicate' && path.startsWith('design/')) {
+      if (findLayer(design.blocks, id)) press('d', false, id);
+      return;
+    }
+    if (native && field && isList(field) && (action === 'duplicate' || action === 'menu')) {
+      const items = values[field.path];
+      const parts = path.slice(field.path.length + 1).split('/');
+      if (native.locked || field.locked || !Array.isArray(items)) return;
+      if (field.of === 'text' || parts.length > 2 || field.keys?.some(key => key.key === parts[1] && key.kind === 'paragraphs')) {
+        const paragraph = paragraphTarget(field, items, path);
+        if (!paragraph) return;
+        if (action === 'duplicate') {
+          if (!busy && !previewing && !paragraph.full) onChange(field.path, paragraph.copy());
+          return;
+        }
+        const row = items[Number(parts[0])];
+        const part: Selection = row && typeof row !== 'string'
+          ? { kind: 'entry', section: id, path: field.path, id: row._id, property: parts[1] }
+          : { kind: 'field', section: id, path: field.path };
+        setActive(id);
+        setRowContext(null);
+        setMenu({ id, x, y, paragraph: path, target: { label: 'paragraph', part } });
+        return;
+      }
+    }
     if(native&&field&&isList(field)&&field.of!=='text'){
       const [segment, key] = path.slice(field.path.length + 1).split('/');
       const index=segment&&/^\d+$/.test(segment)?Number(segment):-1;const list=values[field.path];
@@ -416,12 +474,42 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
         : undefined;
       setMenu({ id, x, y, target });
     }
-  },[canvasAction,handled,setActive,page.sections,values,openEditor,rowCommand,cards]);
+  },[canvasAction,handled,setActive,page.sections,values,openEditor,rowCommand,cards,setLibrary,design.blocks,press,onChange,busy,previewing]);
   const renameLayer = (id:string,label:string) => {setActive(id);setName(label);setRenameBack(null);setDialog('rename');};
+  /**
+   * Keeps one source of truth for a renamed layer, including designs with an older name override.
+   *
+   * @param clean - Validated name from the rename form.
+   * @returns Nothing. The editor records one undoable design change.
+   */
+  function saveName(clean: string) {
+    const names = { ...design.names };
+    if (node) {
+      delete names[active];
+      const blocks = editLayer({ sections: design.blocks }, active, layer => ({
+        ...layer, advanced: { ...layer.advanced, label: clean },
+      })).sections;
+      save({ ...design, names, blocks });
+    } else {
+      save({ ...design, names: { ...names, [active]: clean } });
+    }
+    setDialog(renameBack);
+  }
   /** Opens the menu for the list entry under the pointer, or for the part itself. */
   const contextMenu = (event: MouseEvent, id: string, source?: AppPageSection) => {
     event.preventDefault();
     event.stopPropagation();
+    const fieldPath = (event.target as Element).closest<HTMLElement>('[data-field-path]')?.dataset.fieldPath;
+    if (fieldPath) {
+      const item = source?.fields.find(part => part.path === fieldPath);
+      if (!item || item.locked || source?.locked) return;
+      setActive(id);
+      setRowContext(null);
+      setMenu({ id, x: event.clientX, y: event.clientY, target: {
+        label: item.label, part: { kind: 'field', section: id, path: fieldPath },
+      } });
+      return;
+    }
     const row = (event.target as Element).closest<HTMLElement>('[data-entry-id]');
     const entryId = row?.dataset.entryId;
     const field = source?.fields.find(item => item.path === row?.dataset.entryPath);
@@ -518,6 +606,30 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
   ] : ancestry;
   const originalLabel = labels[active];
   const fieldActions = target ? [{ name: 'Edit ' + target.label, run: () => openEditor(target.part) }] : [];
+  const menuSection = page.sections.find(section => section.id === menu?.id);
+  const menuPath = target && 'path' in target.part ? target.part.path : undefined;
+  const menuField = menuSection?.fields.find(field => field.path === menuPath);
+  const menuItems = menuField && values[menuField.path];
+  const paragraph = menu?.paragraph && menuField && isList(menuField) && Array.isArray(menuItems)
+    ? paragraphTarget(menuField, menuItems, menu.paragraph) : undefined;
+  const fieldCopy = menuSection && menuField && !isList(menuField) && target?.part.kind === 'field'
+    ? fieldBlock(menuSection, menuField, values) : undefined;
+  const fieldMenu = [
+    ...fieldActions,
+    ...(paragraph && menuField ? [{
+      name: 'Duplicate paragraph', disabled: busy || paragraph.full,
+      run: () => onChange(menuField.path, paragraph.copy()),
+    }] : []),
+    ...(fieldCopy && menuSection && menuField && menuSection.switch?.path ? [{
+      name: 'Duplicate ' + menuField.label.toLowerCase(), disabled: busy, run: () => {
+        const host = cards[menuField.path] ? menuField.path : menuSection.switch.path;
+        save(insertLayers(design, [fieldCopy], { id: host, side: 'inside' }));
+        toggle(menuSection.id, true);
+        setActive(fieldCopy.id);
+        onReveal?.(fieldCopy.id);
+      },
+    }] : []),
+  ];
   return <MediaRights.Provider value={{edit:canSave,publish:canManageMedia}}><PictureBase.Provider value={page.picture_base}><CardOrder.Provider value={busy || previewing ? undefined : move => {
     const result = movedCards(page,values,move);
     if (result) onChange(move.path,result);
@@ -544,7 +656,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
       </details>}
     </div>
     </LayerTreeHeader>
-    {library&&<DesignLibrary key={library} mode={library} destination={destination} onTry={(sections,name)=>onTry(insertTemplate(sections),name,sections[0]?.id??'')} catalogue={specs} initialName={only?title:page.name} canSave={canSave} onClose={()=>setLibrary(null)} onAdd={addBlock} onInsert={sections=>{
+    {library&&<DesignLibrary key={libraryVisit} mode={library} destination={destination} onTry={(sections,name)=>onTry(insertTemplate(sections),name,sections[0]?.id??'')} catalogue={specs} initialName={only?title:page.name} canSave={canSave} onClose={()=>setLibrary(null)} onAdd={addBlock} onInsert={sections=>{
       save(insertTemplate(sections));
       if (sections[0]) { setActive(sections[0].id); toggle(sections[0].id,true); onReveal?.(sections[0].id); }
     }} makeFile={()=>exportDesign(page,values,design,only?title:page.name,only||undefined)} onRestore={file=>{
@@ -564,7 +676,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
       if (onReplace) onReplace(next);
       else for (const [path, value] of Object.entries(next)) if (value !== undefined) onChange(path, value);
     }} pageKey={page.key} originalPage={page}/>}
-    {menu&&<LayerActions point={menu} close={()=>setMenu(null)} actions={active==='page_body' && !node ? [
+    {menu&&<LayerActions point={menu} close={()=>setMenu(null)} actions={menu.paragraph || target?.part.kind === 'field' ? fieldMenu : active==='page_body' && !node ? [
       {name:'Edit page content',run:()=>openEditor({kind:'page'})},
       {name:'Rename section',run:()=>renameLayer('page_body',design.names.page_body || 'Page content')},
       {name:'Add above',run:()=>openLibrary('blocks','before')},
@@ -587,7 +699,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
       ] : [])
     ]:[
       ...fieldActions,
-      {name:target?'Edit section':'Edit',run:edit},{name:'Appearance',run:()=>setDialog('edit')},{name:'Rename',run:()=>{setName(title);setRenameBack(null);setDialog('rename');}},{name:original ? 'Duplicate section' : 'Duplicate',run:dup},
+      {name:'Edit',run:edit},{name:'Appearance',run:()=>setDialog('edit')},{name:'Rename',run:()=>{setName(title);setRenameBack(null);setDialog('rename');}},{name:original ? 'Duplicate section' : 'Duplicate',run:()=>dup(menu.id)},
       ...(original?[{name:'Move into layout',run:()=>setDialog('place')}]:[]),
       ...(original && ['section_heading','value_cards','story_rows','cta_copy','rich_text_section'].includes(original.type) ? [{
         name:'Convert to editable blocks',run:()=>{
@@ -601,7 +713,7 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
       ...(original || node?.blocks ? [{name:'Add inside',run:()=>openLibrary('blocks','inside')}] : []),
       {name:'Add below',run:()=>openLibrary('blocks','after')},
       {name:'Move up',run:()=>move(active,-1)},{name:'Move down',run:()=>move(active,1)},
-      {name:'Save as template',run:()=>{setOnly(active);setLibrary('save');}},{name:original||node?.type==='section'||node?.type==='saved_section'?'Delete section':'Delete block',danger:true,run:remove}
+      {name:'Save as template',run:()=>{setOnly(active);setLibrary('save');}},{name:original||node?.type==='section'||node?.type==='saved_section'?'Delete section':'Delete block',danger:true,run:()=>remove(menu.id)}
     ]}/>}
     {dialog==='place' && original && <Modal open title={'Move '+title} onClose={()=>setDialog(null)}>
       <p>Choose where this section appears. Its content and live data move with it.</p>
@@ -617,11 +729,11 @@ export function NativeDesigner({shortcuts,layerState,brochures,onReplace,preview
         setActive(original.id);setDialog(null);
       }}>Create a section here</Button>
     </Modal>}
-    {dialog==='rename'&&<RenameLayer section={!node || node.type==='section'} value={name} change={setName} backLabel={renameBack ? 'Back to settings' : undefined} close={()=>setDialog(renameBack)} save={clean=>{if(node)blockChange(active,n=>({...n,advanced:{...n.advanced,label:clean}}));else save({...design,names:{...design.names,[active]:clean}});setDialog(renameBack);}}/>}
-    {dialog==='edit'&&(node||original)&&<Modal open layerSettings title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={()=>setDialog(null)}
+    {dialog==='rename'&&<RenameLayer section={!node || node.type==='section'} value={name} change={setName} backLabel={renameBack ? 'Back to settings' : undefined} close={()=>setDialog(renameBack)} save={saveName}/>}
+    {dialog==='edit'&&(node||original)&&<Modal key={titleEdit?.request} open layerSettings title={(node ? blockName(node.type, specs[node.type]?.label) : title) + ' settings'} detail={node ? blockDetail(blockName(node.type, specs[node.type]?.label), title) : 'Section'} onClose={() => { setDialog(null); setTitleEdit(null); }}
       nameTool={{label:'Rename '+title,disabled:busy,run:()=>{setName(title);setRenameBack('edit');setDialog('rename');}}}>
       {catalogue.isLoading&&<BuilderLoading label="Loading block settings…" />}{catalogue.error&&<p role="alert">{catalogue.error.message} <button type="button" onClick={()=>void catalogue.refetch()}>Try again</button></p>}
-      <InspectorTabs key={active} openLayer={setActive} addTo={addTo} advanced={Boolean(node)} layer={node??{id:active,type:'section',v:1,style:design.styles[active]}} initial={!node||['section','columns','grid','box'].includes(node.type)?'layout':'content'} change={updated=>{if(node)blockChange(active,()=>updated);else save({...design,styles:{...design.styles,[active]:updated.style??{}}});}}
+      <InspectorTabs key={active} titleChild={titleEdit?.child} openLayer={setActive} addTo={addTo} advanced={Boolean(node)} layer={node??{id:active,type:'section',v:1,style:design.styles[active]}} initial={!node||['section','columns','grid','box'].includes(node.type)?'layout':'content'} change={updated=>{if(node)blockChange(active,()=>updated);else save({...design,styles:{...design.styles,[active]:updated.style??{}}});}}
         layout={node&&['columns','grid'].includes(node.type)?<BlockFields fields={layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>:undefined}>
         {node?.type==='saved_section'?<><p>Linked to Saved sections. Publish changes there to update every linked page.</p><SavedSectionFields value={String(node.props?.key??'')} change={key=>blockChange(active,n=>({...n,props:{key}}))}/></>:node&&<BlockFields onRemovePicture={node.type==='picture'?remove:undefined} emptyNote={catalogue.isSuccess ? emptyNote(node.type) : undefined} fields={['columns','grid'].includes(node.type) ? {} : layerFields(node,specs)} values={node.props??{}} change={props=>blockChange(active,n=>({...n,props}))}/>}
         {node?.blocks&&!panelTypes.has(node.type)&&<Button size="sm" icon={<Plus size={15} />} onClick={()=>{setDialog(null);openLibrary('blocks');}}>Add block here</Button>}

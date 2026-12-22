@@ -105,6 +105,43 @@ export function insertLayers<T extends InsertionTree>(tree: T, additions: Layer[
 }
 
 /**
+ * Keeps pasted blocks under the current panel title. Explicit panel actions own the title list.
+ *
+ * @param blocks - Current page layers.
+ * @param id - Paste destination.
+ * @param inside - Whether the target accepts children.
+ * @returns The requested insertion point.
+ */
+export function pastePlacement(blocks: Layer[], id: string, inside: boolean): Placement {
+  if (inside) return { id, side: 'inside' };
+  const parent = parentLayer(blocks, id);
+  return { id, side: parent && panelTypes.has(parent.type) ? 'with' : 'after' };
+}
+
+/**
+ * Places a new copy beside the exact source without promoting a nested block to a section.
+ * A panel owns one child so both copies share a box under the original title.
+ *
+ * @param tree - Active page or template.
+ * @param id - Source selected by the action.
+ * @param copy - Independent copy with fresh layer IDs.
+ * @returns The updated tree, or the original if the source has gone.
+ */
+export function insertLayerCopy<T extends InsertionTree>(tree: T, id: string, copy: Layer): T {
+  const parent = parentLayer(tree.blocks, id);
+  if (!parent && !tree.order.includes(id)) return tree;
+  if (parent && panelTypes.has(parent.type)) {
+    const blocks = editLayer({ sections: tree.blocks }, parent.id, panel => ({
+      ...panel,
+      props: { ...panel.props, labels: Array.isArray(panel.props?.labels) ? [...panel.props.labels] : [] },
+      blocks: panel.blocks?.map(child => child.id === id ? { ...makeLayer('box'), blocks: [child, copy] } : child),
+    })).sections;
+    return { ...tree, blocks };
+  }
+  return insertLayers(tree, [copy], { id, side: 'after' }, !parent);
+}
+
+/**
  * Builds ordered destinations, including nested columns, without exposing removed layers.
  *
  * @param tree - Current page structure.

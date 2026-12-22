@@ -84,7 +84,13 @@ export interface HomeCardStyle {title?:string;image?:string;enabled?:boolean;wor
 export interface HomeCardSelection {key:string;name:string;image:string;value?:string}
 export interface Design { rowSlots?:Record<string,string>;slots?:Record<string,string>;cards?:Record<string, HomeCardStyle>;hiddenFields?:string[];version:1;order:string[];blocks:Layer[];names:Record<string,string>;styles:Record<string,Record<string,unknown>>;hidden:string[] }
 export interface LayoutFile { format:'sniffspace-layout';version:1;name:string;sections:Layer[];native?:{key:string;design:Design;fields:Record<string,unknown>} }
-export const freshId = () => 'b_'+crypto.randomUUID().replaceAll('-','').slice(0,18);
+/**
+ * Generates independent layer IDs even on local previews without randomUUID.
+ *
+ * @returns A builder ID in the existing 18-digit hexadecimal format.
+ */
+export const freshId = () => 'b_' + Array.from(crypto.getRandomValues(new Uint8Array(9)),
+  byte => byte.toString(16).padStart(2, '0')).join('');
 /**
  * Copies a layout without claiming the original fields used by older app versions.
  *
@@ -123,11 +129,19 @@ export function designOf(page: AppPage, value: unknown): Design {
   const order = singleBody ? ['page_body'] : page.sections.map(section => section.id);
   return {version:1, order, blocks:[], names:{}, styles:{}, hidden:[]};
 }
-export function layerName(node:Layer):string {const label=String(node.advanced?.label || node.props?.text || node.type.replaceAll('_',' '));
+/**
+ * Preserves an editor's spelling and formats generated names for the Layers list.
+ *
+ * @param node - The block or section being named.
+ * @returns Its name in the editor.
+ */
+export function layerName(node:Layer):string {
+  const label=String(node.advanced?.label || node.props?.text || node.type.replaceAll('_',' '));
   if (node.type === 'home_feed' && !node.advanced?.label) return String(node.props?.source || 'Live homepage section');
   if (node.type === 'news_list' && !node.advanced?.label) return 'Blog articles';
   if(node.type==='section' && ['Text left, image right','Image left, text right'].includes(label) && node.blocks?.some(child=>child.type==='columns'))return 'Image and text';
-  return label.charAt(0).toUpperCase()+label.slice(1);}
+  return node.advanced?.label ? label : label.charAt(0).toUpperCase()+label.slice(1);
+}
 /** Makes a usable block with visible initial content, ready to edit on the canvas. */
 export function makeLayer(type:string,holds=false):Layer {
   const starter:Record<string,Record<string,unknown>>={

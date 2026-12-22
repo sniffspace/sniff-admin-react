@@ -29,7 +29,8 @@ export function LayerPath({ path, select, reveal, drop }: Props) {
     const panel = host.current?.parentElement;
     if (!panel) return;
     requestAnimationFrame(() => {
-      if (!panel.isConnected) return;
+      // A late reveal must not move the row underneath an open menu.
+      if (!panel.isConnected || last.current !== next || panel.querySelector('button[aria-haspopup="menu"][aria-expanded="true"]')) return;
       const selected = [...panel.querySelectorAll<HTMLElement>('[data-layer-id]')].find(li => li.dataset.layerId === ids.at(-1));
       const row = selected?.firstElementChild;
       if (!row || !host.current) return;

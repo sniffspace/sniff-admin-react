@@ -25,6 +25,7 @@ export function InspectorTabs({
   advanced = true,
   openLayer,
   addTo,
+  titleChild,
   revision = 0,
 }: {
   layer: Layer;
@@ -37,6 +38,7 @@ export function InspectorTabs({
   openLayer?: (id: string) => void;
   /** Chooses a block to put beside the content of one tab or answer. */
   addTo?: (id: string) => void;
+  titleChild?: string;
   /** Changes when the page was replaced by Undo or Redo, so controls that keep their own copy read it again. */
   revision?: number;
 }) {
@@ -70,7 +72,7 @@ export function InspectorTabs({
       <div key={tab + ':' + revision} className={styles.pane}>
         {tab === 'content' ? (
           <>
-            {panelTypes.has(layer.type) && <PanelFields layer={layer} change={change} open={openLayer} insert={addTo} />}
+            {panelTypes.has(layer.type) && <PanelFields titleChild={titleChild} layer={layer} change={change} open={openLayer} insert={addTo} />}
             {children}
           </>
         ) : (

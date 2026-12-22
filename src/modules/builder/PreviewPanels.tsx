@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { CanvasPencil } from './CanvasPencil';
 import type { Layer } from './layers';
 import styles from './TemplatePreview.module.css';
 
@@ -8,7 +9,9 @@ import styles from './TemplatePreview.module.css';
  * @param props - The draft layer and its editable child views.
  * @returns One group of preview controls or the unmodified child content.
  */
-export function PreviewPanels({ block, parts }: { block: Layer; parts: ReactNode[] }) {
+export function PreviewPanels({ block, parts, select }: {
+  block: Layer; parts: ReactNode[]; select?: (id: string, childId?: string) => void;
+}) {
   const group = useId();
   const [selected, setSelected] = useState('');
   const { type, props, blocks } = block;
@@ -16,31 +19,53 @@ export function PreviewPanels({ block, parts }: { block: Layer; parts: ReactNode
   const at = Math.max(0, blocks.findIndex(child => child.id === selected));
   const labels = Array.isArray(props?.labels) ? props.labels : [];
   const expanded = Boolean(selected);
+  /**
+   * Puts the edit action beside the toggle so either can be used independently.
+   *
+   * @param name - Accessible name of the edit action.
+   * @param childId - The content whose title should open.
+   * @returns The editor button, omitted in read-only previews.
+   */
+  function pencil(name: string, childId?: string) {
+    return select && <button type="button" className={styles.panelEdit} title={name} aria-label={name}
+      aria-haspopup="dialog" onClick={() => childId ? select(block.id, childId) : select(block.id)}>
+      <CanvasPencil />
+    </button>;
+  }
   if (type === 'show_more') return <>
     <div id={group} hidden={!expanded}>{parts}</div>
-    <button type="button" className={styles.panelButton} aria-expanded={expanded} aria-controls={group}
-      onClick={() => setSelected(expanded ? '' : block.id)}>
-      {String(expanded ? props?.less_label || 'Show less' : props?.label || 'Show more')}
-    </button>
+    <div className={styles.panelTitle}>
+      <button type="button" className={styles.panelButton} aria-expanded={expanded} aria-controls={group}
+        onClick={() => setSelected(expanded ? '' : block.id)}>
+        {String(expanded ? props?.less_label || 'Show less' : props?.label || 'Show more')}
+      </button>
+      {pencil('Edit button labels')}
+    </div>
   </>;
   if (type === 'accordion') return <div className={styles.panelGroup}>
     {blocks.map((child, index) => {
       const open = selected === child.id;
       const id = group + '-' + index;
       return <div key={child.id}>
-        <button type="button" className={styles.panelButton} aria-controls={id} aria-expanded={open}
-          onClick={() => setSelected(open ? '' : child.id)}>
-          {String(labels[index] || 'Question ' + (index + 1))}
-          <span aria-hidden="true">{open ? '−' : '+'}</span>
-        </button>
+        <div className={styles.panelTitle}>
+          <button type="button" className={styles.panelButton} aria-controls={id} aria-expanded={open}
+            onClick={() => setSelected(open ? '' : child.id)}>
+            {String(labels[index] || 'Question ' + (index + 1))}
+            <span aria-hidden="true">{open ? '−' : '+'}</span>
+          </button>
+          {pencil('Edit question ' + (index + 1) + ' title', child.id)}
+        </div>
         <div id={id} hidden={!open}>{parts[index]}</div>
       </div>;
     })}
   </div>;
   if (type === 'tabs') return <>
-    <div className={styles.panelChoices}>{blocks.map((child, index) =>
-      <button type="button" key={child.id} className={styles.panelButton} aria-pressed={at === index}
-        aria-controls={group} onClick={() => setSelected(child.id)}>{String(labels[index] || 'Tab ' + (index + 1))}</button>)}
+    <div className={styles.panelTitle}>
+      <div className={styles.panelChoices}>{blocks.map((child, index) =>
+        <button type="button" key={child.id} className={styles.panelButton} aria-pressed={at === index}
+          aria-controls={group} onClick={() => setSelected(child.id)}>{String(labels[index] || 'Tab ' + (index + 1))}</button>)}
+      </div>
+      {pencil('Edit tab ' + (at + 1) + ' title', blocks[at]!.id)}
     </div>
     <div id={group}>{parts[at]}</div>
   </>;

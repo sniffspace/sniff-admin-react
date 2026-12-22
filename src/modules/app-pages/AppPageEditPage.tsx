@@ -87,6 +87,7 @@ export default function AppPageEditPage() {
   // Read once for the editing session: a background refetch must never replace words being typed.
   const record = useQuery({ queryKey: appPageKeys.one(key), queryFn: ({ signal }) => appPagesApi.one(key, signal), enabled: valid && canEdit, refetchOnMount: 'always', refetchOnReconnect: false, refetchOnWindowFocus: false, staleTime: Infinity });
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const { values, update, reset, replace, travel, canUndo, canRedo } = usePageHistory();
   const [session, setSession] = useState<AppPage>();
   const [saved, setSaved] = useState<{ token: string; count: number; review: boolean }>();
@@ -116,7 +117,7 @@ export default function AppPageEditPage() {
   const [choosing,setChoosing]=useState(false);
   const [structurePosition, setStructurePosition] = useState<Placement>(endOfPage);
   const [insertedTable, setInsertedTable] = useState<string>();
-  const [canvasBlock,setCanvasBlock]=useState('');
+  const [canvasBlock,setCanvasBlock]=useState<{id:string; childId?:string}>();
   const [activeLayer, setActiveLayer] = useState('');
   const [approval, setApproval] = useState<{ key: string; token: string; count: number }>();
   const flight = useRef(false);
@@ -351,11 +352,11 @@ export default function AppPageEditPage() {
     setCanvasSelected(false);
     setInsertedTable(undefined);
     setCanvasAction(undefined);
-    setCanvasBlock('');
+    setCanvasBlock(undefined);
     setActiveLayer('');
     setChoosing(false);
   };
-  const frameKeys = useRef<((key:string,shift:boolean)=>void) | null>(null);
+  const frameKeys = useRef<((key:string,shift:boolean,id?:string)=>void) | null>(null);
   const shortcuts = {
     ref: frameKeys, disabled: historyLocked || previewing || !page?.builder_layout || !page.table_ready || !canEdit,
     save: () => void saveDraft(), undo: () => step('undo'), redo: () => step('redo'),
@@ -484,7 +485,8 @@ export default function AppPageEditPage() {
     selectedBlock={trial || previewing ? undefined : activeLayer}
     onSelect={trial || previewing ? undefined : openPanel}
     onInsertBlock={trial || previewing || busy ? undefined : id => switchPanel('blocks', { target: id })}
-    onBlock={trial || previewing ? undefined : id => { switchPanel(); setCanvasBlock(id); }} />;
+    onBlockMenu={trial || previewing || busy ? undefined : (id, x, y) => setCanvasAction({ path: 'design/' + id, action: 'menu', x, y, serial: performance.now() })}
+    onBlock={trial || previewing ? undefined : (id, childId) => { switchPanel(); setCanvasBlock({ id, childId }); }} />;
   const needsReload = conflict || saved?.review;
   const notice = formError || (conflict ? 'A newer draft is available. Keep a copy of your changes before opening it.'
     : saved?.review ? 'Formatting was removed. Open the saved draft and check it before publishing.' : '');
@@ -526,12 +528,12 @@ export default function AppPageEditPage() {
             onClick={() => previewing ? setPreviewing(false) : void preview()}><span>{previewing ? 'Back to editing' : 'Preview'}</span></Button>
         </>}
         actions={<>
-          <Button variant="secondary" loading={busy} disabled={Boolean(trial)} onClick={() => void saveDraft()}>Save draft</Button>
+          <Button ref={saveButton} variant="secondary" loading={busy} disabled={Boolean(trial)} onClick={() => void saveDraft()}>Save draft</Button>
           <Button variant="primary" disabled={busy || Boolean(trial)} onClick={() => void askPublish()}>Publish</Button>
         </>} />
       <div className={studio.notices}>
         {uploadProgress !== undefined && <UploadProgress value={uploadProgress} />}
-        <EditorNotices online={online} kept={copy.kept} other={other}
+        <EditorNotices online={online} kept={copy.kept} other={other} saveButton={saveButton}
           found={copy.found && { at: copy.found.at, changed: copy.found.marker !== page.draft_token }} restore={restoreCopy} discard={copy.forget} />
         {notice && <EditorError>
           <p>{notice}</p>
@@ -551,13 +553,13 @@ export default function AppPageEditPage() {
           {page.key === 'home' && <button type="button" aria-haspopup="dialog" onClick={() => { closeTools(); setFaqId(0); }}>FAQs</button>}
         </div>
         {page.wording_only ? <div className={studio.sideBody}><WordingCanvas page={editorPage} values={previewValues} problems={problems} compare={compare} onSelect={openPanel} /></div>
-          : page.builder_layout ? <NativeDesigner shortcuts={shortcuts} layerState={[activeLayer, setActiveLayer]} brochures={brochureList} onReplace={fields => { replace(fields); setProblems({}); setFormError(''); setSelection(PAGE); setActiveLayer(''); }} previewing={Boolean(trial) || previewing} page={editorPage} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setPane('canvas');setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{closeTools();setStructurePosition(point);setChoosing(true);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock} onCanvasHandled={()=>setCanvasBlock('')}/>
+          : page.builder_layout ? <NativeDesigner shortcuts={shortcuts} layerState={[activeLayer, setActiveLayer]} brochures={brochureList} onReplace={fields => { replace(fields); setProblems({}); setFormError(''); setSelection(PAGE); setActiveLayer(''); }} previewing={Boolean(trial) || previewing} page={editorPage} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} onChange={change} openEditor={openPanel} onTry={(design,name,id)=>{setPane('canvas');setTrial({design,name,id});}} onReveal={setInsertedTable} onChooseStructure={point=>{closeTools();setStructurePosition(point);setChoosing(true);}} requestedLibrary={requestedLibrary} canvasAction={canvasAction} canSave={can('builder.edit')} canManageMedia={can('builder.publish')} canvasBlock={canvasBlock?.id ?? ''} canvasChild={canvasBlock?.childId} onCanvasHandled={()=>setCanvasBlock(undefined)}/>
           : <LayersPanel page={editorPage} values={values} problems={problems} selection={selection} busy={busy} onSelect={openPanel} onToggle={toggleSection} />}
       </>}>
         <section data-builder-canvas="" ref={stage} aria-label="Page canvas" className={studio.canvas} data-device={device} data-drawn={!liveUrl || undefined}>
           {previewing && liveUrl && <AppFrame src={page.preview?.draft_url && page.draft ? page.preview.draft_url : liveUrl} device={device} fill title={page.name + ' as a visitor sees it'} />}
           <div hidden={previewing && Boolean(liveUrl)}>
-            {liveUrl ? <LiveScreenCanvas onLayerFocus={id=>{if(activeDesign && !trial && !previewing && findLayer(activeDesign.blocks,id))setActiveLayer(id);}} onKey={(key,shift)=>frameKeys.current?.(key,shift)} onBrochure={openBrochure} key={page.key} src={liveUrl} page={page} values={previewValues} fallback={contentPreview} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)setDesign({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections});}} onHomeCard={card=>{if(trial)return;switchPanel();setHomeCard(card);}} onAction={(path,action,x,y)=>{if(!trial)setCanvasAction({path,action,x,y,serial:performance.now()});}} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={path=>{if(trial)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){switchPanel();setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/')){switchPanel();setCanvasBlock(path.slice(7));}else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part,true);}}}}
+            {liveUrl ? <LiveScreenCanvas onLayerFocus={id=>{if(activeDesign && !trial && !previewing && findLayer(activeDesign.blocks,id))setActiveLayer(id);}} onKey={(key,shift,id)=>frameKeys.current?.(key,shift,id)} onBrochure={openBrochure} key={page.key} src={liveUrl} page={page} values={previewValues} fallback={contentPreview} reveal={trial?.id ?? insertedTable} onCell={edit=>{if(activeDesign&&!trial)setDesign({...activeDesign,blocks:editLayer({sections:activeDesign.blocks},edit.id,n=>writeTableCell(n,edit)).sections});}} onHomeCard={card=>{if(trial)return;switchPanel();setHomeCard(card);}} onAction={(path,action,x,y)=>{if(!trial)setCanvasAction({path,action,x,y,serial:performance.now()});}} onInsert={insertFromCanvas} device={device} onText={(path,value)=>{if(!trial)change(path,value);}} onInspect={(path,childId)=>{if(trial || previewing)return;if(page.key==='home' && /^faq\/\d+$/.test(path)){switchPanel();setFaqId(Number(path.slice(4)));return;}if(path.startsWith('design/')){switchPanel();setCanvasBlock({ id: path.slice(7), childId });}else{const part=selectionOfPath(page,values,path);if(part){const key=part.kind==='entry'?path.slice(part.path.length+1).split('/')[1]:undefined;openPanel(part.kind==='entry' && key?{...part,property:key}:part,true);}}}}
               onPicture={(target: LiveTarget, file: File) => { if (trial || busy) return; const entries=values[target.field];
                 const row=Array.isArray(entries) && target.index !== undefined ? entries[target.index] : undefined;
                 const origin=row && typeof row === 'object' && 'origin' in row ? row.origin : undefined;

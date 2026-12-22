@@ -42,7 +42,8 @@ export function EditorPopover({ open, title, detail, children, actions, onClose,
     showPanel?.(false);
     startedInside.current = false;
     const previous = document.activeElement;
-    panel.current?.focus({ preventScroll: true });
+    const field = panel.current?.querySelector<HTMLElement>('[data-initial-focus]');
+    (field ?? panel.current)?.focus({ preventScroll: !field });
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected && document.activeElement === document.body) {
         // A pasted layer can replace the original selection. Other commands return to their own trigger.

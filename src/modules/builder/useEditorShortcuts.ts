@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from 'react';
 
 export interface LayerCommands {
-  copy: () => void;
-  cut: () => void;
-  paste: () => void;
-  duplicate: () => void;
-  remove: () => void;
+  copy: (id?: string) => void;
+  cut: (id?: string) => void;
+  paste: (id?: string) => void;
+  duplicate: (id?: string) => void;
+  remove: (id?: string) => void;
 }
 interface Commands {
   disabled: boolean;
@@ -35,14 +35,14 @@ function dialogOwnsKeys(target: EventTarget | null, documentCommand = false) {
  * @returns A function that runs a shortcut pressed inside the page canvas, which has its own document.
  */
 export function useEditorShortcuts({ disabled, save, undo, redo, layer }: Commands) {
-  const run = useCallback((key: string, shift: boolean) => {
+  const run = useCallback((key: string, shift: boolean, id?: string) => {
     if (disabled) return;
     if (shift && key !== 'z') return;
     const command = Object.hasOwn(layerKeys, key) ? layerKeys[key] : undefined;
     if (key === 's') save();
     else if (key === 'y' || (key === 'z' && shift)) redo();
     else if (key === 'z') undo();
-    else if (command) layer?.[command]();
+    else if (command) layer?.[command](id);
   }, [disabled, save, undo, redo, layer]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -60,10 +60,11 @@ export function useEditorShortcuts({ disabled, save, undo, redo, layer }: Comman
       if ((key === 'c' || key === 'x') && window.getSelection()?.toString()) return;
       if (dialogOwnsKeys(target, !forLayer)) return;
       event.preventDefault();
-      if (!event.repeat) run(key, event.shiftKey);
+      const id = target instanceof Element ? target.closest<HTMLElement>('[data-layer-id]')?.dataset.layerId : undefined;
+      if (!event.repeat) run(key, event.shiftKey, id);
     };
     document.addEventListener('keydown', keydown);
     return () => document.removeEventListener('keydown', keydown);
   }, [disabled, layer, run]);
-  return useCallback((key: string, shift: boolean) => { if (!dialogOwnsKeys(null)) run(key, shift); }, [run]);
+  return useCallback((key: string, shift: boolean, id?: string) => { if (!dialogOwnsKeys(null)) run(key, shift, id); }, [run]);
 }

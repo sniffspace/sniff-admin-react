@@ -1,4 +1,5 @@
 import { http } from '@/lib/http';
+import { keepCropSource } from './cropSource';
 
 /** One picture of the media library. */
 export interface MediaPicture {
@@ -38,5 +39,5 @@ export async function uploadPicture(file: File, progress?: (value: number | null
   }
   const body = new FormData();
   body.append('file', file);
-  return http.post<MediaPicture>('/builder/media', body, { quiet: true, timeoutMs: 120000, onUploadProgress: progress });
+  return keepCropSource(file, http.post<MediaPicture>('/builder/media', body, { quiet: true, timeoutMs: 120000, onUploadProgress: progress }));
 }

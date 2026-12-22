@@ -1,5 +1,5 @@
 import { CloudOff, History, Info, TriangleAlert, Users } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 import type { PageProblem } from './pageCheck';
@@ -12,6 +12,7 @@ interface Props {
   other: boolean;
   /** Unsaved work found when the editor opened. */
   found: { at: number; changed: boolean } | null;
+  saveButton: RefObject<HTMLButtonElement | null>;
   restore: () => void;
   discard: () => void;
 }
@@ -22,15 +23,15 @@ interface Props {
  * @param props - The current notices and the recovery actions.
  * @returns The notices that apply, or nothing.
  */
-export function EditorNotices({ online, kept, other, found, restore, discard }: Props) {
+export function EditorNotices({ online, kept, other, found, saveButton, restore, discard }: Props) {
   return <>
     {found && <div className={styles.notice} role="status">
       <History size={18} aria-hidden="true" />
       <p>You have unsaved changes from {formatDateTime(new Date(found.at))}.
         {found.changed && ' The page was saved again since then, so check your changes before you save.'}</p>
       <div className={styles.actions}>
-        <Button size="sm" variant="primary" onClick={restore}>Restore my changes</Button>
-        <Button size="sm" variant="ghost" onClick={discard}>Discard my changes</Button>
+        <Button size="sm" variant="primary" onClick={() => { restore(); saveButton.current?.focus(); }}>Restore my changes</Button>
+        <Button size="sm" variant="ghost" onClick={() => { discard(); saveButton.current?.focus(); }}>Discard my changes</Button>
       </div>
     </div>}
     {!online && <div className={styles.notice} data-tone="warning" role="status">

@@ -31,7 +31,8 @@ export interface PageCanvasProps {
   selection?: Selection | null;
   selectedBlock?: string;
   onSelect?: (selection: Selection) => void;
-  onBlock?: (id: string) => void;
+  onBlock?: (id: string, childId?: string) => void;
+  onBlockMenu?: (id: string, x: number, y: number) => void;
   onInsertBlock?: (id: string) => void;
   /** The address of a picture for the name held: a single picture is named with its field, a list's without. */
   pictureUrl: (name: unknown, field?: AppPageField) => string | null;
@@ -436,7 +437,7 @@ const CanvasSection = memo(function CanvasSection({ section, values, compare, pr
  * @param {PageCanvasProps} props - The page, the values to draw, and (in the builder) the part chosen.
  * @returns {JSX.Element} The canvas.
  */
-export function PageCanvas({ page, values, device, compare, problems = NO_PROBLEMS, selection: originalSelection = null, selectedBlock, onSelect, onBlock, onInsertBlock, pictureUrl }: PageCanvasProps) {
+export function PageCanvas({ page, values, device, compare, problems = NO_PROBLEMS, selection: originalSelection = null, selectedBlock, onSelect, onBlock, onBlockMenu, onInsertBlock, pictureUrl }: PageCanvasProps) {
   if (page.wording_only) return <WordingCanvas page={page} values={values} problems={problems} compare={compare} device={device} onSelect={onSelect} />;
   const pageFields = page.page_fields ?? [];
   const pageChanged = compare !== undefined && pageFields.some((field) => values[field.path] !== compare[field.path]);
@@ -449,7 +450,7 @@ export function PageCanvas({ page, values, device, compare, problems = NO_PROBLE
     return path ? [[path,block] as const] : [];
   }));
   const attached = (path:string) => hosts.get(path)?.blocks?.map((block,index) =>
-    <ContentBlock key={block.id} block={block} index={index} selected={selectedBlock} select={onBlock}
+    <ContentBlock key={block.id} block={block} index={index} selected={selectedBlock} select={onBlock} menu={onBlockMenu}
       insert={onInsertBlock} base={page.picture_base} />);
   const order = design?.order ?? Array.from(originals.keys());
   const placed = new Set(Object.values(design?.slots ?? {}));
@@ -482,7 +483,7 @@ export function PageCanvas({ page, values, device, compare, problems = NO_PROBLE
       {order.map((id, index) => {
         if (design?.hidden.includes(id) || placed.has(id)) return null;
         const block = inserted.get(id);
-        return block ? <ContentBlock key={id} block={block} index={index} selected={selectedBlock} select={onBlock} insert={onInsertBlock}
+        return block ? <ContentBlock key={id} block={block} index={index} selected={selectedBlock} select={onBlock} menu={onBlockMenu} insert={onInsertBlock}
           slots={design?.slots} original={original} base={page.picture_base} /> : original(id);
       })}
 

@@ -1,5 +1,6 @@
 import { formatWallClock } from '@/lib/format';
 import { http } from '@/lib/http';
+import { keepCropSource } from '../builder/cropSource';
 import type { ListResult, StatusDef } from '@/types';
 
 /**
@@ -252,7 +253,7 @@ export const appPagesApi = {
     const data = new FormData();
     data.append('path', path);
     data.append('file', file);
-    return http.post<AppPagePicture>(`/pages/${encodeURIComponent(key)}/picture`, data, { quiet: true,timeoutMs:120000,onUploadProgress });
+    return keepCropSource(file, http.post<AppPagePicture>(`/pages/${encodeURIComponent(key)}/picture`, data, { quiet: true,timeoutMs:120000,onUploadProgress }));
   },
 };
 

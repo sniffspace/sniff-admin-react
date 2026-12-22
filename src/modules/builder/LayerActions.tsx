@@ -24,14 +24,14 @@ const place = (action: LayerAction) => GROUPS.indexOf(lookOf(action.name)?.[2] ?
 
 /** Gives mouse, touch and keyboard users the same layer actions. */
 export function MoreActions({name,open,expanded}:{name:string;open:(x:number,y:number)=>void;expanded:boolean}){
-  return <button type="button" aria-haspopup="menu" aria-expanded={expanded} title={'Actions for '+name} aria-label={'Actions for '+name} className={styles.act} onClick={event=>{const r=event.currentTarget.getBoundingClientRect();open(r.left,r.bottom);}}><Ellipsis size={17} aria-hidden="true"/></button>;
+  return <button type="button" aria-haspopup="menu" aria-expanded={expanded} title={'Actions for '+name} aria-label={'Actions for '+name} className={styles.act} onClick={event=>{event.currentTarget.focus({preventScroll:true});const r=event.currentTarget.getBoundingClientRect();open(r.left,r.bottom);}}><Ellipsis size={17} aria-hidden="true"/></button>;
 }
 
 /**
  * Offers a section or block a name of its own, on the row it has in Layers.
  *
  * @param props - The part's present name, what a press opens, and whether the editor is busy.
- * @returns A button a mouse sees on the row it points at. A finger has the same choice in the row's menu.
+ * @returns A rename button for the layer row.
  */
 export function RenameAction({ name, open, disabled }: { name: string; open: () => void; disabled?: boolean }) {
   return <button type="button" aria-haspopup="dialog" title="Rename" aria-label={'Rename ' + name} className={styles.act + ' ' + styles.rename} disabled={disabled} onClick={open}><PencilLine size={15} aria-hidden="true" /></button>;
@@ -43,12 +43,14 @@ export function LayerActions({point,actions,close}:{point:MenuPoint;actions:Laye
   // Actions that belong together stand together, whichever editor lists them.
   const ordered = actions.toSorted((a, b) => place(a) - place(b));
   const trigger = useRef<HTMLElement | null>(null);
+  const triggerRect = useRef<DOMRect | null>(null);
   const [pos,setPos]=useState({x:point.x,y:point.y});
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const current = document.activeElement;
     if (current instanceof HTMLElement && !el.contains(current)) trigger.current = current;
+    triggerRect.current = trigger.current?.getBoundingClientRect() ?? null;
     const edge = 8;
     setPos({
       x: Math.max(edge, Math.min(point.x, window.innerWidth - el.offsetWidth - edge)),
@@ -59,6 +61,13 @@ export function LayerActions({point,actions,close}:{point:MenuPoint;actions:Laye
   useEffect(() => {
     const dismiss = (event: Event) => {
       if (event.target instanceof Node && ref.current?.contains(event.target)) return;
+      if (event.type === 'scroll' && event.target instanceof Element && trigger.current) {
+        if (!event.target.contains(trigger.current)) return;
+        // A queued scroll can arrive after clicking a row that has already moved into view.
+        const before = triggerRect.current;
+        const now = trigger.current.getBoundingClientRect();
+        if (before && before.left === now.left && before.top === now.top) return;
+      }
       close();
     };
     document.addEventListener('pointerdown', dismiss);

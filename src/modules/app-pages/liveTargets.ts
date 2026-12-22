@@ -2,6 +2,7 @@ import type { AppPage } from './api';
 import { isList, type Values, type Value } from './pageParts';
 import { wordsOf, type LocalList } from './listOps';
 import { cleanHtml } from './richHtml';
+import { paragraphTarget } from './fieldCopy';
 
 export type LiveTarget = {
   movable?: boolean;
@@ -22,9 +23,13 @@ export function liveTargets(page: AppPage, values: Values): LiveTarget[] {
       const path = [field.path,index,key,paragraph].filter(part => part !== undefined).join('/');
       const canCopy = entryId && isList(field) && !field.fixed && Array.isArray(items)
         && (field.max == null || items.length < field.max);
+      const paragraphItem = isList(field) && Array.isArray(items) && (paragraph !== undefined || field.of === 'text')
+        ? paragraphTarget(field, items, path) : undefined;
+      const duplicateLabel = paragraphItem ? (!paragraphItem.full ? 'Duplicate paragraph' : undefined)
+        : canCopy && isList(field) ? 'Duplicate ' + (field.entry || 'item').toLowerCase() : undefined;
       const insertInRow = entryId && isList(field) && field.of === 'object' && !field.fixed && !field.path.endsWith('/ctas');
       const movable = entryId && isList(field) && !field.fixed && Array.isArray(items) && items.length > 1;
-      targets.push({ ...(movable && {movable:true}), ...(insertInRow ? { insertInRow:true } : {}), ...(canCopy ? { duplicateLabel: 'Duplicate ' + (field.entry || 'item').toLowerCase() } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
+      targets.push({ ...(movable && {movable:true}), ...(insertInRow ? { insertInRow:true } : {}), ...(duplicateLabel ? { duplicateLabel } : {}), path, text: rich ? wordsOf(value) : value, max, editable: !rich && !kind, field:field.path,
         index,entryId,key,paragraph,kind,...(rich ? {html:cleanHtml(value)} : {})});
     };
     const value = items;

@@ -157,7 +157,7 @@ export function PictureControl({ label, iconSlot = false, name, originalName, ur
                 }}
               />
             </label>
-            <PictureCrop key={url} url={url || ''} disabled={actions.busy || !actions.uploadsReady} limit={5} apply={onFile} />
+            <PictureCrop key={url || name} url={url || ''} fileName={name} disabled={actions.busy || !actions.uploadsReady} limit={5} apply={onFile} />
             {onRemove && <button type="button" className={shared.smallButton} disabled={actions.busy} onClick={onRemove}>{iconSlot ? 'Restore original icon' : 'Remove picture'}</button>}
             {onReset ? (
               <button type="button" className={shared.smallButton} disabled={actions.busy} onClick={onReset}>
