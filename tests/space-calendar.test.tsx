@@ -96,6 +96,12 @@ function mount(permissions: Permission[] = ['spaces.view', 'spaces.calendar']) {
   );
 }
 const puts = () => calls.filter((c) => c.method === 'PUT');
+/** The review popup, read as [field, before, after] per change. */
+const reviewed = () =>
+  within(screen.getByRole('dialog', { name: 'Review changes' }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => [within(row).getByRole('rowheader').textContent, ...within(row).getAllByRole('cell').slice(0, 2).map((cell) => cell.textContent)]);
 
 describe('Space calendar', () => {
   it('shows the week, the blocks (repeat, old site) and upcoming bookings; no Edit without spaces.calendar', async () => {
@@ -133,6 +139,7 @@ describe('Space calendar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
     expect(screen.getByText('New')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     const body = puts()[0]!.body as { working_hours: { start_time: Record<string, string[]>; end_time: Record<string, string[]> }; special_working_hours: unknown[]; remove_live_block_dates?: string[]; first_available_date: string };
     expect(body.working_hours.start_time.Tuesday).toEqual(['07:00 AM']);
@@ -153,7 +160,104 @@ describe('Space calendar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Monday' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect((await screen.findAllByText(/These Monday hours would leave a confirmed booking/)).length).toBeGreaterThan(0);
+    /* Back on the editor as it was left, where the message is, with Monday still off. */
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Monday' })).not.toBeChecked();
+  });
+
+  it('Save calendar shows what would change first, old beside new; nothing is sent until Save changes', async () => {
+    handler = (m) => (m === 'PUT' ? ok({ created: false }) : undefined);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sunday' }));
+    await userEvent.click(screen.getByRole('button', { name: /Remove the block on 15\/01\/2027/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(reviewed()).toEqual([
+      ['Sunday', '7:00 AM to 5:30 PM', 'Closed'],
+      ['Blocked date removed', '15/01/2027 · whole day', 'Empty'],
+    ]);
+    expect(puts()).toHaveLength(0);
+    /* Keep editing goes back to the editor as it was left. */
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Sunday' })).not.toBeChecked();
+    expect(puts()).toHaveLength(0);
+    /* Two quick presses are one save. */
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Calendar saved')).toBeInTheDocument();
+    expect(puts()).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('each change can be put back from the review; what is left is all that is saved', async () => {
+    handler = (m) => (m === 'PUT' ? ok({ created: false }) : undefined);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sunday' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tuesday' }));
+    await userEvent.click(screen.getByRole('button', { name: /Remove the block on 15\/01\/2027/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Remove the block on 25\/12\/2026/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(reviewed().map(([field]) => field)).toEqual(['Tuesday', 'Sunday', 'Blocked date removed', 'Blocked date removed']);
+    await userEvent.click(screen.getByRole('button', { name: 'Revert Sunday' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Revert Blocked date removed' })[1]!);
+    expect(reviewed()).toEqual([
+      ['Tuesday', '7:00 AM to 5:30 PM', 'Closed'],
+      ['Blocked date removed', '25/12/2026 · 6:30 AM to 7:30 AM', 'Empty'],
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    const body = puts()[0]!.body as { working_hours: { start_time: Record<string, string[]> }; special_working_hours: unknown[]; remove_live_block_dates?: string[] };
+    expect(body.working_hours.start_time.Sunday).toEqual(['07:00 AM']); // exactly as stored again
+    expect(body.working_hours.start_time.Tuesday).toEqual([]);
+    expect(body.special_working_hours).toEqual([REPEAT_BLOCK]);
+    expect(body).not.toHaveProperty('remove_live_block_dates'); // the old site's block stays
+  });
+
+  it('a new block and the first available date can be put back too; the last one put back closes the review for good', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T01:00:00Z'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Date or dates' }));
+    await userEvent.click(screen.getAllByRole('button', { name: /^20\/11\/2026$/ })[0]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(reviewed()).toEqual([['Blocked date added', 'Empty', '20/11/2026 · whole day']]);
+    await userEvent.click(screen.getByRole('button', { name: 'Revert Blocked date added' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('New')).toBeNull();
+    /* The review stays closed while the next change is made; only Save calendar opens it. */
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sunday' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(puts()).toHaveLength(0);
+  });
+
+  it('with nothing changed, and for a space with no calendar yet, there is nothing to compare: the save goes straight through', async () => {
+    handler = (m) => (m === 'PUT' ? ok({ created: false }) : undefined);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a first calendar is saved without a review', async () => {
+    const none = { ...CAL, has_row: false, blocks: [], first_available_date: null, working_hours: { start_time: {}, end_time: {} } };
+    handler = (m, p) => (m === 'PUT' ? ok({ created: true }) : p === '/spaces/511/calendar' ? ok(none) : undefined);
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Monday' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(await screen.findByText('Calendar created')).toBeInTheDocument();
+    expect(puts()).toHaveLength(1);
   });
 
   it('quick checks: overlapping openings and a repeating range are stopped before sending', async () => {

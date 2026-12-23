@@ -1,101 +1,237 @@
-/* The "Review changes" popup: every change as a card, old on the left, new on the right. */
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.change {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+/* The "Review changes" popup: one table. Field, Before and After head the columns, each changed
+   field names its row, and the old value sits beside the new one (owner, 23 Dec 2026). */
+
+/* The rounded edge belongs to this frame, not to the table: it clips the cells to the curve
+   without becoming a scroller, so the heading row can still stick to the popup's own scroll. */
+.frame {
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   background: var(--color-bg-surface);
-  overflow: hidden;
+  overflow: clip;
 }
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-subtle);
-}
-.label {
-  margin: 0;
-  min-width: 0;
+.table {
+  width: 100%;
+  /* Collapsed borders stay behind when a heading sticks, so each cell draws its own lines. */
+  border-collapse: separate;
+  border-spacing: 0;
+  /* Fixed columns: a long value wraps inside its own column and never widens the popup. */
+  table-layout: fixed;
+  color: var(--color-text-primary);
   font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: left;
 }
-.sides {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.side {
-  min-width: 0;
-  padding: var(--space-3);
-}
-.side + .side {
-  border-left: 1px solid var(--color-border-subtle);
-}
-.sideLabel {
-  display: block;
-  margin-bottom: var(--space-1);
+
+/* The heading row reads like the list tables' own: small and quiet, and it stays in view while
+   a long list of changes scrolls under it. */
+.table thead th {
+  position: var(--changes-head, sticky);
+  /* A sticky box is held at the scroller's content edge, which sits the popup body's padding
+     below its top. Going back up by that padding puts the row flush under the popup's heading,
+     so no row shows through a gap above it. */
+  top: calc(var(--space-4) * -1);
+  z-index: 1;
+  height: 38px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
   font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.012em;
+  vertical-align: middle;
+  white-space: nowrap;
 }
+/* The dot beside Before and After is the colour their changed words carry in the rows below. */
+.before::before,
+.after::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+}
+.before::before {
+  background: var(--badge-text-danger);
+}
+.after::before {
+  background: var(--badge-text-success);
+}
+
+.table tbody th,
+.table tbody td {
+  min-width: 0;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* The old and the new value each start at a line, so the two sides read as columns. */
+.table tr > :nth-child(2),
+.table tr > :nth-child(3) {
+  border-left: 1px solid var(--color-border-subtle);
+}
+/* The field names down the side: the table's second set of headings. They keep the values'
+   line height, so a name sits level with the first line of its values. */
+.table tbody th {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  line-height: calc(var(--fs-sm) * 1.5);
+}
+/* What is stored steps back; what will be saved is the text to read. */
+.table tbody td:nth-child(2) {
+  color: var(--color-text-secondary);
+}
+@media (hover: hover) {
+  .table tbody tr:hover > * {
+    background: var(--color-bg-hover);
+  }
+}
+
+/* Two classes on purpose: a cell's own padding rule above must not win over these. */
+.table .field {
+  width: 22%;
+}
+.table .action {
+  width: 108px;
+  /* Less room above than a text cell has, so the button's word sits level with the first line. */
+  padding: 5px var(--space-2) 5px 0;
+  text-align: right;
+}
+/* The shared button lets a long label break anywhere; this one word must stay whole. */
+.table .revert {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  /* The shared button is 44px tall here, which by itself centres its word on the first line. */
+  .table .action {
+    padding-block: 0;
+  }
+}
+
 .value {
   margin: 0;
-  font-size: var(--fs-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.entries {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-}
-/* Words taken out: red tint and struck through. Words put in: green tint. The del / ins elements
-   say which is which to a screen reader, so the colour is never the only cue. */
-.side del,
-.side ins {
-  padding: 1px 3px;
-  border-radius: 4px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-.side del {
-  background: var(--color-danger-50);
-  color: var(--color-danger-700);
-  text-decoration: line-through;
-}
-.side ins {
-  background: var(--color-success-100);
-  color: var(--color-success-700);
-  text-decoration: none;
-  font-weight: var(--fw-medium);
 }
 .empty {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: var(--fs-sm);
   font-style: italic;
 }
-/* A phone: old above new, each still named. */
-@media (max-width: 600px) {
-  .sides {
-    grid-template-columns: minmax(0, 1fr);
+
+/* Words taken out: red tint and struck through. Words put in: green tint. The elements themselves
+   (deletion and insertion) say which is which to a screen reader, so the colour is never the only
+   cue. The text colours are the badge pair, measured at 4.5:1 or more on these fills in both themes. */
+.table del,
+.table ins {
+  padding-block: 1px;
+  border-radius: 3px;
+  background: var(--mark);
+  /* The tint reaches past the words as a shadow, which takes no room: marked and plain words
+     start at the same edge of their column. */
+  box-shadow:
+    3px 0 0 var(--mark),
+    -3px 0 0 var(--mark);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.table del {
+  --mark: var(--color-danger-50);
+  color: var(--badge-text-danger);
+  text-decoration: line-through;
+}
+.table ins {
+  --mark: var(--color-success-100);
+  color: var(--badge-text-success);
+  text-decoration: none;
+  font-weight: var(--fw-medium);
+}
+
+/* A list (ticks, rules): one entry under another. */
+.entries {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entries > li {
+  max-width: 100%;
+}
+/* With room for it, the entries sit side by side as chips; a long one takes its own line. */
+@media (min-width: 601px) {
+  .entries {
+    flex-flow: row wrap;
+    gap: 6px;
+    /* The chip's own edge and padding, taken back so its words sit level with the field name. */
+    margin-block: -2px;
   }
-  .side + .side {
-    border-left: 0;
-    border-top: 1px solid var(--color-border-subtle);
+  .entries > li {
+    padding: 1px var(--space-2);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-subtle);
+  }
+  /* A changed entry: its mark is the whole chip, so the tint has no second box around it. */
+  .entries > .changed {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .entries > .changed > del,
+  .entries > .changed > ins {
+    display: block;
+    padding: 2px calc(var(--space-2) + 1px);
+    border-radius: var(--radius-sm);
+    box-shadow: none;
+  }
+}
+
+/* A phone: the same table with tighter cells. Revert keeps its name for a screen reader and
+   shows only its arrow, so the two values keep the width. */
+@media (max-width: 600px) {
+  .table {
+    font-size: var(--fs-label);
+  }
+  .table thead th {
+    padding: 0 var(--space-2);
+  }
+  .table tbody th,
+  .table tbody td {
+    padding-inline: var(--space-2);
+  }
+  .table tbody th {
+    font-size: var(--fs-xs);
+    line-height: calc(var(--fs-label) * 1.5);
+  }
+  .table .field {
+    width: 26%;
+  }
+  .table .action {
+    width: 44px;
+    padding: 0;
+  }
+  .table .revert {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .table .revert > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }

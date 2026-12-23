@@ -52,7 +52,12 @@ const HISTORY = {
   rows: [
     {
       id: 77, when: '2026-10-24T05:00:00.000Z', action: 'DEACTIVATE', action_label: 'Switched off', who: { id: 1641, name: 'Proof Admin', role: 'Admin' }, summary: 'Switched off by an admin: "Big Yard"',
-      changes: [{ field: 'isactive', label: 'Switched on', from: '1', to: '0' }],
+      changes: [
+        { field: 'isactive', label: 'Switched on', from: 'Yes', to: 'No' },
+        { field: 'working_hours.Sunday', label: 'Sunday', from: '7:00 AM to 5:30 PM', to: '9:00 AM to 5:00 PM' },
+        { field: 'name', label: 'Name', from: 'Big Yard', to: 'Big Yard Bondi' },
+        { field: 'activities', label: 'Activities', from: 'Chase', to: 'Chase, Fetch', from_list: ['Chase'], to_list: ['Chase', 'Fetch'] },
+      ],
     },
   ],
 };
@@ -276,8 +281,16 @@ describe('History tab', () => {
     expect(screen.getAllByText('Switched off').length).toBeGreaterThan(0);
     const table = screen.getByRole('table', { name: 'What changed' });
     expect(within(table).getByRole('rowheader', { name: 'Switched on' })).toBeInTheDocument();
-    expect(within(table).getByText('1')).toBeInTheDocument();
-    expect(within(table).getByText('0')).toBeInTheDocument();
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Field', 'Before', 'After']);
+    /* What went and what came are marked as in the review before a save. */
+    expect(within(table).getByText('Yes').tagName).toBe('DEL');
+    expect(within(table).getByText('No').tagName).toBe('INS');
+    /* A time is one value; only written text is marked word by word. */
+    expect(within(table).getByText('9:00 AM to 5:00 PM').tagName).toBe('INS');
+    expect(within(table).getByText('Bondi').tagName).toBe('INS');
+    const lists = within(within(table).getByRole('row', { name: /^Activities/ })).getAllByRole('listitem');
+    expect(lists.map((li) => [li.textContent, li.querySelector('ins') !== null])).toEqual([['Chase', false], ['Chase', false], ['Fetch', true]]);
+    expect(within(table).queryByRole('button')).toBeNull();
     expect(calls.some((c) => c.path.includes('source=old_site'))).toBe(false);
     /* Owner, 30 Nov 2026: "history me se Old site log nikal do". */
     expect(screen.queryByRole('radio', { name: 'Old site log' })).toBeNull();

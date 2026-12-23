@@ -31,44 +31,105 @@ export interface SpaceChange extends ReviewChange {
   fields: Key[];
 }
 
-const whole = (text: string): Piece[] => (text === '' ? [] : [{ text, changed: true }]);
+/** A value that changes as one: a time, a price, a choice. */
+export const whole = (text: string): Piece[] => (text === '' ? [] : [{ text, changed: true }]);
+
+/** Past this many word pairs a rewrite is marked as one change instead of being compared word by word. */
+const MAX_PAIRS = 1_000_000;
+/** Fewer shared words than this between two changes read as part of one changed phrase. */
+const MIN_SHARED = 3;
 
 /**
- * Splits two versions of a text into the words they share at each end and the part that differs.
+ * Finds the words two texts share, in the same order (longest common subsequence).
+ *
+ * @param a - The words of one text.
+ * @param b - The words of the other.
+ * @returns For each text, whether each of its words is also in the other.
+ */
+function sharedWords(a: string[], b: string[]): [boolean[], boolean[]] {
+  const inA = a.map(() => false);
+  const inB = b.map(() => false);
+  if (a.length * b.length > MAX_PAIRS) return [inA, inB];
+  /* Cell (i, j): how many words a from i and b from j have in common, in order. */
+  const width = b.length + 1;
+  const common = new Uint16Array((a.length + 1) * width);
+  const at = (i: number, j: number) => common[i * width + j] ?? 0;
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      common[i * width + j] = a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    let run = 0;
+    while (i + run < a.length && j + run < b.length && a[i + run] === b[j + run]) run += 1;
+    if (run >= MIN_SHARED) {
+      inA.fill(true, i, i + run);
+      inB.fill(true, j, j + run);
+    }
+    if (run) {
+      i += run;
+      j += run;
+    } else if (at(i + 1, j) >= at(i, j + 1)) i += 1;
+    else j += 1;
+  }
+  return [inA, inB];
+}
+
+/**
+ * Cuts a text into runs of shared and changed words.
+ *
+ * @param text - The text, spaces and line breaks included.
+ * @param shared - For each word, whether the other side has it too.
+ * @returns The whole text in pieces. The space beside a mark stays with the plain text, so the mark hugs its words.
+ */
+function toPieces(text: string, shared: boolean[]): Piece[] {
+  const pieces: Piece[] = [];
+  let word = 0;
+  let gap = '';
+  const plain = (part: string) => {
+    const last = pieces.at(-1);
+    if (last && !last.changed) last.text += part;
+    else if (part) pieces.push({ text: part, changed: false });
+  };
+  for (const part of text.match(/\s+|\S+/g) ?? []) {
+    if (!part.trim()) {
+      gap = part;
+      continue;
+    }
+    const last = pieces.at(-1);
+    if (shared[word]) plain(gap + part);
+    else if (last?.changed) last.text += gap + part;
+    else {
+      plain(gap);
+      pieces.push({ text: part, changed: true });
+    }
+    word += 1;
+    gap = '';
+  }
+  plain(gap);
+  return pieces;
+}
+
+/**
+ * Compares two versions of a text word by word.
  *
  * @param before - The text as it is stored.
  * @param after - The text as it will be saved.
- * @returns Both versions whole, with only the differing middle marked as changed.
+ * @returns Both versions whole, with only the words that differ marked as changed.
  */
 export function textPieces(before: string, after: string): { before: Piece[]; after: Piece[] } {
-  if (before === after) {
-    const same = before === '' ? [] : [{ text: before, changed: false }];
-    return { before: same, after: same };
-  }
-  const a = before.match(/\s+|\S+/g) ?? [];
-  const b = after.match(/\s+|\S+/g) ?? [];
+  const a = before.match(/\S+/g) ?? [];
+  const b = after.match(/\S+/g) ?? [];
   let head = 0;
   while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
   let tail = 0;
   while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
-  /**
-   * Builds one side: shared start, changed middle, shared end.
-   *
-   * @param words - That side's words and spaces.
-   * @returns Its pieces, without empty ones.
-   */
-  const side = (words: string[]): Piece[] => {
-    /* The spaces around the changed words belong to the unchanged text, so the mark hugs the words. */
-    const middle = words.slice(head, words.length - tail).join('');
-    const lead = middle.length - middle.trimStart().length;
-    const core = middle.trim();
-    return [
-      { text: words.slice(0, head).join('') + middle.slice(0, lead), changed: false },
-      { text: core, changed: true },
-      { text: middle.slice(lead + core.length) + words.slice(words.length - tail).join(''), changed: false },
-    ].filter((piece) => piece.text !== '');
-  };
-  return { before: side(a), after: side(b) };
+  /* Only what lies between the shared start and the shared end needs comparing. */
+  const [inA, inB] = sharedWords(a.slice(head, a.length - tail), b.slice(head, b.length - tail));
+  const whole = (middle: boolean[]) => [...Array<boolean>(head).fill(true), ...middle, ...Array<boolean>(tail).fill(true)];
+  return { before: toPieces(before, whole(inA)), after: toPieces(after, whole(inB)) };
 }
 
 /**
@@ -232,7 +293,7 @@ export interface CalendarChange extends ReviewChange {
 }
 
 /* "07:00 am" and "7:00 AM" are the same time (as the editor reads them). */
-const tidyTime = (label: string) =>
+export const tidyTime = (label: string) =>
   String(label ?? '')
     .trim()
     .toUpperCase()
@@ -294,7 +355,7 @@ export function calendarChanges(
   }
   const firstBefore = stored.first_available_date ?? '';
   if (firstBefore !== form.firstDate) {
-    out.push({ key: 'firstDate', label: 'First bookable date', before: whole(firstBefore ? formatDay(firstBefore) : ''), after: whole(form.firstDate ? formatDay(form.firstDate) : ''), revert: { kind: 'firstDate' } });
+    out.push({ key: 'firstDate', label: 'First available date', before: whole(firstBefore ? formatDay(firstBefore) : ''), after: whole(form.firstDate ? formatDay(form.firstDate) : ''), revert: { kind: 'firstDate' } });
   }
   form.added.forEach((entry, index) => out.push({ key: `added:${index}`, label: 'Blocked date added', before: [], after: whole(blockWords(entry)), revert: { kind: 'added', index } }));
   const kept = new Set(form.blocks.map((block) => block.index));

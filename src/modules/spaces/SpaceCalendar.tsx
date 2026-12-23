@@ -1,6 +1,6 @@
 import { ScrollArea } from '@/components/common/ScrollArea';
 import { DateInput } from '@/components/common/DateInput';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarDays, CalendarOff, CalendarPlus, Clock3, Pencil, Plus, Repeat, Save, Trash2, X } from 'lucide-react';
 import { Badge, Button, Card, Field, inputClassName, selectClassName, StatCard } from '@/components/ui';
@@ -15,32 +15,24 @@ import { spaceKeys, spacesApi } from './api';
 import type { CalendarEntry, CalendarEditor, WorkingHours } from './api';
 import { SpaceBookingsCard } from './SpaceBookingsCard';
 import { MonthView, WeekTimeline } from './CalendarViews';
+import { ReviewChangesDialog } from './ReviewChangesDialog';
+import { CALENDAR_DAYS as DAYS, calendarChanges, tidyTime as tidy, weekOf } from './reviewChanges';
+import type { CalendarChange, CalendarDay as Day, CalendarWeekForm as Week, CalendarWindow as Window } from './reviewChanges';
 import styles from './SpaceEdit.module.css';
 import cal from './SpaceCalendar.module.css';
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
-type Day = (typeof DAYS)[number];
 /* Every half hour, written the way the app writes it ("7:00 AM", no leading zero). */
 const TIMES = Array.from({ length: 48 }, (_, i) => {
   const h = Math.floor(i / 2);
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${hour}:${i % 2 ? '30' : '00'} ${h < 12 ? 'AM' : 'PM'}`;
 });
-/* "07:00 am" and "7:00 AM" are the same time; the editor shows the app's form. */
-const tidy = (label: string) =>
-  String(label ?? '')
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^0(?=\d)/, '')
-    .replace(/(\d)(AM|PM)$/, '$1 $2');
 const minutes = (label: string) => {
   const m = tidy(label).match(/^(\d{1,2}):(\d{2}) (AM|PM)$/);
   if (!m) return null;
   return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2]);
 };
 
-type Window = { from: string; to: string };
 /* A new opening starts where the day's last one ends (2 hours long, never past 11:30 PM). */
 const nextWindow = (windows: Window[]): Window => {
   const lastEnd = windows.reduce((m, w) => Math.max(m, minutes(w.to) ?? 0), 0);
@@ -48,19 +40,9 @@ const nextWindow = (windows: Window[]): Window => {
   const end = Math.min(start + 120, 23 * 60 + 30);
   return { from: TIMES[start / 30] ?? '9:00 AM', to: TIMES[end / 30] ?? '5:00 PM' };
 };
-type Week = Record<Day, Window[]>;
-
-const weekFrom = (wh: WorkingHours): Week =>
-  Object.fromEntries(
-    DAYS.map((d) => {
-      const starts = wh.start_time?.[d] ?? [];
-      const ends = wh.end_time?.[d] ?? [];
-      return [d, starts.map((s, i) => ({ from: tidy(s), to: tidy(ends[i] ?? '') }))];
-    }),
-  ) as Week;
 const hoursFrom = (week: Week, stored: WorkingHours): WorkingHours => {
   /* An unchanged day is sent exactly as stored (the app compares days in one canonical form anyway). */
-  const before = weekFrom(stored);
+  const before = weekOf(stored);
   const start_time: Record<string, string[]> = {};
   const end_time: Record<string, string[]> = {};
   for (const d of DAYS) {
@@ -92,7 +74,9 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
   const [removedIndexes, setRemovedIndexes] = useState<number[]>([]);
   const editor = useMutation({ mutationFn: () => spacesApi.calendarEditor(spaceId) });
   const [added, setAdded] = useState<CalendarEntry[]>([]);
-  const [removedOld, setRemovedOld] = useState<string[]>([]);
+  const [removedOld, setRemovedOld] = useState<{ index: number; date: string }[]>([]);
+  const [reviewing, setReviewing] = useState(false);
+  const savingRef = useRef(false);
   const [draft, setDraft] = useState<{ range: { from?: string; to?: string } | undefined; closed: boolean; from: string; to: string; repeat: boolean }>({ range: undefined, closed: true, from: '9:00 AM', to: '5:00 PM', repeat: false });
   const [error, setError] = useState('');
   /* Filters and pages for the block list (a space holds at most a hundred blocks, all in its one calendar row). */
@@ -121,7 +105,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
     if (editor.isPending) return;
     try {
       const form = await editor.mutateAsync();
-      setWeek(weekFrom(form.working_hours));
+      setWeek(weekOf(form.working_hours));
       setFirstDate(form.first_available_date ?? '');
       setBlocks(form.blocks);
       setAdded([]); setRemovedOld([]); setRemovedIndexes([]); setError('');
@@ -154,31 +138,74 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
     setError('');
   };
 
-  const submit = async () => {
-    if (!week) return;
+  /* The calendar as this edit started: what the review compares with and what Revert goes back to. */
+  const stored = editor.data;
+  const changes = editing && week && stored ? calendarChanges(stored, { week, firstDate, blocks, added }) : [];
+  /**
+   * Puts one change back to its stored value, on the editor itself.
+   *
+   * @param change - The change chosen in the review.
+   * @returns Nothing.
+   */
+  const revert = ({ revert: back }: CalendarChange) => {
+    if (!stored) return;
+    if (back.kind === 'day') setDay(back.day, weekOf(stored.working_hours)[back.day]);
+    else if (back.kind === 'firstDate') setFirstDate(stored.first_available_date ?? '');
+    else if (back.kind === 'added') setAdded((list) => list.filter((_, i) => i !== back.index));
+    else {
+      setBlocks((list) => stored.blocks.filter((block) => block.index === back.index || list.some((kept) => kept.index === block.index)));
+      setRemovedIndexes((list) => list.filter((index) => index !== back.index));
+      setRemovedOld((list) => list.filter((block) => block.index !== back.index));
+    }
+    setError('');
+    if (changes.length === 1) setReviewing(false);
+  };
+
+  /**
+   * Checks the calendar, shows what would change, then saves once that is confirmed.
+   *
+   * @param reviewed - The changes were confirmed in the review.
+   * @returns Nothing.
+   */
+  const submit = async (reviewed = false) => {
+    if (!week || savingRef.current) return;
+    /* A mistake is shown on the editor, so the review steps aside for it. */
+    const refuse = (message: string) => {
+      setReviewing(false);
+      setError(message);
+    };
     for (const d of DAYS) {
       for (const win of week[d]) {
         const a = minutes(win.from);
         const b = minutes(win.to);
-        if (a === null || b === null) return setError(`${d}: choose both times for every opening.`);
+        if (a === null || b === null) return refuse(`${d}: choose both times for every opening.`);
       }
       const sorted = [...week[d]].map((x) => [minutes(x.from)!, minutes(x.to)!] as const).sort((x, y) => x[0] - y[0]);
-      for (let i = 1; i < sorted.length; i += 1) if (sorted[i]![0] < sorted[i - 1]![1]) return setError(`Time slots for ${d} cannot overlap.`);
+      for (let i = 1; i < sorted.length; i += 1) if (sorted[i]![0] < sorted[i - 1]![1]) return refuse(`Time slots for ${d} cannot overlap.`);
     }
     setError('');
+    /* A first calendar has nothing stored to compare with, and an untouched one has nothing to show. */
+    if (!reviewed && c.has_row && changes.length) {
+      setReviewing(true);
+      return;
+    }
+    savingRef.current = true;
     try {
       const r = await save.mutateAsync({
         working_hours: hoursFrom(week, c.working_hours),
         special_working_hours: [...blocks.filter((b) => !b.from_old_site).map((b) => b.entry), ...added],
         first_available_date: firstDate || null,
-        ...(removedOld.length ? { remove_live_block_dates: removedOld } : {}),
+        ...(removedOld.length ? { remove_live_block_dates: removedOld.map((block) => block.date) } : {}),
       });
       toast.success(r.created ? 'Calendar created' : 'Calendar saved', 'Guests see the new hours and blocked dates straight away. Nothing is sent to the host.');
+      setReviewing(false);
       setEditing(false);
       void queryClient.invalidateQueries({ queryKey: spaceKeys.all });
     } catch (e) {
-      setError(messageOf(e));
+      refuse(messageOf(e));
       toast.error('The calendar was not saved', messageOf(e));
+    } finally {
+      savingRef.current = false;
     }
   };
 
@@ -327,7 +354,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                       else {
                         setRemovedIndexes((indices) => [...indices, it.index]);
                         setBlocks((list) => list.filter((y) => y.index !== it.index));
-                        if (it.fromOldSite) setRemovedOld((r) => [...r, it.date]);
+                        if (it.fromOldSite) setRemovedOld((r) => [...r, { index: it.index, date: it.date }]);
                       }
                     }}
                   >
@@ -398,6 +425,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
           </Button>
         </div>
       ) : null}
+      <ReviewChangesDialog open={reviewing && changes.length > 0} changes={changes} busy={save.isPending} onConfirm={() => void submit(true)} onClose={() => setReviewing(false)} onRevert={revert} />
     </div>
   );
 }

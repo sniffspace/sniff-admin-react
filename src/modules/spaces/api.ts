@@ -291,6 +291,9 @@ export interface HistoryChange {
   label: string;
   from: string | null;
   to: string | null;
+  /** The entries of each side when the field is a list. */
+  from_list?: string[];
+  to_list?: string[];
   from_space_time?: string | null;
   to_space_time?: string | null;
 }

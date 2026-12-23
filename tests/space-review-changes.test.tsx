@@ -74,6 +74,35 @@ describe('Review changes: what counts as a change', () => {
     expect(marked(change!.after)).toEqual(['big shady gum']);
   });
 
+  it('two edits in one long text are marked on their own, and the words between them stay plain', () => {
+    const before = 'Lots of room and a shady tree. Water bowls are by the shed and the grass is cut every week.';
+    const after = 'Lots of room and two old gum trees. Water bowls are by the shed and the grass is cut every week. Towels are by the tap.';
+    const pieces = textPieces(before, after);
+    expect(words(pieces.before)).toBe(before);
+    expect(words(pieces.after)).toBe(after);
+    expect(marked(pieces.before)).toEqual(['a shady tree.']);
+    expect(marked(pieces.after)).toEqual(['two old gum trees.', 'Towels are by the tap.']);
+  });
+
+  it('a mark covers its words only, never the space or the line break beside them', () => {
+    const pieces = textPieces('One two three\nfour five six', 'One 2 three\nfour five 6');
+    expect(pieces.after).toEqual([
+      { text: 'One ', changed: false },
+      { text: '2', changed: true },
+      { text: ' three\nfour five ', changed: false },
+      { text: '6', changed: true },
+    ]);
+  });
+
+  it('a very long rewrite is still answered at once, as one change', () => {
+    const text = (word: string) => Array.from({ length: 2400 }, (_, i) => `${word}${i}`).join(' ');
+    const started = performance.now();
+    const pieces = textPieces(text('a'), text('b'));
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(pieces.before).toHaveLength(1);
+    expect(pieces.after).toEqual([{ text: text('b'), changed: true }]);
+  });
+
   it('photos are counted, with what was added, removed, re-ordered or made the cover', () => {
     const p = STORED.photos;
     const text = (photos: SpaceForm['photos']) => {
@@ -146,7 +175,7 @@ describe('Review changes: the calendar', () => {
       added: [{ specialdate: '2027-03-10', start_date: '2027-03-10', end_date: '2027-03-12', allday: '1', mark_as_close: 0, issingleday: 0, start_time: '9:00 AM', end_time: '1:00 PM' }],
     });
     expect(found.map((c) => [c.label, words(c.before), words(c.after), c.revert])).toEqual([
-      ['First bookable date', '04/01/2027', '01/02/2027', { kind: 'firstDate' }],
+      ['First available date', '04/01/2027', '01/02/2027', { kind: 'firstDate' }],
       ['Blocked date added', '', '10/03/2027 to 12/03/2027 · 9:00 AM to 1:00 PM', { kind: 'added', index: 0 }],
       ['Blocked date removed', 'Every Friday from 05/02/2027 · 9:00 AM to 11:00 AM', '', { kind: 'removed', index: 1 }],
     ]);
@@ -165,20 +194,40 @@ describe('Review changes: the popup', () => {
     return props;
   };
 
-  it('names how many changes there are and shows each one, old beside new', () => {
+  it('names how many changes there are and lays them out as one table: Field, Before and After across the top, each field down the side', () => {
     open();
     const dialog = screen.getByRole('dialog', { name: 'Review changes' });
     expect(within(dialog).getByText('3 changes to save. Check them, then save.')).toBeInTheDocument();
-    const name = within(dialog).getByRole('group', { name: 'Space name' });
-    expect(within(name).getByText('Before')).toBeInTheDocument();
-    expect(within(name).getByText('After')).toBeInTheDocument();
+    const table = within(dialog).getByRole('table', { name: 'Changes to save' });
+    /* The three headings sit across the top once, not once per change. */
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Field', 'Before', 'After', 'Revert']);
+    expect(within(dialog).getAllByText('Before')).toHaveLength(1);
+    expect(within(dialog).getAllByText('After')).toHaveLength(1);
+    expect(within(table).getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Space name', 'Dog sizes welcome', 'Fencing comment']);
+    /* A field name is its row's heading cell, which may not hold a heading element. */
+    expect(table.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();
+    const cells = (label: string) => within(within(table).getByRole('rowheader', { name: label }).closest('tr')!).getAllByRole('cell');
+    const [before, after] = cells('Space name');
+    expect(before).toHaveTextContent(/^Big Yard$/);
+    expect(after).toHaveTextContent(/^Big Yard West$/);
     /* The added words are an insertion, so a screen reader says so and the colour is not the only cue. */
-    expect(name.querySelector('ins')).toHaveTextContent('West');
-    const sizes = within(dialog).getByRole('group', { name: 'Dog sizes welcome' });
-    expect(sizes.querySelector('del')).toHaveTextContent('Small');
-    expect(within(sizes).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Small', 'Large', 'Large']);
+    expect(after!.querySelector('ins')).toHaveTextContent('West');
+    expect(before!.querySelector('del, ins')).toBeNull();
+    const [sizesBefore, sizesAfter] = cells('Dog sizes welcome');
+    expect(sizesBefore!.querySelector('del')).toHaveTextContent('Small');
+    expect(within(sizesBefore!).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Small', 'Large']);
+    expect(within(sizesAfter!).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Large']);
     /* A side with nothing in it says so. */
-    expect(within(within(dialog).getByRole('group', { name: 'Fencing comment' })).getByText('Empty')).toBeInTheDocument();
+    expect(cells('Fencing comment')[0]).toHaveTextContent(/^Empty$/);
+  });
+
+  it('each Revert sits at the end of its own row', () => {
+    open();
+    const table = screen.getByRole('table', { name: 'Changes to save' });
+    const row = within(table).getByRole('rowheader', { name: 'Dog sizes welcome' }).closest('tr')!;
+    expect(within(row).getByRole('button', { name: 'Revert Dog sizes welcome' })).toBeInTheDocument();
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    expect(within(row).getAllByRole('cell').at(-1)).toContainElement(within(row).getByRole('button'));
   });
 
   it('one change reads in the singular', () => {
@@ -205,8 +254,18 @@ describe('Review changes: the popup', () => {
   });
 
   it('a change that cannot be put back from here has no Revert', () => {
-    open({ changes: [{ ...changes[0]!, revertable: false }] });
+    open({ changes: [{ ...changes[0]!, revertable: false }, changes[1]!] });
     expect(screen.queryByRole('button', { name: 'Revert Space name' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Revert Dog sizes welcome' })).toBeInTheDocument();
+    /* Its row keeps the same number of cells as the others, so the columns stay in line. */
+    const rows = within(screen.getByRole('table', { name: 'Changes to save' })).getAllByRole('row');
+    expect(rows.map((tr) => tr.children.length)).toEqual([4, 4, 4]);
+  });
+
+  it('with nothing that can be put back, the table has no Revert column at all', () => {
+    open({ changes: [{ ...changes[0]!, revertable: false }] });
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Field', 'Before', 'After']);
+    expect(within(screen.getByRole('table', { name: 'Changes to save' })).getAllByRole('row').map((tr) => tr.children.length)).toEqual([3, 3]);
   });
 
   it('closed, it draws nothing', () => {

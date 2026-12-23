@@ -4,15 +4,34 @@ import { useIdentityAccess } from '@/modules/identity';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
 import { Badge, Card, selectClassName } from '@/components/ui';
 import { Pagination } from '@/components/common/Pagination';
 import { ErrorState } from '@/components/common/States';
 import { PawLoader } from '@/components/common/PawLoader';
 import { formatDateTime, formatWallClock } from '@/lib/format';
 import { spaceKeys, spacesApi } from './api';
-import type { HistoryEntry, HistorySource } from './api';
+import type { HistoryChange, HistoryEntry, HistorySource } from './api';
+import { ChangesTable } from './ChangesTable';
+import { listPieces, textPieces, whole } from './reviewChanges';
+import type { ReviewChange } from './reviewChanges';
 import styles from './Spaces.module.css';
+
+/* Written text is compared word by word, as in the review; a time, a price or a choice changes as one. */
+const WRITTEN = /^(name|shortdesc|longdesc|address|suburb|escape_proof|accessinstructions|booking_instruction|review_text|\w+details)$/;
+
+/**
+ * Reads a logged change as the review shows one: both values, with what differs marked.
+ *
+ * @param change - The change from the space's log.
+ * @returns The change for the table.
+ */
+function asChange(change: HistoryChange): ReviewChange {
+  const { field: key, label, from_list: was, to_list: now } = change;
+  if (was && now) return { key, label, list: true, ...listPieces(was, now) };
+  const from = change.from ?? '';
+  const to = change.to ?? '';
+  return { key, label, ...(WRITTEN.test(key) ? textPieces(from, to) : { before: whole(from), after: whole(to) }) };
+}
 
 function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
   /* The app writes its log in UTC (shown in Sydney time); the old site wrote Sydney wall clock. */
@@ -30,29 +49,9 @@ function Entry({ e, source }: { e: HistoryEntry; source: HistorySource }) {
       {e.summary ? <p className={styles.entrySummary}>{e.summary}</p> : null}
       {e.changed_fields && <p className={styles.entrySummary}>Fields changed · {e.changed_fields}</p>}
       {e.changes.length ? (
-        <table className={styles.changes}>
-          <caption className="visually-hidden">What changed</caption>
-          <thead>
-            <tr>
-              <th scope="col">Field</th>
-              <th scope="col">Before</th>
-              <th scope="col" aria-label="to" />
-              <th scope="col">After</th>
-            </tr>
-          </thead>
-          <tbody>
-            {e.changes.map((c) => (
-              <tr key={c.field}>
-                <th scope="row">{c.label}</th>
-                <td>{c.from === null ? <span className="text-muted">—</span> : c.from || <span className="text-muted">empty</span>}</td>
-                <td aria-hidden="true">
-                  <ArrowRight size={14} />
-                </td>
-                <td>{c.to === null ? <span className="text-muted">—</span> : c.to || <span className="text-muted">empty</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className={styles.changes}>
+          <ChangesTable caption="What changed" changes={e.changes.map(asChange)} />
+        </div>
       ) : null}
     </li>
   );

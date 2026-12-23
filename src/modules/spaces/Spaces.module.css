@@ -386,35 +386,10 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+/* The history scrolls as one list, so each entry's own table heading stays with its table. */
 .changes {
-  width: 100%;
+  --changes-head: static;
   margin-top: var(--space-3);
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-  table-layout: fixed;
-}
-.changes th,
-.changes td {
-  padding: 6px var(--space-2);
-  border-top: 1px solid var(--color-border-subtle);
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.changes thead th {
-  border-top: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-}
-.changes th[scope='row'] {
-  width: 28%;
-  font-weight: var(--fw-medium);
-}
-.changes td:nth-child(3),
-.changes th:nth-child(3) {
-  width: 28px;
-  color: var(--color-text-muted);
 }
 .pager {
   display: flex;
@@ -482,7 +457,4 @@
 .fact dd { color: var(--color-text-primary); overflow-wrap: anywhere; }
 .gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
 .entry { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--color-bg-surface); }
-.changes { width: 100%; table-layout: fixed; }
-.changes :is(td, th) { white-space: normal; overflow-wrap: anywhere; }
-.changes th[aria-label='to'] { width: 28px; }
 @media (max-width: 560px) { .tabs { width: 100%; } .tabs > button { justify-content: flex-start; } .entryWho { flex-wrap: wrap; } }
