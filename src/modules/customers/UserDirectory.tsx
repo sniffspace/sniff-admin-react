@@ -3,41 +3,9 @@ import { Copy, ExternalLink, Plus } from 'lucide-react';
 import type { SortOrder } from '@/types';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/ui';
-import { formatMoney, formatNumber } from '@/lib/format';
 import { toast } from '@/hooks/useToast';
-import type { UsersSummary } from './api';
 import css from './UserDirectory.module.css';
 import styles from './Customers.module.css';
-
-/**
- * Displays only server totals for the full filtered population.
- * @param props - Current figures and financial access.
- * @returns The visible metric cards, with space reserved while loading.
- */
-export function UserMetrics({ summary, finance }: { summary?: UsersSummary; finance: boolean }) {
-  const growth = summary?.growth_this_month_pct;
-  const metrics = [
-    { label: 'Total users', value: summary && formatNumber(summary.total),
-      hint: growth == null ? (summary ? `${formatNumber(summary.joined_this_month)} joined this month` : '') : `${growth > 0 ? '▲ ' : ''}${growth.toLocaleString('en-AU')}% this month` },
-    { label: 'Verified', value: summary && formatNumber(summary.verified),
-      hint: summary && `${formatNumber(summary.unverified)} unverified` },
-    ...(finance ? [
-      { label: 'Guest wallet credit', value: summary?.guest_wallet_cents == null ? null : formatMoney(summary.guest_wallet_cents),
-        hint: summary?.guest_wallet_users == null ? '' : `Across ${formatNumber(summary.guest_wallet_users)} ${summary.guest_wallet_users === 1 ? 'user' : 'users'}` },
-      { label: 'Host wallet credit', value: summary?.host_wallet_cents == null ? null : formatMoney(summary.host_wallet_cents),
-        hint: summary?.host_wallet_users == null ? '' : `Across ${formatNumber(summary.host_wallet_users)} ${summary.host_wallet_users === 1 ? 'host' : 'hosts'}` },
-    ] : []),
-  ];
-  return (
-    <dl className={css.metrics} aria-label="Matching users" aria-busy={!summary}>
-      {metrics.map(metric => (
-        <div key={metric.label}>
-          <dt>{metric.label}</dt><dd>{metric.value ?? '—'}<small>{metric.hint}</small></dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 /**
  * Opens the public registration address, so a new user verifies their own contact details.

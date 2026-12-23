@@ -63,12 +63,14 @@ it('uses the client labels while keeping the existing URLs and permission gates'
   expect(buildNav(p => p === 'customers.view').flatMap(x => x.items.map(i => i.label))).toEqual(['Users']);
 });
 
-it('puts Dogs in Guest, preserves real zero balances, and displays the supplied totals', async () => {
+it('puts Dogs in Guest, preserves real zero balances, and draws no summary figures above the list', async () => {
   const { requests } = openUsers();
   expect(await screen.findByText('Alice J***')).toBeVisible();
   expect(requests.some(r => r.searchParams.get('overview') === '1')).toBe(true);
-  expect(screen.getByText('3,580')).toBeVisible();
-  expect(screen.getByText('$123.45')).toBeVisible();
+  /* The list starts straight under the breadcrumb: the total tiles were taken off (owner, 23 Dec 2026). */
+  expect(screen.queryByLabelText('Matching users')).toBeNull();
+  for (const label of ['Total users', 'Guest wallet credit', 'Host wallet credit']) expect(screen.queryByText(label)).toBeNull();
+  expect(screen.queryByText('$123.45')).toBeNull();
   expect(screen.getByText('$0.00')).toBeVisible();
   expect(screen.getByText('Sandy').closest('a')).toHaveAttribute('href', '/dogs/11');
   expect(screen.getByText('Guest', { selector: 'th' })).toHaveAttribute('colspan', '3');
@@ -204,6 +206,17 @@ it('offers the space filter only to a role that can read spaces', async () => {
   expect(screen.getByRole('combobox', { name: 'User status' })).toBeVisible();
   expect(screen.queryByRole('combobox', { name: 'Space status' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'New user' })).toBeNull();
+});
+
+it('keeps View and Edit in the row menu only, with no eye or pencil icon beside it', async () => {
+  openUsers();
+  await screen.findByText('Alice J***');
+  /* Owner, 23 Dec 2026: the two shortcut icons in each row were taken off; the three-dot menu holds both. */
+  expect(screen.queryByRole('link', { name: /^View profile for/ })).toBeNull();
+  expect(screen.queryByRole('link', { name: /^Edit user/ })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Actions for row 37' }));
+  expect(await screen.findByRole('menuitem', { name: 'View user' })).toBeVisible();
+  expect(screen.getByRole('menuitem', { name: 'Edit user' })).toBeVisible();
 });
 
 it('does not display personal links, booking previews or money without their permissions', async () => {

@@ -161,7 +161,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
     },
     {
       key: 'amount_cents',
-      label: state === 'paid' ? 'Settled' : 'To pay',
+      label: state === 'paid' ? 'Paid' : 'To pay',
       sortable: true,
       align: 'right',
       render: (r) => <strong>{formatMoney(r.amount_cents)}</strong>,
@@ -218,7 +218,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
         title={title}
         subtitle={
           completed
-            ? 'The hosts whose month has been marked as paid: what was settled, when, and the invoice.'
+            ? 'The hosts whose month has been marked as paid: what was paid, when, and the invoice.'
             : 'What each host is owed for a month. Transfer it by bank, then mark it as paid: the invoice is generated and the host is told.'
         }
         crumbs={[{ label: 'Finance' }, { label: title }]}
@@ -247,7 +247,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
       ) : null}
       {s && state === 'paid' && s.hosts ? (
         <p className={fin.settledTotal} role="status">
-          {formatNumber(s.hosts)} host{s.hosts === 1 ? '' : 's'} settled for {label}: {formatMoney(s.amount_cents)} in total.
+          {formatNumber(s.hosts)} host{s.hosts === 1 ? '' : 's'} paid for {label}: {formatMoney(s.amount_cents)} in total.
         </p>
       ) : null}
       <div className={styles.filters}>
@@ -323,7 +323,7 @@ export function HostPayoutsView({ completed = false }: { completed?: boolean }) 
       </p>
       <p className={styles.footnote}>
         {state === 'paid'
-          ? 'Settled = credits less debits, never below $0.00. A month settled at $0.00 had debits as large as its credits, so nothing was transferred; its invoice is still generated.'
+          ? 'Paid = credits less debits, never below $0.00. A month paid at $0.00 had debits as large as its credits, so nothing was transferred; its invoice is still generated.'
           : 'Paid = credits less debits, never below $0.00. A host without a bank account cannot be marked as paid until they add one in the app.'}
       </p>
       {canPay ? (

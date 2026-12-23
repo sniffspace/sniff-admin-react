@@ -33,7 +33,8 @@
   margin-bottom: 2px;
 }
 .textInline .trail { margin-bottom: 0; }
-/* Back: a round arrow that leads the page title (or the breadcrumb, where the title is not drawn). */
+/* Back: a round arrow that leads the page title (or the breadcrumb, where the title is not drawn).
+   Green on a green tint, so it is seen at once beside the grey breadcrumb (owner, 23 Dec 2026): 5.4:1 in light. */
 .back {
   display: inline-flex;
   flex: none;
@@ -44,17 +45,18 @@
   height: 32px;
   margin-inline-end: var(--space-2);
   padding: 0;
-  border: 1px solid var(--admin-button-edge);
+  border: 1px solid var(--admin-accent);
   border-radius: 50%;
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
+  background: var(--admin-tint);
+  color: var(--admin-accent);
   cursor: pointer;
 }
 .trail .back { width: 28px; height: 28px; margin-inline-end: 0; }
 @media (pointer: coarse), (max-width: 700px) {
   .back, .trail .back { width: var(--control-height); height: var(--control-height); }
 }
-.back:hover { background: var(--admin-tint); border-color: var(--admin-accent); }
+/* The two colours change places: the same contrast in the light and the dark theme. */
+.back:hover { background: var(--admin-accent); color: var(--admin-tint); }
 .back:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
 .back svg { flex: none; }
 .crumbs li {

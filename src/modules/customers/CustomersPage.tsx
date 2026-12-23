@@ -15,7 +15,7 @@ import { Timestamp } from '@/components/common/Timestamp';
 import { Modal } from '@/components/common/Modal';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog';
 import { useBookingPreview } from './useBookingPreview';
-import { NewUserButton, UserMetrics, UserSort } from './UserDirectory';
+import { NewUserButton, UserSort } from './UserDirectory';
 import { directoryColumns, userLegend, userName as fullName, userState } from './directoryColumns';
 import css from './UserDirectory.module.css';
 import { useServerTable } from '@/hooks/useServerTable';
@@ -209,7 +209,6 @@ export default function CustomersPage() {
           {canCreate ? <LinkButton className={styles.userAction} to="/customers/new" variant="primary" icon={<Plus size={16} aria-hidden="true" />}>New user</LinkButton> : null}
         </> : undefined} />
       <IdentityAccessBar />
-      {(list.isPending || list.data?.summary) && <UserMetrics summary={list.data?.summary} finance={finance} />}
       <div className={css.filters}>
         <FilterPanel
           search={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Name, email, phone or account ID" label="Search users" />}
@@ -258,12 +257,6 @@ export default function CustomersPage() {
           onPerPage={table.setPerPage}
           rowActions={rowActions}
           rowTone={row => userState(row).tone}
-          rowTools={row => (
-            <span className={css.rowTools}>
-              <Link to={`/customers/${row.id}`} title="View profile" aria-label={`View profile for ${fullName(row)}`}><Eye size={14} /></Link>
-              {canEdit && !row.deleted && <Link to={`/customers/${row.id}/edit`} title="Edit user" aria-label={`Edit user ${fullName(row)}`}><Pencil size={14} /></Link>}
-            </span>
-          )}
           zone="UTC"
           emptyTitle="No users yet"
           hasActiveFilters={table.hasActiveFilters || Boolean(table.params.search)}

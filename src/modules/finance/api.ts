@@ -397,14 +397,15 @@ export const payoutBankStatus = (r: Pick<PayoutRow, 'host'>): StatusDef =>
 /**
  * A paid month's state, worked out by the API (owner, 3 Dec 2026: row colours on Host completed payments):
  * the words on the Status badge and the colour of the badge, the row and the colour key. Red: rows added
- * after the payment are still to settle; amber: the host has no invoice file to download; grey: settled at
- * $0.00, so nothing was transferred; green: paid ("Paid" is green on every screen).
+ * after the payment are still to pay; amber: the host has no invoice file to download; green: paid ("Paid" is
+ * green on every screen). A month closed at $0.00 (nothing was transferred) is "Paid" too: the amount column
+ * says $0.00, and the word "Settled" is not used (owner, 23 Dec 2026).
  */
 export const PAID_STATUS = {
   paid: { label: 'Paid', tone: 'success' },
-  zero: { label: 'Settled at $0.00', tone: 'neutral' },
+  zero: { label: 'Paid', tone: 'success' },
   no_invoice: { label: 'Invoice not generated', tone: 'warning' },
-  more_to_settle: { label: 'More to settle', tone: 'danger' },
+  more_to_settle: { label: 'More to pay', tone: 'danger' },
 } as const satisfies Record<string, StatusDef>;
 
 export type PaidStatusKey = keyof typeof PAID_STATUS;
@@ -414,7 +415,7 @@ export type PaidStatusKey = keyof typeof PAID_STATUS;
 export const SHOW_REMAKE_INVOICE = false;
 
 /** The colour key for paid months, in the order the API sorts the Status column. */
-export const PAID_LEGEND: readonly StatusDef[] = [PAID_STATUS.paid, PAID_STATUS.zero, PAID_STATUS.no_invoice, PAID_STATUS.more_to_settle];
+export const PAID_LEGEND: readonly StatusDef[] = [PAID_STATUS.paid, PAID_STATUS.no_invoice, PAID_STATUS.more_to_settle];
 
 /**
  * A paid month's state as the API named it. A name this screen does not know is shown as it came, in its own

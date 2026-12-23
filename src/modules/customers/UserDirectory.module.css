@@ -1,45 +1,3 @@
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20%, 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--list-gap);
-}
-.metrics > div {
-  min-width: 0;
-  border: 1px solid var(--admin-border);
-  border-left: 3px solid var(--admin-mint);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
-  /* Short tiles: the label over one line that holds the figure and its note. */
-  padding: 6px 12px;
-  overflow-wrap: anywhere;
-}
-.metrics > div:nth-child(2) { border-left-color: var(--admin-sky); }
-.metrics > div:nth-child(3) { border-left-color: var(--admin-purple); }
-.metrics > div:nth-child(4) { border-left-color: var(--admin-gold); }
-.metrics dt, .metrics small { font-size: var(--fs-xs); color: var(--color-text-muted); }
-.metrics dd {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-  margin: 0;
-  font-size: var(--fs-xl);
-  line-height: 1.25;
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.025em;
-}
-.metrics small {
-  letter-spacing: normal;
-  font-weight: 400;
-  font-size: var(--fs-2xs);
-}
-.metrics div:first-child small { color: var(--admin-accent); }
-.metrics[aria-busy="true"] dd {
-  color: transparent;
-  background: linear-gradient(var(--color-bg-hover) 0 0) left top / 45% 52% no-repeat;
-}
 .filters { margin-bottom: var(--list-gap); }
 .popup button:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
 .sort { display: flex; gap: var(--space-1); flex-wrap: wrap; align-self: start; }
@@ -72,7 +30,7 @@
 .directory [data-column="guest_bookings"],
 .directory table tr > :not([data-group="Host space"]) + [data-group="Host space"] { border-inline-start: 1px solid var(--admin-border); }
 .directory table thead tr:first-child [data-group]:not([data-group=""]) { color: var(--color-text-secondary); font-weight: var(--fw-semibold); }
-.person, .rowTools { display: inline-flex; align-items: center; vertical-align: middle; }
+.person { display: inline-flex; align-items: center; vertical-align: middle; }
 .person { gap: 7px; color: var(--color-text-heading); }
 .person strong, .contact > span { display: block; max-width: 175px; overflow-wrap: anywhere; white-space: normal; line-height: 1.35; }
 .person strong { min-width: 84px; font-weight: var(--fw-semibold); }
@@ -138,8 +96,6 @@
 button.count { border: 0; background: transparent; color: var(--admin-accent); padding-inline: 5px; border-radius: var(--radius-sm); }
 button.count strong { text-decoration: underline dotted; text-underline-offset: 3px; }
 button.count:hover, button.count[aria-expanded="true"] { background: var(--admin-tint); box-shadow: inset 0 0 0 1px var(--admin-mint); }
-.rowTools { gap: 0; }
-.directory table tbody td:has(.rowTools) { white-space: nowrap; }
 .popup {
   position: fixed;
   z-index: 1200;
@@ -168,14 +124,8 @@ button.count:hover, button.count[aria-expanded="true"] { background: var(--admin
 .visit b { color: var(--admin-accent); }
 .visit small { font-size: var(--fs-xs); color: var(--color-text-muted); }
 .visit:hover, .visit:focus-visible { background: var(--admin-tint); border-radius: var(--radius-sm); text-decoration: none; }
-@media (max-width: 780px) {
-  .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--space-2); }
-  .metrics > div { padding: 6px 10px; }
-  .rowTools { display: none; }
-}
 @media (pointer: coarse), (max-width: 780px) {
   .sort button,
   .directory table thead th > button { min-height: var(--control-height); }
   .popup button { min-width: var(--control-height); min-height: var(--control-height); }
-  .rowTools { display: none; }
 }

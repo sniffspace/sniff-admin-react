@@ -125,7 +125,7 @@ export default function HostPayoutDetailPage() {
         actions={
           can('finance.payout') && d.to_pay.can_pay ? (
             <Button variant="primary" icon={<CircleCheck size={16} aria-hidden="true" />} onClick={() => setPaying(target)}>
-              {d.to_pay.to_pay_cents ? 'Mark as paid' : 'Settle the month'}
+              Mark as paid
             </Button>
           ) : undefined
         }
@@ -200,7 +200,7 @@ export default function HostPayoutDetailPage() {
                 <span>Paid</span>
                 <strong>{formatMoney(d.paid.amount_cents)}</strong>
                 <span>
-                  {d.paid.credit_rows + d.paid.debit_rows} row{d.paid.credit_rows + d.paid.debit_rows === 1 ? '' : 's'} settled
+                  {d.paid.credit_rows + d.paid.debit_rows} row{d.paid.credit_rows + d.paid.debit_rows === 1 ? '' : 's'} paid
                 </span>
               </div>
             </div>

@@ -47,7 +47,7 @@ export function PageHead({ title, subtitle, crumbs, actions, aside }: PageHeadPr
      where the title is not drawn it leads the breadcrumb, the only line there is. */
   const back = deeper ? (
     <button type="button" className={styles.back} onClick={goBack} aria-label="Back" title="Back">
-      <ArrowLeft size={16} aria-hidden="true" />
+      <ArrowLeft size={16} strokeWidth={2.5} aria-hidden="true" />
     </button>
   ) : null;
   return (

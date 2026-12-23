@@ -112,7 +112,7 @@ export function MarkPaidDialog({ target, onClose }: { target: PayoutTarget | nul
   const nothing = target.amountCents === 0;
   const referenceError = reference.trim().length > 50 ? 'The reference can be up to 50 characters.' : NO_ANGLE.test(reference) ? 'The reference can’t contain < or >.' : null;
   const noteError = note.trim().length > 500 ? 'The note can be up to 500 characters.' : NO_ANGLE.test(note) ? 'The note can’t contain < or >.' : null;
-  const confirmError = !done ? (nothing ? 'Tick the box to settle the month.' : 'Tick the box to confirm the money has been transferred.') : null;
+  const confirmError = !done ? (nothing ? 'Tick the box to mark the month as paid.' : 'Tick the box to confirm the money has been transferred.') : null;
   const codeError = access.revealed ? null : CODE_FIRST;
 
   const submit = async () => {
@@ -120,7 +120,7 @@ export function MarkPaidDialog({ target, onClose }: { target: PayoutTarget | nul
     if (referenceError || noteError || confirmError || codeError) return;
     try {
       const r = await save.mutateAsync(target);
-      toast.success(nothing ? `${target.label} settled for ${target.name}` : `${formatMoney(r.amount_cents)} paid to ${target.name}`, outcomeLines(r).join(' '));
+      toast.success(nothing ? `${target.label} marked as paid for ${target.name}` : `${formatMoney(r.amount_cents)} paid to ${target.name}`, outcomeLines(r).join(' '));
       refresh();
       onClose();
     } catch (error) {
@@ -133,8 +133,8 @@ export function MarkPaidDialog({ target, onClose }: { target: PayoutTarget | nul
     <Modal
       open
       size="lg"
-      title={nothing ? `Settle ${target.label} for ${target.name}` : `Mark ${formatMoney(target.amountCents)} as paid to ${target.name}`}
-      description={nothing ? 'The debits are as large as the credits: nothing is transferred, the month is settled.' : `${target.label}: transfer the money by bank first, then record it here.`}
+      title={nothing ? `Mark ${target.label} as paid for ${target.name}` : `Mark ${formatMoney(target.amountCents)} as paid to ${target.name}`}
+      description={nothing ? 'The debits are as large as the credits: nothing is transferred, the month is marked as paid.' : `${target.label}: transfer the money by bank first, then record it here.`}
       onClose={onClose}
       busy={save.isPending}
       footer={
@@ -143,7 +143,7 @@ export function MarkPaidDialog({ target, onClose }: { target: PayoutTarget | nul
             Not yet
           </Button>
           <Button variant="primary" onClick={() => void submit()} loading={save.isPending}>
-            {nothing ? 'Settle the month' : 'Mark as paid'}
+            Mark as paid
           </Button>
         </>
       }
@@ -175,7 +175,7 @@ export function MarkPaidDialog({ target, onClose }: { target: PayoutTarget | nul
         </Field>
         <label className={styles.checkRow}>
           <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} aria-invalid={tried && Boolean(confirmError)} />
-          <span>{nothing ? `Settle ${target.label} with nothing to transfer.` : `I have transferred ${formatMoney(target.amountCents)} to this account.`}</span>
+          <span>{nothing ? `Mark ${target.label} as paid with nothing to transfer.` : `I have transferred ${formatMoney(target.amountCents)} to this account.`}</span>
         </label>
         {tried && (confirmError || codeError) ? (
           <p className={fin.error} role="alert">

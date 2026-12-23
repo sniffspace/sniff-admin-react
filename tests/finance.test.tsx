@@ -291,7 +291,7 @@ describe('Host completed payments (owner, 3 Dec 2026)', () => {
     for (const c of asked) expect(c.path).toContain('state=paid');
     expect(screen.queryByRole('radiogroup', { name: 'Payout state' })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('4 hosts settled for September 2026: $414.00 in total.');
+    expect(screen.getByRole('status')).toHaveTextContent('4 hosts paid for September 2026: $414.00 in total.');
     await userEvent.click(screen.getByRole('button', { name: 'Actions for row 501' }));
     expect(screen.queryByRole('menuitem', { name: 'Mark as paid' })).toBeNull();
     expect(await screen.findByRole('menuitem', { name: 'View invoice' })).toBeInTheDocument();
@@ -305,16 +305,17 @@ describe('Host completed payments (owner, 3 Dec 2026)', () => {
     const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
     const expected: [string, string, string][] = [
       ["Sarah O'Brien", 'success', 'Paid'],
-      ['Tom Nguyen', 'neutral', 'Settled at $0.00'],
+      /* Owner, 23 Dec 2026: a month closed at $0.00 is "Paid" like any other; the amount column says $0.00. */
+      ['Tom Nguyen', 'success', 'Paid'],
       ['Ava Smith', 'warning', 'Invoice not generated'],
-      ['Liam Chen', 'danger', 'More to settle'],
+      ['Liam Chen', 'danger', 'More to pay'],
     ];
     for (const [name, tone, word] of expected) {
       expect(rowOf(name)).toHaveAttribute('data-row-tone', tone);
       expect(within(rowOf(name)).getByText(word)).toBeInTheDocument();
     }
     const key = screen.getByRole('note', { name: 'What the row colours mean' });
-    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Paid', 'Grey: Settled at $0.00', 'Amber: Invoice not generated', 'Red: More to settle']);
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Green: Paid', 'Amber: Invoice not generated', 'Red: More to pay']);
     /* Owner, 4 Dec 2026: the Invoice column says "Generated", and a dash when there is none. */
     const index = [...screen.getByRole('table').querySelectorAll('thead th')].findIndex((h) => h.textContent?.trim().startsWith('Invoice'));
     expect(index).toBeGreaterThan(-1);
@@ -326,7 +327,7 @@ describe('Host completed payments (owner, 3 Dec 2026)', () => {
     handler = (m, p) => (m === 'GET' && /^\/payouts\?/.test(p) ? ok(PAID_MONTHS) : undefined);
     mount('/finance/payouts/completed?month=9&year=2026');
     await screen.findByText("Sarah O'Brien");
-    const sortOf: [string, string][] = [['Host', 'name'], ['Spaces', 'spaces'], ['Credits', 'credits_cents'], ['Debits', 'debits_cents'], ['Settled', 'amount_cents'], ['Paid on', 'paid_at'], ['Status', 'status'], ['Invoice', 'invoice']];
+    const sortOf: [string, string][] = [['Host', 'name'], ['Spaces', 'spaces'], ['Credits', 'credits_cents'], ['Debits', 'debits_cents'], ['Paid', 'amount_cents'], ['Paid on', 'paid_at'], ['Status', 'status'], ['Invoice', 'invoice']];
     for (const [name, key] of sortOf) {
       await userEvent.click(screen.getByRole('button', { name }));
       await waitFor(() => expect(calls.some((c) => c.path.startsWith('/payouts?') && c.path.includes(`sort=${key}`))).toBe(true));
