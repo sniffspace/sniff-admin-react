@@ -31,6 +31,24 @@ it('shows the original booking price beside the outstanding adjustments, then re
   expect(save).not.toHaveBeenCalled();
 });
 
+it('shows the actual profit under the popup’s price summary when the quote carries it, as the booking page does', async () => {
+  /* Owner, 23 Dec 2026: the refund popup's price summary stopped at the fees and showed no actual profit. */
+  vi.spyOn(bookingsApi, 'refundQuote').mockResolvedValue({ bookings: [{
+    id: 17, code: '50017', total_cents: 2100, fee_cents: 100,
+    price_summary: { rows: [{ label: 'Tilly', cents: 2000, included: false }], discount: null, subtotal_cents: null,
+      total_cents: 2100, host_earnings_cents: 1600,
+      platform_fees: { commission_cents: 400, commission_percent: 20, guest_fee_cents: 100, total_cents: 500 },
+      profit: { state: 'synced', provider_fee_cents: 71, profit_cents: 429 } },
+    guest: { amount: 1300, posted_cents: 700, recorded: false, balance: 700, description: 'Guest refund' },
+    host: { amount: 1600, posted_cents: 0, recorded: false, balance: 2000, description: 'Host debit' },
+  }] });
+  render(<QueryClientProvider client={new QueryClient()}><RefundBookingDialog open bookingId={17} code="50017" onClose={vi.fn()} onDebit={vi.fn()} /></QueryClientProvider>);
+  const modal = within(await screen.findByRole('dialog'));
+  const summary = within((await modal.findByRole('heading', { name: 'Price Summary' })).closest('details')!);
+  expect(summary.getByText('Payment provider charges').closest('div')).toHaveTextContent('− $0.71');
+  expect(summary.getByText('Actual profit').closest('div')).toHaveTextContent('$4.29');
+});
+
 it('a gift card booking: the card’s share is its own line, goes back onto the card, and cannot be more than is left', async () => {
   vi.spyOn(bookingsApi, 'refundQuote').mockResolvedValue({ bookings: [{
     id: 10, code: '50010', total_cents: 7600, fee_cents: 100,

@@ -91,7 +91,7 @@ export default function SpaceAlertFormPage() {
   return <>
     <PageHead title={edit ? 'Edit space alert' : 'Add space alert'} subtitle="The saved postcode and radius control future space matches." crumbs={[{ label: 'Marketing' }, { label: 'Space alerts', to: '/marketing/space-alerts' }, { label: edit ? `#${id}` : 'New' }]} />
     <IdentityAccessBar />
-    <form ref={formRef} onSubmit={save} className={styles.formLayout}>
+    <form ref={formRef} onSubmit={save} noValidate className={styles.formLayout}>
       <div className={styles.stack}>
         <Card title="Customer" description="Choose the customer who owns this alert.">
           {edit ? <p><Link to={`/customers/${form.user_id}`}>{record.data?.owner_name} (#{form.user_id})</Link></p> : <AsyncCheckboxPicker kind="customers" label="Select customer" single source="space-alert-owner" fetchOptions={alertApi.ownerOptions} selected={form.user_id ? [form.user_id] : []} onChange={(ids) => set('user_id', ids.at(-1) || 0)} disabled={busy} error={errors.user_id} />}

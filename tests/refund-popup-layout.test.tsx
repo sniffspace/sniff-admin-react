@@ -36,7 +36,8 @@ async function openPopup(quote: RefundQuote) {
   vi.spyOn(bookingsApi, 'refundQuote').mockResolvedValue(quote);
   render(<QueryClientProvider client={new QueryClient()}><RefundBookingDialog open bookingId={100} code="500100" onClose={vi.fn()} onDebit={vi.fn()} /></QueryClientProvider>);
   const modal = within(await screen.findByRole('dialog'));
-  await modal.findByRole('group', { name: 'Guest wallet' });
+  /* A quote with linked bookings shows one guest wallet for each. */
+  await modal.findAllByRole('group', { name: 'Guest wallet' });
   return modal;
 }
 
@@ -53,18 +54,57 @@ function screenWidth(width: number) {
 }
 
 describe('Refund popup: the wallets come first', () => {
-  it('what is left to record, then the guest wallet and the host earnings, all come before the price summary', async () => {
-    const modal = await openPopup(quoteWith({ amount: 1800, share_cents: 1800, held_cents: 1800 }));
-    const left = modal.getByText('Remaining guest refund');
+  it('what is left to record leads its own box: the guest refund in the guest wallet, the host debit in the host earnings, above the notes', async () => {
+    /* Owner, 23 Dec 2026: the two figures stood in a strip of their own, away from the wallet each belongs to. */
+    const modal = await openPopup(quoteWith({ amount: 0, share_cents: 1800, held_cents: 0 }));
     const guest = modal.getByRole('group', { name: 'Guest wallet' });
     const host = modal.getByRole('group', { name: 'Host earnings' });
     const prices = modal.getByRole('heading', { name: 'Price Summary' });
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(left, guest)).toBe(true);
+    const guestLeft = within(guest).getByText('Remaining guest refund');
+    const hostLeft = within(host).getByText('Remaining host debit');
+    expect(guestLeft.nextElementSibling).toHaveTextContent('$22.50');
+    expect(hostLeft.nextElementSibling).toHaveTextContent('$0.00');
+    expect(within(guest).queryByText('Remaining host debit')).toBeNull();
+    expect(within(host).queryByText('Remaining guest refund')).toBeNull();
+    expect(before(guestLeft, within(guest).getByText('Current balance'))).toBe(true);
+    expect(before(hostLeft, within(host).getByText('Current balance'))).toBe(true);
+    expect(before(hostLeft, within(host).getByText(/^No debit is suggested/))).toBe(true);
     expect(before(guest, host)).toBe(true);
     expect(before(host, prices)).toBe(true);
-    expect(modal.getByText('Remaining guest refund').nextElementSibling).toHaveTextContent('$22.50');
-    expect(modal.getByText('Remaining host debit').nextElementSibling).toHaveTextContent('$18.00');
+  });
+
+  it('a gift card’s remaining share leads the gift card box', async () => {
+    const quote = quoteWith({ amount: 1800, share_cents: 1800, held_cents: 1800 });
+    quote.bookings[0]!.gift_card = { id: 8, share_cents: 2500, restored_cents: 0, used_cents: 2500, amount: 2500, missing: false };
+    const modal = await openPopup(quote);
+    const card = within(modal.getByRole('group', { name: 'Gift card' }));
+    const left = card.getByText('Remaining gift card share');
+    expect(left.nextElementSibling).toHaveTextContent('$25.00');
+    expect(Boolean(left.compareDocumentPosition(card.getByText('Paid by this card')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it('the reason sits under the two wallets, in their column, before the price summary', async () => {
+    /* Owner, 23 Dec 2026: the reason stood alone under the whole popup and left a gap beside the price summary. */
+    const modal = await openPopup(quoteWith({ amount: 1800, share_cents: 1800, held_cents: 1800 }));
+    const host = modal.getByRole('group', { name: 'Host earnings' });
+    const reason = modal.getByLabelText(/Reason/);
+    const prices = modal.getByRole('heading', { name: 'Price Summary' });
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(host, reason)).toBe(true);
+    expect(before(reason, prices)).toBe(true);
+    expect(host.parentElement!.parentElement!.contains(reason)).toBe(true);
+  });
+
+  it('with linked bookings the one reason follows every booking, in the wallets column', async () => {
+    const quote = quoteWith({ amount: 1800, share_cents: 1800, held_cents: 1800 });
+    quote.bookings.push({ ...quote.bookings[0]!, id: 101, code: '500100B' });
+    const modal = await openPopup(quote);
+    const reasons = modal.getAllByLabelText(/Reason/);
+    expect(reasons).toHaveLength(1);
+    const summaries = modal.getAllByRole('heading', { name: 'Price Summary' });
+    expect(summaries).toHaveLength(2);
+    expect(Boolean(summaries[1]!.compareDocumentPosition(reasons[0]!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('on a wide screen the price summary is open beside the wallets', async () => {

@@ -84,7 +84,7 @@
   gap: var(--space-2);
 }
 .skeletonHeading > div { display: grid; gap: var(--space-2); min-width: 0; flex: 1 1 16rem; }
-.skeletonHeading .skeletonAction { width: 7.5rem; height: 40px; border-radius: var(--radius-sm); }
+.skeletonHeading .skeletonAction { width: 7.5rem; height: 32px; border-radius: var(--radius-sm); }
 .skeletonHeading .skeletonSubtitle:first-child { width: min(10rem, 42%); }
 .skeletonTitle {
   width: min(320px, 60%);

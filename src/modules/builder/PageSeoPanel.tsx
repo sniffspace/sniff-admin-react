@@ -123,6 +123,7 @@ export function PageSeoPanel({ open, close, pageKey, builder = false, canSave, s
         )}
         {current && (
           <form
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               if (canSave && !save.isPending) save.mutate(current);

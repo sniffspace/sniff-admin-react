@@ -1,5 +1,5 @@
 import { BuilderLoading } from '../builder/BuilderLoading';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/lib/http';
 import { Button, inputClassName } from '@/components/ui';
@@ -15,6 +15,20 @@ interface Faq {
   token: string;
 }
 const source = '/pages/home/faqs';
+
+/**
+ * Finds what is wrong with a question before it is sent; the server refuses the same things.
+ *
+ * @param row - The question as it stands on the form.
+ * @returns One message per field at fault; empty when the question can be saved.
+ */
+function faqProblems(row: Faq): { question?: string; answer?: string } {
+  const check = (value: string, what: string) =>
+    !value.trim() ? `Please enter the ${what}.` : /[<>]/.test(value) ? `Enter the ${what} without angle brackets.` : undefined;
+  const question = check(row.question, 'question');
+  const answer = check(row.answer, 'answer');
+  return { ...(question ? { question } : {}), ...(answer ? { answer } : {}) };
+}
 
 /** Opens a homepage FAQ at its database record, including questions that have been hidden. */
 export function HomeFaqPopup({
@@ -32,6 +46,9 @@ export function HomeFaqPopup({
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Faq>();
   const [message, setMessage] = useState('');
+  /* Each validation message stands under its own field, never the browser's own bubble (owner, 23 Dec 2026). */
+  const [problems, setProblems] = useState<{ question?: string; answer?: string }>({});
+  const fieldId = useId();
   const list = useQuery({
     queryKey: ['home-faqs', group, page],
     queryFn: ({ signal }) => http.get<{ rows: Faq[]; more: boolean }>(source, { params: { group, page }, signal }),
@@ -110,6 +127,7 @@ export function HomeFaqPopup({
                 setDraft(undefined);
                 setChosen(undefined);
                 setMessage('');
+                setProblems({});
               }}
             >
               Back to questions
@@ -118,9 +136,16 @@ export function HomeFaqPopup({
             {faq.isError && <Button onClick={() => void faq.refetch()}>Retry loading question</Button>}
             {current && (
               <form
+                noValidate
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!save.isPending) save.mutate(current);
+                  if (save.isPending) return;
+                  const found = faqProblems(current);
+                  setProblems(found);
+                  if (found.question || found.answer) {
+                    const form = event.currentTarget;
+                    window.requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+                  } else save.mutate(current);
                 }}
               >
                 <fieldset disabled={save.isPending}>
@@ -130,10 +155,20 @@ export function HomeFaqPopup({
                       className={inputClassName}
                       required
                       maxLength={255}
+                      aria-invalid={problems.question ? true : undefined}
+                      aria-describedby={problems.question ? fieldId + '-question' : undefined}
                       value={current.question}
-                      onChange={(e) => setDraft({ ...current, question: e.target.value })}
+                      onChange={(e) => {
+                        setDraft({ ...current, question: e.target.value });
+                        setProblems((old) => ({ ...old, question: undefined }));
+                      }}
                     />
                   </label>
+                  {problems.question && (
+                    <p id={fieldId + '-question'} className={styles.problem} role="alert">
+                      {problems.question}
+                    </p>
+                  )}
                   <label className={styles.field}>
                     Answer
                     <textarea
@@ -141,10 +176,20 @@ export function HomeFaqPopup({
                       required
                       maxLength={10000}
                       rows={5}
+                      aria-invalid={problems.answer ? true : undefined}
+                      aria-describedby={problems.answer ? fieldId + '-answer' : undefined}
                       value={current.answer}
-                      onChange={(e) => setDraft({ ...current, answer: e.target.value })}
+                      onChange={(e) => {
+                        setDraft({ ...current, answer: e.target.value });
+                        setProblems((old) => ({ ...old, answer: undefined }));
+                      }}
                     />
                   </label>
+                  {problems.answer && (
+                    <p id={fieldId + '-answer'} className={styles.problem} role="alert">
+                      {problems.answer}
+                    </p>
+                  )}
                   <label>
                     <input
                       type="checkbox"

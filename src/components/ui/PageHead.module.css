@@ -30,7 +30,7 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
-  margin-bottom: 2px;
+  margin-bottom: var(--space-1);
 }
 .textInline .trail { margin-bottom: 0; }
 /* Back: a round arrow that leads the page title (or the breadcrumb, where the title is not drawn).
@@ -75,11 +75,16 @@
   color: var(--color-text-muted);
 }
 .actions :is(a, button) { min-height: var(--control-height); }
-/* Beside a one-line trail the page's buttons are as low as the pill in the top bar, so the heading is one short row
-   and nothing above the list is taller than it needs to be (owner, 22 Dec 2026). A finger keeps the full height. */
+/* Beside the heading the page's buttons are as low as the Back arrow and the pill in the top bar, on a list and on
+   a view or edit page alike (owner, 22 and 23 Dec 2026: one size everywhere). A finger keeps the full height. */
 @media (pointer: fine) and (min-width: 701px) {
-  .textInline ~ .actions { gap: var(--space-2); }
-  .textInline ~ .actions :is(a, button) {
+  /* The heading row is as tall as a button on every page, with or without one beside the breadcrumb, so the
+     space under the breadcrumb is the same on every screen (owner, 23 Dec 2026). */
+  .head { min-height: 32px; }
+  /* Under a breadcrumb line the buttons stand on the title's line, level with the Back arrow. */
+  .text:not(.textInline) ~ .actions { align-self: flex-end; }
+  .actions { gap: var(--space-2); }
+  .actions :is(a, button) {
     min-height: 32px;
     padding-block: 0;
     padding-inline: var(--space-3);

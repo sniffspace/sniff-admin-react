@@ -123,7 +123,7 @@ export default function DashboardPage() {
         busy={summary.isFetching || income.isFetching}
         filtersOpen={filtersOpen} toggleFilters={() => setFiltersOpen(open => !open)}
       />
-      {filtersOpen && <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="Dashboard filters">
+      {filtersOpen && <form noValidate className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="Dashboard filters">
         <div className={styles.filterFields}>
         <label className={styles.filter}>
           <span id="dashboard-period-label">Period</span>

@@ -138,7 +138,7 @@ export interface CustomerPriceSummary {
   host_earnings_cents: number;
   platform_fees: {commission_percent:number;commission_cents:number;guest_fee_cents:number;total_cents:number};
   /**
-   * The actual profit, sent only with the booking's own page: SniffSpace's fees less what the payment provider
+   * The actual profit, sent with the booking's own page and the refund popup's quote: SniffSpace's fees less what the payment provider
    * charged. `none` = no card or PayPal payment; `pending` = the fee is not synced yet; `unavailable` = this
    * database has no payment-fee fields. The two amounts are null until the fee is known.
    */

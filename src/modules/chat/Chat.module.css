@@ -2,7 +2,7 @@
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 .hint { color: var(--color-text-muted); font-size: var(--fs-sm); }
-.layout { display: grid; gap: 20px; margin-top: 20px; align-items: start; }
+.layout { display: grid; gap: var(--space-4); align-items: start; }
 .facts { display: grid; gap: 12px; margin: 0; }
 .facts div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
 .facts dt { color: var(--color-text-muted); }

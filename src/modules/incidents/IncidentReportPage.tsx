@@ -62,7 +62,7 @@ function StatusEditor({ id, previous, editable }: { id: number; previous: Incide
   const conflict = mutation.error instanceof ApiError && mutation.error.status === 409;
   return <Card title="Staff follow-up" aria-label="Staff follow-up" data-cue-clear="">
     <p className={styles.help}>{nextSteps[previous]}</p>
-    {editable && <form className={styles.statusForm} onSubmit={async e => {
+    {editable && <form noValidate className={styles.statusForm} onSubmit={async e => {
       e.preventDefault();
       if (saving.current) return;
       saving.current = true;

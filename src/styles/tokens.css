@@ -163,7 +163,9 @@
   --space-7: 32px;
   --space-8: 40px;
   --space-9: 48px;
-  --control-height: 40px;
+  /* One height for every button, input, select, pill and tab on a desktop (owner, 23 Dec 2026: the buttons were
+     too big and not the same height). A finger still gets 44 px, further down. */
+  --control-height: 36px;
   /* The space between the blocks above a list (page heading, access strip, tabs, figures, filters).
      Kept small so the list itself starts high on the screen (client request, 22 Dec 2026). */
   --list-gap: var(--space-3);

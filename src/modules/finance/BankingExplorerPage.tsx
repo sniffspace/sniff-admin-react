@@ -26,9 +26,11 @@ export default function BankingExplorerPage() {
   const navigate = useNavigate();
   const [entered, setEntered] = useState(bookingId || '');
   const [checkProvider, setCheckProvider] = useState(false);
+  /* What is wrong with the row ID that was typed, shown under the field (owner, 23 Dec 2026). */
+  const [searchError, setSearchError] = useState('');
   const validId = Boolean(bookingId && /^[1-9]\d{0,9}$/.test(bookingId) && Number(bookingId) <= 2147483647);
   useEffect(() => { document.title = 'SniffBank banking explorer · SniffSpace Admin'; }, []);
-  useEffect(() => { setEntered(bookingId || ''); setCheckProvider(false); }, [bookingId]);
+  useEffect(() => { setEntered(bookingId || ''); setCheckProvider(false); setSearchError(''); }, [bookingId]);
   const trace = useQuery({
     queryKey: ['finance', 'banking', bookingId, checkProvider],
     queryFn: ({ signal }) => financeApi.bankingTrace(Number(bookingId), checkProvider, signal),
@@ -39,10 +41,17 @@ export default function BankingExplorerPage() {
   return <>
     <PageHead title="SniffBank banking explorer" subtitle="Trace stored booking amounts, wallet and host movements, and available provider fee evidence." crumbs={[{ label: 'Finance' }, { label: 'SniffBank banking explorer' }]} />
     <Card title="Find a booking">
-      <form className={styles.search} onSubmit={(event) => { event.preventDefault(); const id = Number(entered); if (/^[1-9]\d{0,9}$/.test(entered) && id <= 2147483647) navigate(`/finance/banking/${id}`); }}>
+      <form className={styles.search} noValidate onSubmit={(event) => {
+        event.preventDefault();
+        /* The button is always enabled: a wrong or empty row ID is explained under the field, never met with a dead button. */
+        const problem = !entered ? 'Please enter a booking row ID.' : !/^[1-9]\d{0,9}$/.test(entered) || Number(entered) > 2147483647 ? 'Enter a booking row ID from 1 to 2147483647.' : '';
+        setSearchError(problem);
+        if (problem) document.getElementById('banking-booking-id')?.focus(); else navigate(`/finance/banking/${Number(entered)}`);
+      }}>
         <label htmlFor="banking-booking-id">Booking row ID</label>
-        <input id="banking-booking-id" inputMode="numeric" pattern="[0-9]*" maxLength={10} value={entered} onChange={(event) => setEntered(event.target.value.replace(/\D/g, '').slice(0, 10))} />
-        <Button type="submit" disabled={!/^[1-9]\d{0,9}$/.test(entered) || Number(entered) > 2147483647}>Trace booking</Button>
+        <input id="banking-booking-id" inputMode="numeric" pattern="[0-9]*" maxLength={10} aria-invalid={searchError ? true : undefined} aria-describedby={searchError ? 'banking-booking-id-error' : undefined} value={entered} onChange={(event) => { setEntered(event.target.value.replace(/\D/g, '').slice(0, 10)); setSearchError(''); }} />
+        <Button type="submit">Trace booking</Button>
+        {searchError ? <p id="banking-booking-id-error" className={styles.searchError} role="alert">{searchError}</p> : null}
       </form>
       <p className={styles.muted}>Use the booking row ID from the Bookings page. Provider data is requested only when you choose Check provider.</p>
     </Card>

@@ -1,5 +1,7 @@
 .search { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-3); }
 .search label { display: block; width: 100%; font-weight: var(--fw-medium); }
+/* The message takes its own line under the field and the button. */
+.searchError { width: 100%; margin: 0; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--badge-text-danger); }
 .search input { min-height: var(--control-height); min-width: 12rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--admin-control-edge); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); }
 .sections { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
 .muted { color: var(--color-text-muted); }

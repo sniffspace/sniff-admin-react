@@ -2,14 +2,14 @@
 .filters { margin-bottom: var(--list-gap); }
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
-.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--space-4); align-items: start; }
 /* The form fills the page beside the sidebar (owner, 30 Nov 2026: it sat in the left half of a wide
    screen); its cards sit two across when there is room and one across on a narrow screen. */
 .formLayout { display: flex; flex-direction: column; gap: var(--space-4); }
 .formLayout .stack { gap: var(--space-5); }
 .saveBar { composes: bar from '../../components/ui/FormBar.module.css'; }
 
-.stack { display: grid; gap: 20px; min-width: 0; }
+.stack { display: grid; gap: var(--space-4); min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .error { color: var(--badge-text-danger); font-size: var(--fs-sm); }
@@ -45,7 +45,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin: var(--space-4) 0 0;
+  margin: 0;
   padding: var(--space-4);
   border: 1px solid var(--color-warning-200);
   border-left: 4px solid var(--color-warning-600);

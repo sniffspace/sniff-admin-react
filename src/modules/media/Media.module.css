@@ -198,7 +198,7 @@
 .fileChoose {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--control-height);
   padding: 0 var(--space-4);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
@@ -250,7 +250,7 @@
   font-size: var(--fs-xs);
 }
 .notice {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--list-gap);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-warning-200);
   border-left: 4px solid var(--color-warning-600);

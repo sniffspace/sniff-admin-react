@@ -42,7 +42,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin: var(--space-4) 0 0;
+  margin: 0;
   padding: var(--space-4);
   border: 1px solid var(--color-warning-200);
   border-left: 4px solid var(--color-warning-600);

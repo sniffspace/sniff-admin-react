@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -65,6 +65,20 @@ describe('Add coupon', () => {
     expect(screen.getByText('Please select a start date.')).toBeInTheDocument();
     expect(screen.getByText('Please select an end date.')).toBeInTheDocument();
     await waitFor(() => expect(code).toHaveFocus());
+    expect(writes()).toEqual([]);
+  });
+
+  it('refuses a use limit that is negative or not a whole number under that field (the browser no longer checks it)', async () => {
+    const user = open('/marketing/coupons/new', <CouponFormPage />);
+    const total = await screen.findByLabelText(/Total use limit/);
+    const each = screen.getByLabelText(/Uses per customer/);
+    /* A pasted value: the keyboard alone cannot put a minus sign into this number box. */
+    fireEvent.change(total, { target: { value: '-3' } });
+    fireEvent.change(each, { target: { value: '1.5' } });
+    await user.click(screen.getByRole('button', { name: 'Save coupon' }));
+    expect(total).toHaveAttribute('aria-invalid', 'true');
+    expect(total).toHaveAccessibleDescription(expect.stringContaining('Enter the total uses as a whole number, 0 or more.'));
+    expect(each).toHaveAccessibleDescription(expect.stringContaining('Enter the uses per customer as a whole number, 0 or more.'));
     expect(writes()).toEqual([]);
   });
 

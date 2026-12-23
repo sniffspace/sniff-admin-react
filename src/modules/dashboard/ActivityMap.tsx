@@ -131,7 +131,7 @@ function MapWorkspace({ filters, revealed }: { filters: SummaryQuery; revealed: 
         </GoogleActivityMap>
         <aside className={styles.venueList} aria-label="Map records"><h3 ref={listHeading} tabIndex={-1}>
           {selected ? 'At this pin' : selection.unlocated ? 'Without coordinates' : 'Spaces'}</h3>
-          <form className={styles.recordSearch} role="search" aria-label="Search map records" onSubmit={e => {
+          <form noValidate className={styles.recordSearch} role="search" aria-label="Search map records" onSubmit={e => {
             e.preventDefault(); setPickedRow(undefined); setSelection(old => ({ ...old, search: typed.trim() || undefined, page: 1 }));
           }}><input aria-label="Search records" type="search" placeholder="Search records" maxLength={100} value={typed} onChange={e => setTyped(e.target.value)} />
             <button type="submit" aria-label="Search records"><Search size={17} /></button></form>

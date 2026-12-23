@@ -17,10 +17,10 @@ import { AsyncCheckboxPicker } from './AsyncCheckboxPicker';
 import styles from './Coupons.module.css';
 
 /* A validation message sits under its own field, every problem at once (owner, 3 Dec 2026). */
-type CouponErrors = Partial<Record<'coupon' | 'discount' | 'start_date' | 'end_date' | 'users' | 'spaces', string>>;
-const SHOWN: readonly string[] = ['coupon', 'discount', 'start_date', 'end_date', 'users', 'spaces'];
+type CouponErrors = Partial<Record<'coupon' | 'discount' | 'start_date' | 'end_date' | 'no_of_coupen_use' | 'no_of_coupen_use_user' | 'users' | 'spaces', string>>;
+const SHOWN: readonly string[] = ['coupon', 'discount', 'start_date', 'end_date', 'no_of_coupen_use', 'no_of_coupen_use_user', 'users', 'spaces'];
 /* Changing one of these form values clears the message of the field named beside it. */
-const CLEARS: Partial<Record<keyof CouponForm, keyof CouponErrors>> = { coupon: 'coupon', discount: 'discount', coupen_type: 'discount', start_date: 'start_date', end_date: 'end_date', users: 'users', allUser: 'users', spaces: 'spaces', allSpace: 'spaces' };
+const CLEARS: Partial<Record<keyof CouponForm, keyof CouponErrors>> = { coupon: 'coupon', discount: 'discount', coupen_type: 'discount', start_date: 'start_date', end_date: 'end_date', no_of_coupen_use: 'no_of_coupen_use', no_of_coupen_use_user: 'no_of_coupen_use_user', users: 'users', allUser: 'users', spaces: 'spaces', allSpace: 'spaces' };
 
 /**
  * Finds every problem in a coupon before it is sent.
@@ -35,6 +35,10 @@ function problemsOf(form: CouponForm): CouponErrors {
   if (!form.start_date) problems.start_date = 'Please select a start date.';
   if (!form.end_date) problems.end_date = 'Please select an end date.';
   else if (form.start_date && form.end_date < form.start_date) problems.end_date = 'The end date cannot be before the start date.';
+  /* The browser used to refuse these two; the form checks them itself now, in the server's own words. */
+  const whole = (value: number) => Number.isInteger(value) && value >= 0 && value <= 2147483647;
+  if (!whole(form.no_of_coupen_use)) problems.no_of_coupen_use = 'Enter the total uses as a whole number, 0 or more.';
+  if (!whole(form.no_of_coupen_use_user)) problems.no_of_coupen_use_user = 'Enter the uses per customer as a whole number, 0 or more.';
   if (form.allUser === 0 && !form.users.length) problems.users = 'Select at least one customer.';
   if (form.allSpace === 0 && !form.spaces.length) problems.spaces = 'Select at least one space.';
   return problems;
@@ -106,7 +110,7 @@ export default function CouponFormPage() {
   return <>
     <PageHead title={edit ? 'Edit coupon' : 'Add coupon'} subtitle="These rules are checked when a guest enters the code for a booking." crumbs={[{ label: 'Marketing' }, { label: 'Coupons', to: '/marketing/coupons' }, { label: edit ? `#${id}` : 'New' }]} />
     <IdentityAccessBar />
-    <form ref={formRef} onSubmit={save} className={styles.formLayout}>
+    <form ref={formRef} onSubmit={save} noValidate className={styles.formLayout}>
       <div className={styles.stack}>
         <Card title="Coupon value"><div className={styles.grid}>
           <Field label="Coupon code" required error={errors.coupon} hint={`${form.coupon.length} of 50 characters${access.revealed ? '' : ' · hidden until access code'}`}>{({ id: fieldId, describedBy, invalid }) => <input id={fieldId} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClassName} type={access.revealed ? 'text' : 'password'} maxLength={50} value={form.coupon} onChange={(e) => set('coupon', e.target.value)} autoComplete="off" />}</Field>
@@ -117,8 +121,8 @@ export default function CouponFormPage() {
         <Card title="Booking dates and limits" description="The customer app checks these dates against the booking date."><div className={styles.grid}>
           <GiftCardDateField label="Start date" value={form.start_date} onChange={(value) => set('start_date', value)} error={errors.start_date} required />
           <GiftCardDateField label="End date" value={form.end_date} min={form.start_date || undefined} onChange={(value) => set('end_date', value)} error={errors.end_date} required />
-          <Field label="Total use limit" hint="0 means unlimited.">{({ id: fieldId }) => <input id={fieldId} className={inputClassName} type="number" min={0} max={2147483647} step={1} value={form.no_of_coupen_use} onChange={(e) => set('no_of_coupen_use', Number(e.target.value))} />}</Field>
-          <Field label="Uses per customer" hint="0 means unlimited.">{({ id: fieldId }) => <input id={fieldId} className={inputClassName} type="number" min={0} max={2147483647} step={1} value={form.no_of_coupen_use_user} onChange={(e) => set('no_of_coupen_use_user', Number(e.target.value))} />}</Field>
+          <Field label="Total use limit" hint="0 means unlimited." error={errors.no_of_coupen_use}>{({ id: fieldId, describedBy, invalid }) => <input id={fieldId} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClassName} type="number" min={0} max={2147483647} step={1} value={form.no_of_coupen_use} onChange={(e) => set('no_of_coupen_use', Number(e.target.value))} />}</Field>
+          <Field label="Uses per customer" hint="0 means unlimited." error={errors.no_of_coupen_use_user}>{({ id: fieldId, describedBy, invalid }) => <input id={fieldId} aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClassName} type="number" min={0} max={2147483647} step={1} value={form.no_of_coupen_use_user} onChange={(e) => set('no_of_coupen_use_user', Number(e.target.value))} />}</Field>
         </div></Card>
         <Card title="Eligible customers"><Field label="Customer scope">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.allUser} onChange={(e) => set('allUser', Number(e.target.value) as 0 | 1)}><option value={1}>All customers</option><option value={0}>Selected customers</option></select>}</Field>
           {form.allUser === 0 ? <><p className={styles.hint}>Search works while real details are hidden.</p><AsyncCheckboxPicker kind="customers" label="Select customers" selected={form.users} onChange={(ids) => set('users', ids)} disabled={busy} error={errors.users} /></> : null}
