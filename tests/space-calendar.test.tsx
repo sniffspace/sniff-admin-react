@@ -96,6 +96,8 @@ function mount(permissions: Permission[] = ['spaces.view', 'spaces.calendar']) {
   );
 }
 const puts = () => calls.filter((c) => c.method === 'PUT');
+/** The "Block a date" form of the editor. */
+const blockForm = () => within(screen.getByRole('group', { name: 'Block a date' }));
 /** The review popup, read as [field, before, after] per change. */
 const reviewed = () =>
   within(screen.getByRole('dialog', { name: 'Review changes' }))
@@ -136,9 +138,9 @@ describe('Space calendar', () => {
     await userEvent.click(firstDay);
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Repeat every week/ }));
+    /* Adding a block opens the review at once: no second trip to Save calendar (owner, 23 Dec 2026). */
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
-    expect(screen.getByText('New')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     const body = puts()[0]!.body as { working_hours: { start_time: Record<string, string[]>; end_time: Record<string, string[]> }; special_working_hours: unknown[]; remove_live_block_dates?: string[]; first_available_date: string };
@@ -229,12 +231,11 @@ describe('Space calendar', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /^20\/11\/2026$/ })[0]!);
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
     expect(reviewed()).toEqual([['Blocked date added', 'Empty', '20/11/2026 · whole day']]);
     await userEvent.click(screen.getByRole('button', { name: 'Revert Blocked date added' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByText('New')).toBeNull();
-    /* The review stays closed while the next change is made; only Save calendar opens it. */
+    expect(screen.queryByText('Not saved yet')).toBeNull();
+    /* The review stays closed while the next change is made; only Add block and Save calendar open it. */
     await userEvent.click(screen.getByRole('checkbox', { name: 'Sunday' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(puts()).toHaveLength(0);
@@ -269,7 +270,186 @@ describe('Space calendar', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Time slots for Tuesday cannot overlap.');
     expect(puts()).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose the date (or dates) to block.');
+    /* Each message stands where its mistake is: Tuesday's at Tuesday, the block's under the block form. */
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Time slots for Tuesday cannot overlap.', 'Choose the date (or dates) to block.']);
+    expect(within(screen.getByText('Tuesday').closest('li')!).getByRole('alert')).toHaveTextContent('Time slots for Tuesday cannot overlap.');
+    expect(blockForm().getByRole('alert')).toHaveTextContent('Choose the date (or dates) to block.');
+  });
+
+  describe('adding a block is one flow (owner, 23 Dec 2026)', () => {
+    /** Pins "today" to November 2026, so the date picker opens on a month the test can pick from. */
+    const november = () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-15T01:00:00Z'));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    };
+    /**
+     * Chooses one day in the block form's date picker.
+     *
+     * @param day - The day as the picker names it, such as "20/11/2026".
+     */
+    const pick = async (day: string) => {
+      await userEvent.click(screen.getByRole('button', { name: 'Date or dates' }));
+      await userEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${day}$`) })[0]!);
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    };
+
+    it('the review opens as soon as the block is added, and Save changes there finishes it', async () => {
+      november();
+      handler = (m) => (m === 'PUT' ? ok({ created: false }) : undefined);
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(reviewed()).toEqual([['Blocked date added', 'Empty', '20/11/2026 · whole day']]);
+      expect(puts()).toHaveLength(0);
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      expect(await screen.findByText('Calendar saved')).toBeInTheDocument();
+    });
+
+    it('a block left for later says "Not saved yet", and the save bar counts what is unsaved', async () => {
+      november();
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      expect(screen.getByText('Saving changes what guests can book straight away.')).toBeInTheDocument();
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+      expect(screen.getByText(/^1 unsaved change\b/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Sunday' }));
+      expect(screen.getByText(/^2 unsaved changes\b/)).toBeInTheDocument();
+      expect(puts()).toHaveLength(0);
+    });
+
+    it('listing a block shows no success message: nothing has been saved yet', async () => {
+      november();
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+      /* The list with the new block has been asked for and answered... */
+      expect(await screen.findByText('Not saved yet')).toBeInTheDocument();
+      expect(calls.some((c) => c.method === 'POST' && c.path.includes('/calendar/blocks/preview'))).toBe(true);
+      /* ...and that answer is a list, not a save: no toast may claim otherwise. The request layer
+         shows its own success message 600 ms after a write nobody else reported. */
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    });
+
+    it('a first calendar has nothing to compare: the block is only listed, and the bar counts it', async () => {
+      november();
+      const none = { ...CAL, has_row: false, blocks: [], first_available_date: null, working_hours: { start_time: {}, end_time: {} } };
+      handler = (_m, p) => (p === '/spaces/511/calendar' ? ok(none) : undefined);
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+      expect(screen.getByText(/^1 unsaved change\b/)).toBeInTheDocument();
+    });
+
+    it('the block form explains its own mistakes under the form, at the control at fault', async () => {
+      november();
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('radio', { name: 'Some hours' }));
+      await userEvent.selectOptions(screen.getByLabelText('Blocked to'), '8:00 AM');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(blockForm().getByRole('alert')).toHaveTextContent('The blocked hours must end after they start.');
+      expect(screen.getByLabelText('Blocked to')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText('Blocked to')).toHaveFocus();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText('Not saved yet')).toBeNull();
+      /* Changing the field takes the message away. */
+      await userEvent.selectOptions(screen.getByLabelText('Blocked to'), '5:00 PM');
+      expect(blockForm().queryByRole('alert')).toBeNull();
+      expect(screen.getByLabelText('Blocked to')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('two mistakes in the block form are shown together; the date button is marked, described and takes focus', async () => {
+      november();
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      await userEvent.click(screen.getByRole('radio', { name: 'Some hours' }));
+      await userEvent.selectOptions(screen.getByLabelText('Blocked to'), '8:00 AM');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(blockForm().getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Choose the date (or dates) to block.', 'The blocked hours must end after they start.']);
+      const dates = screen.getByRole('button', { name: 'Date or dates' });
+      expect(dates).toHaveFocus();
+      expect(dates).toHaveAttribute('data-invalid', 'true');
+      expect(dates).toHaveAccessibleDescription(/Choose the date \(or dates\) to block\.$/);
+      expect(screen.getByLabelText('Blocked to')).toHaveAccessibleDescription('The blocked hours must end after they start.');
+      /* Choosing a date takes both messages away: they described the form before the change. */
+      await pick('20/11/2026');
+      expect(blockForm().queryByRole('alert')).toBeNull();
+      expect(dates).not.toHaveAttribute('data-invalid');
+      expect(dates).toHaveAccessibleDescription('20/11/2026');
+    });
+
+    it('the same block cannot be listed twice: one already stored, and one just added', async () => {
+      november();
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      /* The stored repeating block: Saturdays from 21/11/2026, 7:00 AM to 4:00 PM. */
+      await pick('21/11/2026');
+      await userEvent.click(screen.getByRole('radio', { name: 'Some hours' }));
+      await userEvent.selectOptions(screen.getByLabelText('Blocked from'), '7:00 AM');
+      await userEvent.selectOptions(screen.getByLabelText('Blocked to'), '4:00 PM');
+      await userEvent.click(screen.getByRole('checkbox', { name: /Repeat every week/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(blockForm().getByRole('alert')).toHaveTextContent('That block is already on the list.');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      /* A new one is added once... */
+      await userEvent.click(screen.getByRole('checkbox', { name: /Repeat every week/ }));
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+      /* ...and refused the second time. */
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(blockForm().getByRole('alert')).toHaveTextContent('That block is already on the list.');
+      expect(screen.getAllByText('Not saved yet')).toHaveLength(1);
+    });
+
+    it('a mistake in the week found while adding a block is shown at its day; the block is kept and the review waits', async () => {
+      november();
+      mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+      await userEvent.click(within(screen.getByText('Tuesday').closest('li')!).getByRole('button', { name: 'Add hours' }));
+      await userEvent.selectOptions(screen.getByLabelText('Tuesday opening 2 from'), '9:00 AM');
+      await pick('20/11/2026');
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(within(screen.getByText('Tuesday').closest('li')!).getByRole('alert')).toHaveTextContent('Time slots for Tuesday cannot overlap.');
+      expect(screen.getByLabelText('Tuesday opening 1 from')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+      /* Changing that day takes its message away. */
+      await userEvent.selectOptions(screen.getByLabelText('Tuesday opening 2 from'), '6:00 PM');
+      expect(within(screen.getByText('Tuesday').closest('li')!).queryByRole('alert')).toBeNull();
+    });
+  });
+
+  it('an opening that ends before it starts is stopped at its day, the way the app refuses it; closing at midnight is allowed', async () => {
+    mount();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit calendar' }));
+    /* 7:00 AM to 6:00 AM would be 23 hours overnight: the app allows at most 12. */
+    await userEvent.selectOptions(screen.getByLabelText('Tuesday opening 1 to'), '6:00 AM');
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(within(screen.getByText('Tuesday').closest('li')!).getByRole('alert')).toHaveTextContent('Tuesday: an opening must end after it starts.');
+    expect(screen.getByLabelText('Tuesday opening 1 from')).toHaveFocus();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(puts()).toHaveLength(0);
+    await userEvent.selectOptions(screen.getByLabelText('Tuesday opening 1 to'), '12:00 AM');
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(screen.getByRole('dialog', { name: 'Review changes' })).toBeInTheDocument();
   });
 
   it('a space without a calendar says guests cannot book it', async () => {

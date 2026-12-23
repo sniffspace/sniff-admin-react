@@ -56,30 +56,30 @@ export function CustomerBank({ customerId }: { customerId: Id }) {
               </div>
               {revealed && b.identity === 'ok' ? (
                 <dl className={styles.facts}>
-                  <div className={styles.fact}>
+                  <div>
                     <dt>Account name</dt>
                     <dd>{b.account_holder_name || '—'}</dd>
                   </div>
-                  <div className={styles.fact}>
+                  <div>
                     <dt>BSB</dt>
                     <dd>{b.bsb_code ? bsb(b.bsb_code) : '—'}</dd>
                   </div>
-                  <div className={styles.fact}>
+                  <div>
                     <dt>Account number</dt>
                     <dd>{b.account_number || '—'}</dd>
                   </div>
-                  <div className={styles.fact}>
+                  <div>
                     <dt>Added</dt>
                     <dd>{b.added ? <Timestamp value={b.added} wall /> : '—'}</dd>
                   </div>
                 </dl>
               ) : (
                 <dl className={styles.facts}>
-                  <div className={styles.fact}>
+                  <div>
                     <dt>Account number</dt>
                     <dd>{b.identity === 'masked' ? b.account_number || 'Hidden' : '—'}</dd>
                   </div>
-                  <div className={styles.fact}>
+                  <div>
                     <dt>Added</dt>
                     <dd>{b.added ? <Timestamp value={b.added} wall /> : '—'}</dd>
                   </div>

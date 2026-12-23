@@ -40,7 +40,6 @@
   margin-block: var(--space-4);
 }
 .roleTools > div { max-width: 30rem; }
-.roleTools input { min-height: 44px; }
 .roleTools > span, .permissionHeading > span, .results, .moduleCount {
   color: var(--color-text-secondary);
   font-size: var(--fs-sm);
@@ -170,9 +169,6 @@
   font-weight: var(--fw-medium);
   font-size: var(--fs-sm);
 }
-.permissionTools :is(input, select, button), .matrix button, .stickyFooter button {
-  min-height: 44px;
-}
 .permissionTools :is(select, input) {
   width: 100%;
   min-width: 0;
@@ -183,7 +179,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
+  min-height: var(--control-height);
   gap: 0 var(--space-3);
   margin-block: var(--space-1) var(--space-2);
 }
@@ -192,7 +188,7 @@
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-height);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   cursor: pointer;
@@ -248,7 +244,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control-height);
   height: 100%;
   padding: var(--space-2);
   border: 1px solid transparent;

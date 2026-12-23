@@ -75,7 +75,7 @@ div > span > .trigger:focus-visible { outline-offset: 2px; }
   .trigger { height: 44px; padding-inline: 7px; }
   .trigger::before { inset: 5px 0; }
 }
-.actions button { min-height: 44px; }
+.actions button { min-height: var(--control-height); }
 .setting {
   gap: var(--space-3);
   padding: var(--space-4);
@@ -95,7 +95,7 @@ div > span > .trigger:focus-visible { outline-offset: 2px; }
 .setting p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .switch {
   cursor: pointer;
-  min-height: 44px;
+  min-height: var(--control-height);
   min-width: 80px;
   color: var(--color-text-primary);
   background: transparent;
@@ -115,7 +115,7 @@ div > span > .trigger:focus-visible { outline-offset: 2px; }
   font-size: var(--fs-md);
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-height);
   background: var(--color-bg-input);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border-strong);
@@ -129,7 +129,7 @@ div > span > .trigger:focus-visible { outline-offset: 2px; }
   margin-block: var(--space-2);
 }
 .choices > * + * { border-top: 1px solid var(--admin-border); }
-.choices a, .choices p, .row, .group { min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0; }
+.choices a, .choices p, .row, .group { min-height: var(--control-height); padding: var(--space-2) var(--space-3); margin: 0; }
 .choices a, .row, .group { justify-content: space-between; cursor: pointer; font-size: var(--fs-sm); text-decoration: none; }
 .choices a:hover, .row:hover { background: var(--color-bg-hover); }
 .row > span, .group > span { flex: 1; overflow-wrap: anywhere; }

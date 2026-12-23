@@ -72,11 +72,11 @@ export function PageHead({ title, subtitle, crumbs, actions, aside }: PageHeadPr
         ) : null}
         <div className={styles.titleRow}>
           {repeated ? null : back}
-          <div className={repeated && !aside ? styles.titleOnlyHidden : styles.titleMain}>
+          <div className={styles.titleText}>
             <h1 className={repeated ? 'visually-hidden' : styles.title}>{title}</h1>
             {aside}
+            {subtitle ? <p className={repeated ? 'visually-hidden' : styles.subtitle}>{subtitle}</p> : null}
           </div>
-          {subtitle ? <p className={repeated ? 'visually-hidden' : styles.subtitle}>{subtitle}</p> : null}
         </div>
       </div>
       {actions ? <div className={styles.actions}>{actions}</div> : null}

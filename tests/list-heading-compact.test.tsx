@@ -112,6 +112,13 @@ describe('The top bar already names the page', () => {
     render(<MemoryRouter initialEntries={['/customers/501']}><PageHead title="Customer 501" crumbs={[{ label: 'Users', to: '/customers' }, { label: 'Customer 501' }]} /></MemoryRouter>);
     expect(screen.getByRole('heading', { level: 1, name: 'Customer 501' })).not.toHaveClass('visually-hidden');
   });
+
+  it('a record page keeps its title, its badge and its description in one column beside the Back arrow', () => {
+    /* A long title took the whole row, and the description then started under the arrow (owner, 23 Dec 2026). */
+    render(<MemoryRouter initialEntries={['/system/logs/15974']}><PageHead title="Media 11: a file with a very long name uploaded by an admin" subtitle="Entry #15974" aside={<span>Unclassified</span>} crumbs={[{ label: 'Activity logs', to: '/system/logs' }, { label: '#15974' }]} /></MemoryRouter>);
+    const words = screen.getByRole('button', { name: 'Back' }).nextElementSibling as HTMLElement;
+    expect(Array.from(words.children)).toEqual([screen.getByRole('heading', { level: 1 }), screen.getByText('Unclassified'), screen.getByText('Entry #15974')]);
+  });
 });
 
 describe('Buttons that act on the list', () => {

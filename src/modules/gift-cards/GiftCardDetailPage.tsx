@@ -3,6 +3,7 @@ import { Timestamp } from '@/components/common/Timestamp';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil } from 'lucide-react';
 import { Badge, Button, Card, Field, LinkButton, PageHead, inputClassName, textareaClassName } from '@/components/ui';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ErrorState } from '@/components/common/States';
@@ -17,7 +18,7 @@ import styles from './GiftCards.module.css';
 
 const day = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 function Facts({ facts }: { facts: [string, React.ReactNode][] }) {
-  return <dl className={styles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl>;
+  return <dl className={styles.facts}>{facts.map(([label, value]) => <div key={label} className={label === 'Message' ? styles.factWide : undefined}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl>;
 }
 export default function GiftCardDetailPage() {
   const { id = '' } = useParams();
@@ -50,7 +51,7 @@ export default function GiftCardDetailPage() {
   return <>
     <PageHead title={`Gift card #${card.id}`} subtitle={card.coupen_code} crumbs={[{ label: 'Marketing' }, { label: 'Gift cards', to: '/marketing/gift-cards' }, { label: `#${card.id}` }]}
       aside={<Badge tone={GIFT_CARD_STATUS[status].tone} dot>{status}</Badge>}
-      actions={can('discounts.edit') ? <LinkButton to={`/marketing/gift-cards/${id}/edit`} variant="primary">Edit details</LinkButton> : undefined} />
+      actions={can('discounts.edit') ? <LinkButton to={`/marketing/gift-cards/${id}/edit`} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit</LinkButton> : undefined} />
     <IdentityAccessBar />
     <div className={styles.layout}>
       <div className={styles.stack}>
@@ -79,13 +80,13 @@ export default function GiftCardDetailPage() {
       <div className={styles.stack}>
         <Card title="Actions">
           <div className={styles.stack}>
-          <p>The admin does not send a message when details are changed or a card is issued.</p>
+          <p className={styles.words}>The admin does not send a message when details are changed or a card is issued.</p>
           {can('gift_cards.delete') && card.can_delete ? <>
-            <p>Delete is only for an unsent and unused admin-issued card after its external payment has been voided or refunded.</p>
+            <p className={styles.words}>Delete is only for an unsent and unused admin-issued card after its external payment has been voided or refunded.</p>
             <Field label="Void or refund reference" required>{({ id }) => <input id={id} className={inputClassName} value={refundReference} maxLength={194} onChange={(e) => setRefundReference(e.target.value)} />}</Field>
             <Field label="Reason" required>{({ id }) => <textarea id={id} className={textareaClassName} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />}</Field>
             <div className={styles.actions}><Button variant="dangerQuiet" onClick={() => setConfirm(true)}>Delete gift card</Button></div>
-          </> : <p>This card cannot be deleted because it has been sent, used, linked to a booking, or was issued outside the admin.</p>}
+          </> : <p className={styles.words}>This card cannot be deleted because it has been sent, used, linked to a booking, or was issued outside the admin.</p>}
           </div>
         </Card>
       </div>

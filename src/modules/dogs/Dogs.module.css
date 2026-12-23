@@ -1,8 +1,6 @@
 .layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); align-items: start; }
 .stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: var(--space-3) var(--space-5); margin: 0; }
-.fact dt { font-size: var(--fs-xs); color: var(--color-text-muted); margin-bottom: 2px; }
-.fact dd { margin: 0; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.facts { composes: grid from '../../components/ui/Facts.module.css'; --fact-width: 144px; }
 .photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Square, as the photo is cropped (the app's dog photo is square, shown round in lists). */
 .photoButton { display: block; width: 180px; aspect-ratio: 1 / 1; padding: 0; border: 0; overflow: hidden; background: var(--color-ink-50); cursor: zoom-in; border-radius: var(--radius-md); margin-bottom: var(--space-4); }

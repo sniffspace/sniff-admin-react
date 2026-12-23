@@ -49,13 +49,13 @@ export default function DogDetailPage() {
   const owner = dog.owner;
   const state = dogStatus(dog);
   const chips = (values: string[]) => values.length ? <span className={styles.chips}>{values.map((value) => <Badge key={value} tone="neutral">{value}</Badge>)}</span> : '—';
-  const field = (label: string, value: ReactNode) => <div className={styles.fact} key={label}><dt>{label}</dt><dd>{value == null || value === '' ? '—' : value}</dd></div>;
+  const field = (label: string, value: ReactNode) => <div key={label}><dt>{label}</dt><dd>{value == null || value === '' ? '—' : value}</dd></div>;
   return <>
     <PageHead title={dog.name} subtitle={`Dog #${dog.id}${dog.dogid ? ` · number ${dog.dogid}` : ''} · Owner #${owner.id}`}
       crumbs={[{ label: 'Operations' }, { label: 'Dogs', to: '/dogs' }, { label: dog.name }]}
       aside={<Badge tone={state.tone} dot>{state.label}</Badge>}
       actions={<>
-        {can('dogs.edit') ? <LinkButton to={`/dogs/${id}/edit`} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit dog</LinkButton> : null}
+        {can('dogs.edit') ? <LinkButton to={`/dogs/${id}/edit`} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit</LinkButton> : null}
         {can('dogs.edit') ? <Button variant="secondary" icon={dog.active ? <PowerOff size={16} aria-hidden="true" /> : <Power size={16} aria-hidden="true" />}
           onClick={() => setConfirm(true)}>{dog.active ? 'Deactivate' : 'Activate'}</Button> : null}
         {can('dogs.delete') ? <Button variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>Delete</Button> : null}
@@ -86,8 +86,8 @@ export default function DogDetailPage() {
     </Card>
     </div><div className={styles.stack}>
     <Card title="Owner">{owner.missing ? <p className="text-muted">Owner #{owner.id} no longer exists.</p> : null}<p className={styles.ownerLine}>{owner.missing ? null : <Link to={`/customers/${owner.id}`}>{owner.firstname}{show || owner.identity === 'masked' ? ` ${owner.lastname || ''}` : ''} · #{owner.id}</Link>}</p><dl className={styles.facts}>
-      <div className={styles.fact}><dt>Email</dt><dd><EmailLink value={owner.missing ? null : show || owner.identity === 'masked' ? owner.email || (owner.identity === 'missing' ? 'Not in the sign-in service' : null) : 'Hidden'} /></dd></div>
-      <div className={styles.fact}><dt>Mobile</dt><dd><PhoneLink value={owner.missing ? null : show || owner.identity === 'masked' ? owner.mobile : 'Hidden'} /></dd></div>
+      <div><dt>Email</dt><dd><EmailLink value={owner.missing ? null : show || owner.identity === 'masked' ? owner.email || (owner.identity === 'missing' ? 'Not in the sign-in service' : null) : 'Hidden'} /></dd></div>
+      <div><dt>Mobile</dt><dd><PhoneLink value={owner.missing ? null : show || owner.identity === 'masked' ? owner.mobile : 'Hidden'} /></dd></div>
     </dl></Card>
     <Card title="Vaccination and record"><dl className={styles.facts}>
       {field('Vaccination due', formatDay(dog.vaccinationdate))}

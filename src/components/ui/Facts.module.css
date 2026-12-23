@@ -1,0 +1,61 @@
+/* A record's label-and-value pairs (a dl of div > dt + dd), drawn one way on every view page: their sizes, colours and
+   gaps used to change from module to module (owner, 23 Dec 2026). A page's own stylesheet takes one of the two with
+   `composes` and may set only the variables named here, so no page can drift from the rest. */
+
+/* The label above its value, in as many even columns as the card has room for: a wide card.
+   --fact-width is the least width of a column, and --fact-phone the same on a phone (100% = one column). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fact-width, 170px)), 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fact-phone, 130px)), 1fr)); }
+}
+.grid > div { min-width: 0; }
+.grid > div > dt {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+.grid > div > dd {
+  margin: 2px 0 0;
+  color: var(--color-text-heading);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+/* The label on the left, its value on the right and a hairline between two pairs: a narrow card beside the main one.
+   --fact-label is the width of the label column and --fact-align the side the values keep to. */
+.rows {
+  display: grid;
+  margin: 0;
+}
+.rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: var(--fs-sm);
+}
+.rows > div:first-child { padding-top: 0; }
+.rows > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.rows > div > dt {
+  flex: 0 0 var(--fact-label, auto);
+  color: var(--color-text-secondary);
+}
+.rows > div > dd {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-heading);
+  font-weight: var(--fw-medium);
+  text-align: var(--fact-align, end);
+  overflow-wrap: anywhere;
+}

@@ -369,7 +369,10 @@ export const spacesApi = {
   calendar: (id: Id, signal?: AbortSignal) => http.get<SpaceCalendar>(`/spaces/${id}/calendar`, { params: { view: 'summary' }, signal }),
   calendarEditor: (id: Id) => http.get<CalendarEditor>(`/spaces/${id}/calendar`, { params: { view: 'edit' } }),
   calendarBlocks: (id: Id, params: Record<string, string | number>, draft: { added: CalendarEntry[]; removed_indexes: number[] } | null, signal?: AbortSignal) =>
-    draft ? http.post<CalendarBlockPage>(`/spaces/${id}/calendar/blocks/preview`, draft, { params, signal }) : http.get<CalendarBlockPage>(`/spaces/${id}/calendar/blocks`, { params, signal }),
+    /* The preview only reads: it lists the blocks with the unsaved ones included. Quiet, so the
+       request layer never reports it as a save ("Blocked dates" in a success toast); a failure is
+       shown in the list's own place. */
+    draft ? http.post<CalendarBlockPage>(`/spaces/${id}/calendar/blocks/preview`, draft, { params, signal, quiet: true }) : http.get<CalendarBlockPage>(`/spaces/${id}/calendar/blocks`, { params, signal }),
   calendarBookings: (id: Id, params: Record<string, string | number | string[]>, signal?: AbortSignal) => http.get<SpaceBookings>(`/spaces/${id}/calendar/bookings`, { params, signal }),
   calendarMonth: (id: Id, month: string, signal?: AbortSignal) =>
     http.get<{ grid: CalendarGrid; month: string; days: { date: string; upcoming: number; completed: number; cancelled: number }[] }>(`/spaces/${id}/calendar/month`, { params: { month }, signal }),

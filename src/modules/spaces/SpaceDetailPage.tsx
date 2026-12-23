@@ -36,7 +36,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
      a tall strip of text with a blank area beside it (owner, 30 Nov 2026). */
   const long = typeof value === 'string' && value.length > 80;
   return (
-    <div className={long ? `${styles.fact} ${styles.factWide}` : styles.fact}>
+    <div className={long ? styles.factWide : undefined}>
       <dt>{label}</dt>
       <dd>{value === '' || value === null || value === undefined ? <span className="text-muted">—</span> : long ? <ReadMore text={value} /> : value}</dd>
     </div>
@@ -230,6 +230,16 @@ export default function SpaceDetailPage() {
             </dl>
           </Card>
 
+          {/* The figures sit in this wider column, four to a line: under the side cards they made that column far the longer. */}
+          <Card title="Bookings and reviews">
+            <div className={styles.counts}>
+              <StatCard label="Upcoming" value={formatNumber(bookings.upcoming)} icon={<CalendarClock size={18} />} tone="info" />
+              <StatCard label="Completed" value={formatNumber(bookings.completed)} icon={<CalendarCheck size={18} />} tone="success" />
+              <StatCard label="Cancelled" value={formatNumber(bookings.cancelled)} icon={<CalendarX size={18} />} tone="danger" />
+              <StatCard label="Rating" value={s.rating === null ? '—' : s.rating.toFixed(1)} note={`${formatNumber(s.reviews)} reviews`} icon={<Star size={18} />} tone="warning" />
+            </div>
+          </Card>
+
           {s.short_description || s.description || s.access_instructions || s.booking_instructions ? (
             <Card title="Descriptions">
               <TextBlock title="Short description" text={s.short_description} />
@@ -243,7 +253,7 @@ export default function SpaceDetailPage() {
         <div className={styles.stack}>
           <Card title="Host">
             {s.host_id ? (
-              <dl className={`${styles.facts} ${styles.factsRows}`}>
+              <dl className={styles.factsRows}>
                 <Fact label="Name" value={<Link to={`/customers/${s.host_id}`}>{s.host_name}</Link>} />
                 <Fact label="Email" value={<EmailLink value={s.host_email ?? 'Not available'} />} />
                 <Fact label="Mobile" value={<PhoneLink value={s.host_mobile ?? 'Not available'} />} />
@@ -254,7 +264,7 @@ export default function SpaceDetailPage() {
           </Card>
 
           <Card title="Prices and limits">
-            <dl className={`${styles.facts} ${styles.factsRows}`}>
+            <dl className={styles.factsRows}>
               <Fact label="Per hour" value={s.price_cents === null ? '' : formatMoney(s.price_cents)} />
               <Fact label="Dogs included" value={s.dogs_included} />
               <Fact label="Each extra dog" value={s.extra_dog_cents === null ? '' : formatMoney(s.extra_dog_cents)} />
@@ -282,17 +292,8 @@ export default function SpaceDetailPage() {
             </ul>
           </Card>
 
-          <Card title="Bookings and reviews">
-            <div className={styles.counts}>
-              <StatCard label="Upcoming" value={formatNumber(bookings.upcoming)} icon={<CalendarClock size={18} />} tone="info" />
-              <StatCard label="Completed" value={formatNumber(bookings.completed)} icon={<CalendarCheck size={18} />} tone="success" />
-              <StatCard label="Cancelled" value={formatNumber(bookings.cancelled)} icon={<CalendarX size={18} />} tone="danger" />
-              <StatCard label="Rating" value={s.rating === null ? '—' : s.rating.toFixed(1)} note={`${formatNumber(s.reviews)} reviews`} icon={<Star size={18} />} tone="warning" />
-            </div>
-          </Card>
-
           <Card title="Dates" description="Sydney time is shown first.">
-            <dl className={`${styles.facts} ${styles.factsRows}`}>
+            <dl className={styles.factsRows}>
               <Fact label="Created" value={s.created ? <Timestamp value={s.created} wall /> : ''} />
               <Fact label="Went live" value={s.live_since ? <Timestamp value={s.live_since} wall /> : 'Not yet'} />
               <Fact label="Last updated" value={s.updated ? <Timestamp value={s.updated} wall /> : ''} />

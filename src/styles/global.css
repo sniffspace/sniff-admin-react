@@ -84,6 +84,10 @@ table {
   border-collapse: collapse;
   width: 100%;
 }
+/* The browser sets a group's name 2px in from the edge every other label starts at. */
+legend {
+  padding: 0;
+}
 
 /* Keyboard users see the focus ring; mouse users do not get it on every click. */
 :focus-visible {

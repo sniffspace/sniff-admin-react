@@ -36,7 +36,7 @@ const valueOf = (c: CustomerDetail, column: FlagColumn): Flag => (column === 'ac
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className={styles.fact}>
+    <div>
       <dt>{label}</dt>
       <dd>{value === '' || value === null || value === undefined ? <span className="text-muted">—</span> : value}</dd>
     </div>

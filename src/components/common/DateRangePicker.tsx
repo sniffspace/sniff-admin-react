@@ -120,6 +120,8 @@ export interface DateRangePickerProps {
   announceRange?: boolean | 'with-label';
   /** For choosing days to come (a calendar block): open on this month and the next, not last month and this one. */
   ahead?: boolean;
+  /** The id of the message that says what is wrong with these dates: the button is marked and described by it. */
+  errorId?: string | undefined;
 }
 
 /**
@@ -127,7 +129,7 @@ export interface DateRangePickerProps {
  * day, then the last (a single day is clicked twice, or Apply after one click).
  * Apply sets the filter; Escape or Cancel leaves it as it was.
  */
-export function DateRangePicker({ label: title, value, onChange, emptyText = 'Any time', compact = false, announceRange = false, ahead = false }: DateRangePickerProps) {
+export function DateRangePicker({ label: title, value, onChange, emptyText = 'Any time', compact = false, announceRange = false, ahead = false, errorId }: DateRangePickerProps) {
   const today = siteToday();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange>({});
@@ -233,11 +235,12 @@ export function DateRangePicker({ label: title, value, onChange, emptyText = 'An
         <button
           ref={buttonRef}
           type="button"
-          className={`${styles.trigger} ${hasValue ? styles.triggerSet : ''}`}
+          className={`${styles.trigger} ${hasValue ? styles.triggerSet : ''} ${errorId ? styles.triggerInvalid : ''}`}
+          data-invalid={errorId ? 'true' : undefined}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-labelledby={summaryNamesControl ? `${uid}-value` : announceRange || (compact && hasValue) ? `${uid} ${uid}-value` : uid}
-          aria-describedby={compact || announceRange ? undefined : `${uid}-value`}
+          aria-describedby={[compact || announceRange ? '' : `${uid}-value`, errorId ?? ''].filter(Boolean).join(' ') || undefined}
           onClick={() => (open ? setOpen(false) : openPicker())}
         >
           <CalendarDays size={16} aria-hidden="true" />

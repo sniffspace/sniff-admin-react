@@ -39,7 +39,6 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  align-self: center;
   justify-content: center;
   width: 32px;
   height: 32px;
@@ -97,14 +96,25 @@
 .crumbs a:hover {
   color: var(--color-text-link);
 }
-/* The title and its description share one line when there is room (their first lines on one baseline);
-   with less room the description drops under the title. Either way no row is spent on white space. */
+/* The Back arrow, then the words in a column of their own: however long they are, they wrap beside the arrow and
+   never under it (owner, 23 Dec 2026). */
 .titleRow {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0 var(--space-3);
 }
+/* The title, its badge and its description share one line when there is room; with less room the last ones drop under
+   the title. Either way no row is spent on white space. The badge is centred on the title. */
+.titleText {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-3);
+  min-width: 0;
+}
+/* The first lines of the title and the description stand on one baseline. */
+.title, .subtitle { align-self: baseline; }
 /* The top bar already names this page: the trail and the description then share one line. */
 .textInline {
   display: flex;
@@ -114,17 +124,6 @@
 }
 .textInline .crumbs ol { margin-bottom: 0; }
 .textInline .titleRow { flex: 1 1 20rem; min-width: 0; }
-/* Only the unseen title inside: the wrapper takes no box, so it leaves no gap before the description. */
-.titleOnlyHidden { display: contents; }
-/* The title with its badge or control, centred on each other as before. */
-.titleMain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
-  max-width: 100%;
-}
 .title {
   font-size: var(--fs-2xl);
   font-weight: var(--fw-semibold);

@@ -23,7 +23,7 @@ import { readMonth } from './month';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={styles.fact}>
+    <div>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -251,7 +251,7 @@ export default function HostPayoutDetailPage() {
               <Fact label="Account number">{d.host.account_no || '—'}</Fact>
               <Fact label="Email"><EmailLink value={d.host.email} /></Fact>
               <Fact label="Mobile"><PhoneLink value={d.host.mobile} /></Fact>
-              <div className={`${styles.fact} ${pay.spaces}`}>
+              <div className={pay.spaces}>
                 <dt>Spaces</dt>
                 <dd><SpaceNames text={d.host.spaces} /></dd>
               </div>

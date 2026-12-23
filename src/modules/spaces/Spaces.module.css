@@ -87,6 +87,8 @@
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--color-ink-50);
+  /* An edge of its own, over the picture: a white or pale photo otherwise has no shape on a white card. */
+  box-shadow: 0 0 0 1px var(--color-border-subtle);
 }
 .gallery img {
   width: 100%;
@@ -97,11 +99,11 @@
 .photo:hover img {
   transform: scale(1.04);
 }
+/* On a phone one column: an address or a row of activities has no room in half of it. */
 .facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-3) var(--space-5);
-  margin: 0;
+  composes: grid from '../../components/ui/Facts.module.css';
+  --fact-width: 180px;
+  --fact-phone: 100%;
 }
 .factWide {
   grid-column: 1 / -1;
@@ -111,30 +113,8 @@
   line-height: var(--lh-normal);
   white-space: pre-line;
 }
-.fact dt {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-  margin-bottom: 2px;
-}
-.fact dd {
-  margin: 0;
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
-}
 /* Side-column facts read as label-left / value-right rows, exactly like Opening hours beside them. */
-.factsRows { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.factsRows .fact {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: var(--fs-sm);
-}
-.factsRows .fact:last-child { border-bottom: 0; }
-.factsRows .fact dt { flex-shrink: 0; margin: 0; color: var(--color-text-secondary); font-size: var(--fs-sm); }
-.factsRows .fact dd { min-width: 0; text-align: right; }
+.factsRows { composes: rows from '../../components/ui/Facts.module.css'; }
 .text {
   margin: 0;
   white-space: pre-line;
@@ -160,23 +140,26 @@
   margin: 0;
   padding: 0;
 }
+/* A day and its hours stand on one line of text, whether the hours fill one row of chips or three. */
 .week li {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--control-height);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border-subtle);
   font-size: var(--fs-sm);
 }
+.week li:first-child {
+  padding-top: 0;
+}
 .week li:last-child {
+  padding-bottom: 0;
   border-bottom: 0;
 }
 .weekDay {
   flex: none;
   min-width: 96px;
-  padding-top: 4px;
   color: var(--color-text-heading);
   font-weight: var(--fw-medium);
 }
@@ -205,10 +188,10 @@
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
 }
-/* The figures are StatCards (Card.module.css); this only lays them out. */
+/* The figures are StatCards (Card.module.css); this only lays them out: four in one line where the card is wide. */
 .counts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: var(--space-3);
 }
 
@@ -453,8 +436,6 @@
 .sourceSwitch { display: flex; flex-wrap: wrap; gap: 4px; }
 .sourceSwitch > button { min-height: var(--control-height); padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-secondary); }
 .sourceSwitch > button[aria-pressed='true'] { border-color: var(--color-text-link); color: var(--color-text-link); background: var(--color-bg-sidebar-active); }
-.fact { min-width: 0; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: var(--space-2); }
-.fact dd { color: var(--color-text-primary); overflow-wrap: anywhere; }
 .gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
 .entry { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--color-bg-surface); }
 @media (max-width: 560px) { .tabs { width: 100%; } .tabs > button { justify-content: flex-start; } .entryWho { flex-wrap: wrap; } }

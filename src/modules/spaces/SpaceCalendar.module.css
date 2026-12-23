@@ -42,13 +42,20 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* A block that is listed but not saved yet: amber, the colour of something still to do. */
 .added {
-  background: var(--color-brand-50);
+  background: var(--color-warning-50);
   border-radius: var(--radius-md);
   padding-inline: var(--space-2) !important;
 }
 .closed {
   color: var(--color-text-muted);
+}
+/* In the editor "Closed" stands on the same line as its day's name. */
+.windows .closed {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
 }
 .editWeek li {
   display: grid;
@@ -102,14 +109,79 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 .addBlock h3 {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-1);
   font-size: var(--fs-md);
+}
+.blockHint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+/* A message beside the control it is about: under a day's openings, or under the block form. */
+.problem {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--badge-text-danger);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+.addBlock .problem {
+  margin-top: var(--space-2);
+}
+/* The save bar while something is unsaved: it cannot be mistaken for the calm bar. The element
+   name lifts these over the shared bar's own background and edge, whichever stylesheet loads last. */
+div.barUnsaved {
+  border-top-color: var(--color-warning-600);
+  background: var(--color-warning-50);
+  box-shadow: inset 0 3px 0 var(--color-warning-200);
+}
+/* On a phone the count alone fits beside the buttons; the sentence would add a line to the bar. */
+@media (max-width: 620px) {
+  .unsavedMore {
+    display: none;
+  }
+}
+.barUnsaved > .unsaved {
+  color: var(--color-text-primary);
+}
+.unsaved::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-warning-600);
+}
+.unsaved strong {
+  color: var(--badge-text-warning);
+  font-weight: var(--fw-semibold);
+}
+/* Save calendar draws the eye three times when the first unsaved change appears, then rests. */
+@media (prefers-reduced-motion: no-preference) {
+  .saveReady:not(:focus-visible) {
+    animation: saveReady 1.4s var(--ease-out) 3;
+  }
+}
+@keyframes saveReady {
+  from {
+    box-shadow: 0 0 0 0 var(--color-focus-ring);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
 }
 .addRow {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
+}
+/* In this row the legend is a label like "Date or dates" beside it: the same size, on the same line. */
+.addRow fieldset legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-xs);
 }
 .repeat {
   display: inline-flex;

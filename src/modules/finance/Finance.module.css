@@ -96,26 +96,7 @@ a + .banks { margin-top: var(--space-3); }
   font-weight: var(--fw-semibold);
   color: var(--color-text-secondary);
 }
-.bankFacts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-}
-.bankFacts dt {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-}
-.bankFacts dd {
-  margin: 0;
-  font-weight: var(--fw-medium);
-  overflow-wrap: anywhere;
-}
-@media (max-width: 560px) {
-  .bankFacts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+.bankFacts { composes: grid from '../../components/ui/Facts.module.css'; --fact-width: 150px; }
 .mono {
   font-family: var(--font-mono);
   letter-spacing: 0.02em;

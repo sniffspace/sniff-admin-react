@@ -7,14 +7,13 @@
   font-size: var(--fs-sm);
 }
 .related { gap: var(--space-2); margin-bottom: var(--space-4); }
-.related a { min-height: 44px; }
+.related a { min-height: var(--control-height); }
 .tools {
   gap: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
 }
 .tools > div { max-width: 32rem; }
 .tools > span { margin-inline-start: auto; }
-.tools :is(input, select), .row button { min-height: 44px; }
 .category { font-weight: var(--fw-medium); }
 .category select { width: auto; min-width: 0; }
 .groups { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }

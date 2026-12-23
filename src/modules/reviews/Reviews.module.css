@@ -193,45 +193,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Label on the left, value on the right, a hairline between rows - the same rows as the side cards
-   of a space and a booking (owner, 30 Nov 2026: the review's cards had uneven, cramped spacing). */
-.facts {
-  display: grid;
-  margin: 0;
-}
-.fact {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: var(--control-height);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: var(--fs-sm);
-}
-.fact:first-child {
-  padding-top: 0;
-}
-.fact:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.fact dt {
-  flex: none;
-  color: var(--color-text-secondary);
-}
-.fact dd {
+/* The same rows as the side cards of a space and a booking (owner, 30 Nov 2026). A value here can be stars and words. */
+.facts { composes: rows from '../../components/ui/Facts.module.css'; }
+.facts dd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  margin: 0;
-  color: var(--color-text-heading);
-  font-weight: var(--fw-medium);
-  text-align: right;
-  overflow-wrap: anywhere;
 }
 .bigRating {
   font-size: 40px;

@@ -137,7 +137,7 @@
   padding-top: var(--space-2);
 }
 .entryActions a {
-  min-height: 44px;
+  min-height: var(--control-height);
   color: var(--admin-green-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
@@ -161,12 +161,10 @@
 .technical > summary small { color: var(--color-text-secondary); font-size: var(--fs-xs); margin-inline-start: auto; }
 .technical > .layout { padding: 0 var(--space-3) var(--space-3); }
 .technical .callLine { margin: 0; }
-.technical .copy summary { min-height: 44px; }
+.technical .copy summary { min-height: var(--control-height); }
 @media (max-width: 600px) {
   .outcome { padding: var(--space-3); gap: var(--space-3); }
   .outcome .diagnosis, .technical > summary { padding: var(--space-3); }
-  .outcome .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .outcome .facts dd { font-size: var(--fs-sm); }
   .technical > summary small { flex-basis: 100%; padding-inline-start: 26px; }
   .technical > .layout { padding-inline: var(--space-2); }
   .entryActions button, .destination button, .related a { min-height: 44px; }
@@ -184,32 +182,15 @@
 /* No box around each fact: a card full of small boxes reads as a form to fill in. A label over
    its value, in columns of one width, kept apart by space alone. */
 .facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
-  gap: var(--space-3) var(--space-4);
-  margin: 0;
+  composes: grid from '../../components/ui/Facts.module.css';
+  --fact-width: 215px;
 }
 
-.facts > div {
-  min-width: 0;
-}
-
-.facts dt {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-}
-
+/* A value can carry a role or a sign-in address under it. */
 .facts dd {
   display: grid;
   gap: 2px;
   justify-items: start;
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-heading);
-  font-size: var(--fs-md);
-  font-weight: var(--fw-medium);
-  line-height: var(--lh-tight);
-  overflow-wrap: anywhere;
 }
 
 .sub {

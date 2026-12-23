@@ -1,7 +1,35 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { Modal } from '@/components/common/Modal';
+
+it('the second click of the double click that opened the popup does nothing inside it', () => {
+  /* A popup opens under the pointer, so the second click of a double click on its opener would
+     land on whatever the popup put there: the backdrop (closing it) or its Save button. */
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  const close = vi.fn();
+  const save = vi.fn();
+  render(<Modal open title="Review changes" onClose={close} footer={<button type="button" onClick={save}>Save changes</button>}>
+    <p>One change to save.</p>
+  </Modal>);
+  const button = screen.getByRole('button', { name: 'Save changes' });
+  const backdrop = screen.getByRole('button', { name: 'Close dialog', hidden: true });
+  clock.mockReturnValue(1200);
+  fireEvent.click(button, { detail: 2 });
+  fireEvent.click(backdrop, { detail: 2 });
+  expect(save).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  /* A single click is a real press, however soon after opening. */
+  fireEvent.click(button, { detail: 1 });
+  expect(save).toHaveBeenCalledTimes(1);
+  /* Later on, a double click inside the popup is the person's own: its first click has acted, its second acts too. */
+  clock.mockReturnValue(1000 + 601);
+  fireEvent.click(button, { detail: 2 });
+  expect(save).toHaveBeenCalledTimes(2);
+  fireEvent.click(backdrop, { detail: 2 });
+  expect(close).toHaveBeenCalledTimes(1);
+  clock.mockRestore();
+});
 
 it('contains focus while saves disable every control and returns to the field and then the opener', async () => {
   const user = userEvent.setup();

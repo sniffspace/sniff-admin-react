@@ -40,6 +40,10 @@
   border-color: var(--color-brand-500);
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
+/* A form marked these dates as wrong: the same red edge as an invalid field. */
+.trigger.triggerInvalid {
+  border-color: var(--color-danger-600);
+}
 .triggerSet {
   color: var(--color-text-primary);
   padding-inline-end: var(--control-height);

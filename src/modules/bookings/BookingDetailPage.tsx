@@ -30,9 +30,9 @@ import { CloseRefundDialog, MarkRefundSentDialog } from './RefundDialogs';
 import type { RefundTarget } from './RefundDialogs';
 import styles from './Bookings.module.css';
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+function Fact({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
-    <div className={styles.fact}>
+    <div className={wide ? styles.factWide : undefined}>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -243,7 +243,7 @@ export default function BookingDetailPage() {
           {(['host', 'guest'] as const).map((role) => {
             const person = d[role];
             return <Card key={role} title={role === 'host' ? 'Host Detail' : 'Guest Details'}>
-              <dl className={styles.facts}>
+              <dl className={styles.partyFacts}>
                 {role === 'host' ? <><Fact label="Name">
                 {d.space.id && d.space.listed ? <Link to={`/spaces/${d.space.id}`}>{upperFirst(d.space.name)}</Link> : `${d.space.name || 'Unknown'}${d.space.id && !d.space.listed ? ' (no longer listed)' : ''}`}
               </Fact>
@@ -350,7 +350,7 @@ export default function BookingDetailPage() {
                     </>
                   ) : null}
                 </Fact>
-                <Fact label="Reason">{d.cancellation.reason || <span className="text-muted">No reason given</span>}</Fact>
+                <Fact label="Reason" wide>{d.cancellation.reason || <span className="text-muted">No reason given</span>}</Fact>
               </dl>
             </Card>
           ) : null}

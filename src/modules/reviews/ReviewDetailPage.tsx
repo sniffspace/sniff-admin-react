@@ -17,7 +17,7 @@ import styles from './Reviews.module.css';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={styles.fact}>
+    <div>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>

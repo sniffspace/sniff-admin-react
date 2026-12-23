@@ -50,23 +50,11 @@
   gap: var(--space-4);
   min-width: 0;
 }
+/* Wide columns, and one on a phone: a title, an address or a note about it needs the room. */
 .facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-}
-.facts div {
-  min-width: 0;
-}
-.facts dt {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
-}
-.facts dd {
-  margin: 2px 0 0;
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
+  composes: grid from '../../components/ui/Facts.module.css';
+  --fact-width: 240px;
+  --fact-phone: 100%;
 }
 .opens {
   display: inline-flex;
@@ -127,7 +115,7 @@
   font-size: var(--fs-sm);
 }
 .layout .stack:last-child .facts {
-  grid-template-columns: minmax(0, 1fr);
+  --fact-width: 100%;
 }
 
 /* ---------- the form ---------- */
@@ -281,8 +269,7 @@
   }
 }
 @media (max-width: 600px) {
-  .grid,
-  .facts {
+  .grid {
     grid-template-columns: 1fr;
   }
 }

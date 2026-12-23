@@ -60,20 +60,8 @@
   gap: var(--space-4);
 }
 .facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-4) var(--space-5);
-  margin: 0;
-}
-.fact dt {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-  margin-bottom: 2px;
-}
-.fact dd {
-  margin: 0;
-  font-weight: var(--fw-medium);
-  overflow-wrap: anywhere;
+  composes: grid from '../../components/ui/Facts.module.css';
+  --fact-width: 200px;
 }
 /* CHANGE-2820 - a whole-width line under the facts (why a value is hidden). */
 .factWide {
@@ -462,7 +450,7 @@
 .profileForm .readOnly {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-height);
   padding-inline: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-bg-app);
@@ -483,7 +471,7 @@
   gap: var(--space-2);
 }
 .optionGrid .choice {
-  min-height: 44px;
+  min-height: var(--control-height);
   border: 1px solid var(--admin-control-edge);
   border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-3);
@@ -520,7 +508,7 @@
 .consent {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-height);
   font-weight: var(--fw-medium);
   color: var(--color-text-heading);
 }

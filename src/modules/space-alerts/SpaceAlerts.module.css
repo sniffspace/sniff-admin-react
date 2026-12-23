@@ -2,11 +2,9 @@
 .filters { margin-bottom: var(--list-gap); }
 .link { color: var(--color-text-link); font-weight: 600; text-decoration: none; }
 .link:hover { text-decoration: underline; }
-.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--space-4); align-items: start; }
 /* The form fills the page beside the sidebar (owner, 30 Nov 2026: it sat in the left half of a wide
    screen); its cards sit two across when there is room and one across on a narrow screen. */
 .formLayout { display: flex; flex-direction: column; gap: var(--space-4); }
-.formLayout .stack { gap: var(--space-5); }
 .saveBar { composes: bar from '../../components/ui/FormBar.module.css'; }
 
 .stack { display: grid; gap: var(--space-4); min-width: 0; }
@@ -16,13 +14,14 @@
 .field label { color: var(--color-text-secondary); font-size: var(--fs-label); font-weight: var(--fw-medium); }
 .hint { color: var(--color-text-muted); font-size: var(--fs-sm); }
 .error { color: var(--badge-text-danger); font-size: var(--fs-sm); }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
-.facts { display: grid; gap: 12px; margin: 0; }
-.facts div { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr; gap: 12px; }
-.facts dt { color: var(--color-text-muted); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts { composes: grid from '../../components/ui/Facts.module.css'; --fact-width: 220px; }
 .options { display: grid; gap: 8px; max-height: 240px; overflow: auto; }
 .option { display: flex; gap: 8px; align-items: center; min-height: var(--control-height); }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .grid, .facts div { grid-template-columns: 1fr; } .facts div { gap: 2px; } }
-.formLayout .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: var(--space-4); align-items: start; }
+@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+/* Beside the long card stand the customer and, under it, the note: a short card alone left a tall blank below it. */
+.formLayout .stack { align-items: start; }
+@media (min-width: 1000px) {
+  .formLayout .stack { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); grid-template-rows: auto 1fr; }
+  .formLayout .stack > :nth-child(2) { grid-area: 1 / 2 / 3 / 3; }
+}
+.words p + p { margin-top: var(--space-2); }

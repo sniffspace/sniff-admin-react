@@ -131,9 +131,9 @@ export default function CouponFormPage() {
           {form.allSpace === 0 ? <AsyncCheckboxPicker kind="spaces" label="Select spaces" selected={form.spaces} onChange={(ids) => set('spaces', ids)} disabled={busy} error={errors.spaces} /> : null}
         </Card>
         <Card title="Availability"><Field label="Coupon status">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.status} onChange={(e) => set('status', Number(e.target.value) as 0 | 1)}><option value={1}>Enabled</option><option value={0}>Disabled</option></select>}</Field></Card>
+        <Card title="Checkout behaviour" className={styles.words}><p>Fixed amounts and percentages apply to the booking subtotal. A coupon that covers the whole booking cost may also cover the guest booking fee under the current checkout rule.</p><p>The selected customer and space limits are checked when the code is applied. Existing bookings keep their recorded values.</p></Card>
         <div className={styles.saveBar}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/coupons/${id}` : '/marketing/coupons')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save coupon</Button></div>
       </div>
-      <Card title="Checkout behaviour"><p>Fixed amounts and percentages apply to the booking subtotal. A coupon that covers the whole booking cost may also cover the guest booking fee under the current checkout rule.</p><p>The selected customer and space limits are checked when the code is applied. Existing bookings keep their recorded values.</p></Card>
     </form>
     <ConfirmDialog open={blocker.state === 'blocked'} title="Leave without saving?" message="Your coupon changes will be lost." confirmLabel="Leave" tone="danger" onCancel={() => blocker.reset?.()} onConfirm={() => blocker.proceed?.()} />
   </>;

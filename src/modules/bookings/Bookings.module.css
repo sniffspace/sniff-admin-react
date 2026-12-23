@@ -154,33 +154,11 @@ a.whoName {
   gap: var(--space-4);
   min-width: 0;
 }
-.facts {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-}
-.factsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-5);
-  margin: 0;
-}
-@media (max-width: 560px) {
-  .factsGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.fact {
-  min-width: 0;
-}
-.fact dt {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-xs);
-}
-.fact dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
+.facts { composes: grid from '../../components/ui/Facts.module.css'; }
+/* A sentence somebody wrote gets the whole line. */
+.factWide { grid-column: 1 / -1; }
+/* Two to a line in the narrow side column of a host's payment. */
+.factsGrid { composes: grid from '../../components/ui/Facts.module.css'; --fact-width: 140px; }
 .contact {
   display: block;
   color: var(--color-text-secondary);
@@ -717,21 +695,9 @@ a.whoName {
 
 .recordLayout { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
 .detailPair, .bookingReviews { display: grid; gap: var(--space-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* Host and guest facts as label-left rows with hairline dividers - the same rows as the wallet
-   card and a space's side cards - instead of loose lines with a tiny label. */
-.detailPair .facts { gap: 0; }
-.detailPair .facts > div {
-  display: grid;
-  grid-template-columns: minmax(110px, 32%) minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: baseline;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: var(--fs-sm);
-}
-.detailPair .facts > div:last-child { border-bottom: 0; }
-.detailPair .facts dt { font-size: var(--fs-sm); color: var(--color-text-secondary); }
-.visitFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-4); margin: 0; }
+/* Host and guest facts as rows; the values keep to the left of one column, because an address is long. */
+.partyFacts { composes: rows from '../../components/ui/Facts.module.css'; --fact-label: max(110px, 32%); --fact-align: start; }
+.visitFacts { composes: grid from '../../components/ui/Facts.module.css'; }
 .bookingReviews { list-style: none; margin: 0; padding: 0; }
 .bookingReviews li { min-width: 0; display: grid; align-content: start; gap: var(--space-2); }
 .dogTableWrap { overflow-x: auto; }

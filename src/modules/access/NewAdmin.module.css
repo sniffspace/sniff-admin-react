@@ -11,7 +11,6 @@
 }
 .fields > * { min-width: 0; }
 .names { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-.fields :is(input, select, button), .actions button, .picker input { min-height: 44px; }
 .verify, .actions, .security {
   display: flex;
   align-items: center;
@@ -51,7 +50,7 @@
 .matches li + li { border-block-start: 1px solid var(--color-border); }
 .matches button {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-height);
   display: flex;
   align-items: center;
   justify-content: space-between;

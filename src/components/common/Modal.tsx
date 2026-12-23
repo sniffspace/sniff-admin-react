@@ -39,6 +39,9 @@ function isTopDialog(panel: HTMLElement) {
   return dialogs[dialogs.length - 1] === panel;
 }
 
+/* How long after opening a double click still belongs to the press that opened the popup. */
+const OPENING_DOUBLE_CLICK_MS = 600;
+
 /**
  * Contains keyboard focus inside a form until it closes and then restores the opener.
  * @param props - Content, busy state and close action.
@@ -48,6 +51,26 @@ export function Modal({ open, title, description, children, footer, onClose, bus
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const scrim = scrimRef.current;
+    if (!open || !scrim) return;
+    const openedAt = performance.now();
+    /**
+     * Drops the second click of the double click that opened the popup. The popup appears under
+     * the pointer, so that click would land on its backdrop (closing it) or on one of its buttons
+     * (saving or undoing something nobody chose).
+     * @param event - A click anywhere in the popup, before the popup's own handlers see it.
+     * @returns Nothing.
+     */
+    const dropOpeningDoubleClick = (event: MouseEvent) => {
+      if (event.detail < 2 || performance.now() - openedAt >= OPENING_DOUBLE_CLICK_MS) return;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    scrim.addEventListener('click', dropOpeningDoubleClick, true);
+    return () => scrim.removeEventListener('click', dropOpeningDoubleClick, true);
+  }, [open]);
   useLayoutEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -104,7 +127,7 @@ export function Modal({ open, title, description, children, footer, onClose, bus
   if (!open) return null;
 
   return createPortal(
-    <div className={styles.scrim}>
+    <div ref={scrimRef} className={styles.scrim}>
       <button type="button" className={styles.backdrop} tabIndex={-1} aria-label="Close dialog" disabled={busy} onClick={onClose} />
       <div
         ref={panelRef}

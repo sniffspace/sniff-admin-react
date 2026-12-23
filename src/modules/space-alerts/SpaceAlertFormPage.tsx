@@ -106,9 +106,9 @@ export default function SpaceAlertFormPage() {
             <Field label="Quick radius">{({ id: fieldId }) => <select id={fieldId} className={selectClassName} value={form.postcode_distance} onChange={(e) => set('postcode_distance', Number(e.target.value))}><option value={form.postcode_distance}>Current: {form.postcode_distance} km</option>{[30, 40, 50, 60, 70, 80, 90, 100].filter((n) => n !== form.postcode_distance).map((n) => <option key={n} value={n}>{n} km</option>)}</select>}</Field>
           </div>
         </Card>
+        <Card title="How matching works" className={styles.words}><p>The matching job checks spaces in the same postcode, then applies the radius when both locations have valid coordinates.</p><p>Saving here does not send an email, SMS or push message.</p></Card>
         <div className={styles.saveBar}><Button type="button" variant="secondary" disabled={busy} onClick={() => navigate(edit ? `/marketing/space-alerts/${id}` : '/marketing/space-alerts')}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save alert</Button></div>
       </div>
-      <Card title="How matching works"><p>The matching job checks spaces in the same postcode, then applies the radius when both locations have valid coordinates.</p><p>Saving here does not send an email, SMS or push message.</p></Card>
     </form>
     <ManualAddressDialog open={manualAddressOpen} onClose={() => setManualAddressOpen(false)} onApply={(place) => { setForm((old) => ({ ...old, alert_address: place.address, postcode: place.postcode, suburb: place.suburb, state: place.state, latitude: place.latitude, longitude: place.longitude })); clear('alert_address'); setDirty(true); }} />
     <ConfirmDialog open={blocker.state === 'blocked'} title="Leave without saving?" message="Your space alert changes will be lost." confirmLabel="Leave" tone="danger" onCancel={() => blocker.reset?.()} onConfirm={() => blocker.proceed?.()} />

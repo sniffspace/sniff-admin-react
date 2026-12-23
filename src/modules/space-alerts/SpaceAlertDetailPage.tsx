@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Timestamp } from '@/components/common/Timestamp';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Button, Card, LinkButton, PageHead } from '@/components/ui';
 import { IdentityAccessBar } from '@/modules/identity';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -41,22 +42,20 @@ export default function SpaceAlertDetailPage() {
   };
   return <>
     <PageHead title={alert.alert_name} subtitle={`Space alert #${id}`} crumbs={[{ label: 'Marketing' }, { label: 'Space alerts', to: '/marketing/space-alerts' }, { label: `#${id}` }]}
-      actions={can('alerts.edit') ? <LinkButton to={`/marketing/space-alerts/${id}/edit`} variant="primary">Edit alert</LinkButton> : undefined} />
+      actions={can('alerts.edit') ? <>
+        <LinkButton to={`/marketing/space-alerts/${id}/edit`} variant="primary" icon={<Pencil size={16} aria-hidden="true" />}>Edit</LinkButton>
+        <Button type="button" variant="dangerQuiet" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setConfirm(true)}>Delete</Button>
+      </> : undefined} />
     <IdentityAccessBar />
-    <div className={styles.layout}>
-      <Card title="Alert details"><dl className={styles.facts}>
-        <div><dt>Customer</dt><dd><Link to={`/customers/${alert.user_id}`}>{alert.owner_name} (#{alert.user_id})</Link></dd></div>
-        <div><dt>Customer email</dt><dd>{alert.owner_email || 'Unavailable'}</dd></div>
-        <div><dt>Location</dt><dd>{alert.alert_address}</dd></div>
-        <div><dt>Resolved place</dt><dd>{[alert.suburb, alert.state, alert.alert_postcode].filter(Boolean).join(', ')}</dd></div>
-        <div><dt>Radius</dt><dd>{alert.postcode_distance === null ? 'No radius stored' : `${alert.postcode_distance} km`}</dd></div>
-        <div><dt>Created</dt><dd>{alert.created_date ? <Timestamp value={alert.created_date} wall /> : '—'}</dd></div>
-        <div><dt>Updated</dt><dd>{alert.updated_date ? <Timestamp value={alert.updated_date} wall /> : '—'}</dd></div>
-      </dl></Card>
-      <Card title="Actions" description="The matching job checks the postcode first, then this radius. Editing an alert does not send a notification.">
-        {can('alerts.edit') ? <Button type="button" variant="dangerQuiet" onClick={() => setConfirm(true)}>Delete alert</Button> : null}
-      </Card>
-    </div>
+    <Card title="Alert details" description="The matching job checks the postcode first, then this radius. Editing an alert does not send a notification."><dl className={styles.facts}>
+      <div><dt>Customer</dt><dd><Link to={`/customers/${alert.user_id}`}>{alert.owner_name} (#{alert.user_id})</Link></dd></div>
+      <div><dt>Customer email</dt><dd>{alert.owner_email || 'Unavailable'}</dd></div>
+      <div><dt>Location</dt><dd>{alert.alert_address}</dd></div>
+      <div><dt>Resolved place</dt><dd>{[alert.suburb, alert.state, alert.alert_postcode].filter(Boolean).join(', ')}</dd></div>
+      <div><dt>Radius</dt><dd>{alert.postcode_distance === null ? 'No radius stored' : `${alert.postcode_distance} km`}</dd></div>
+      <div><dt>Created</dt><dd>{alert.created_date ? <Timestamp value={alert.created_date} wall /> : '—'}</dd></div>
+      <div><dt>Updated</dt><dd>{alert.updated_date ? <Timestamp value={alert.updated_date} wall /> : '—'}</dd></div>
+    </dl></Card>
     <ConfirmDialog open={confirm} title="Delete space alert?" message={`Delete “${alert.alert_name}” for customer #${alert.user_id}? This cannot be undone.`} confirmLabel="Delete alert" tone="danger" typeToConfirm="DELETE" busy={busy} onConfirm={remove} onCancel={() => setConfirm(false)} />
   </>;
 }

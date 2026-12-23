@@ -1,6 +1,6 @@
 import { ScrollArea } from '@/components/common/ScrollArea';
 import { DateInput } from '@/components/common/DateInput';
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarDays, CalendarOff, CalendarPlus, Clock3, Pencil, Plus, Repeat, Save, Trash2, X } from 'lucide-react';
 import { Badge, Button, Card, Field, inputClassName, selectClassName, StatCard } from '@/components/ui';
@@ -16,7 +16,9 @@ import type { CalendarEntry, CalendarEditor, WorkingHours } from './api';
 import { SpaceBookingsCard } from './SpaceBookingsCard';
 import { MonthView, WeekTimeline } from './CalendarViews';
 import { ReviewChangesDialog } from './ReviewChangesDialog';
-import { CALENDAR_DAYS as DAYS, calendarChanges, tidyTime as tidy, weekOf } from './reviewChanges';
+import { CALENDAR_DAYS as DAYS, calendarChanges, weekOf } from './reviewChanges';
+import { blockProblems, entryOf, minutes, weekProblems } from './calendarRules';
+import type { BlockDraft, BlockProblems, DayProblems } from './calendarRules';
 import type { CalendarChange, CalendarDay as Day, CalendarWeekForm as Week, CalendarWindow as Window } from './reviewChanges';
 import styles from './SpaceEdit.module.css';
 import cal from './SpaceCalendar.module.css';
@@ -27,12 +29,6 @@ const TIMES = Array.from({ length: 48 }, (_, i) => {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${hour}:${i % 2 ? '30' : '00'} ${h < 12 ? 'AM' : 'PM'}`;
 });
-const minutes = (label: string) => {
-  const m = tidy(label).match(/^(\d{1,2}):(\d{2}) (AM|PM)$/);
-  if (!m) return null;
-  return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2]);
-};
-
 /* A new opening starts where the day's last one ends (2 hours long, never past 11:30 PM). */
 const nextWindow = (windows: Window[]): Window => {
   const lastEnd = windows.reduce((m, w) => Math.max(m, minutes(w.to) ?? 0), 0);
@@ -77,8 +73,21 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
   const [removedOld, setRemovedOld] = useState<{ index: number; date: string }[]>([]);
   const [reviewing, setReviewing] = useState(false);
   const savingRef = useRef(false);
-  const [draft, setDraft] = useState<{ range: { from?: string; to?: string } | undefined; closed: boolean; from: string; to: string; repeat: boolean }>({ range: undefined, closed: true, from: '9:00 AM', to: '5:00 PM', repeat: false });
+  const [draft, setDraft] = useState<BlockDraft>({ range: undefined, closed: true, from: '9:00 AM', to: '5:00 PM', repeat: false });
+  /* The server's own refusal of a save. A mistake found on the screen is shown where it is instead. */
   const [error, setError] = useState('');
+  const [dayErrors, setDayErrors] = useState<DayProblems>({});
+  const [blockErrors, setBlockErrors] = useState<BlockProblems>({});
+  const [problemAt, setProblemAt] = useState<{ where: 'week' | 'block' } | null>(null);
+  const weekRef = useRef<HTMLUListElement>(null);
+  const blockRef = useRef<HTMLDivElement>(null);
+  const uid = useId();
+  /* The first control at fault takes focus, which also brings it into view. */
+  useEffect(() => {
+    if (!problemAt) return;
+    const root = problemAt.where === 'week' ? weekRef.current : blockRef.current;
+    root?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')?.focus();
+  }, [problemAt]);
   /* Filters and pages for the block list (a space holds at most a hundred blocks, all in its one calendar row). */
   const [blockWhen, setBlockWhen] = useState<BlockWhen>('upcoming');
   const [blockKind, setBlockKind] = useState<BlockKind>('all');
@@ -108,34 +117,69 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
       setWeek(weekOf(form.working_hours));
       setFirstDate(form.first_available_date ?? '');
       setBlocks(form.blocks);
-      setAdded([]); setRemovedOld([]); setRemovedIndexes([]); setError('');
+      setAdded([]); setRemovedOld([]); setRemovedIndexes([]); setError(''); setDayErrors({}); setBlockErrors({});
       setEditing(true);
     } catch (e) { toast.error('The calendar editor could not be loaded', messageOf(e)); }
   };
-  const setDay = (d: Day, windows: Window[]) => setWeek((x) => (x ? { ...x, [d]: windows } : x));
+  /**
+   * Changes one day's openings. What was wrong with that day is no longer known to be wrong, so
+   * its message goes.
+   *
+   * @param d - The day of the week.
+   * @param windows - The day's openings after the change.
+   * @returns Nothing.
+   */
+  const setDay = (d: Day, windows: Window[]) => {
+    setWeek((x) => (x ? { ...x, [d]: windows } : x));
+    setDayErrors((x) => (x[d] ? { ...x, [d]: undefined } : x));
+  };
 
+  /**
+   * Changes the block form and takes its messages away: they described the values before the change.
+   *
+   * @param patch - The fields that changed.
+   * @returns Nothing.
+   */
+  const changeDraft = (patch: Partial<BlockDraft>) => {
+    setDraft((x) => ({ ...x, ...patch }));
+    setBlockErrors({});
+  };
+
+  /**
+   * Checks the week and shows each mistake at its own day.
+   *
+   * @returns Whether the week can be saved.
+   */
+  const weekIsSound = () => {
+    if (!week) return false;
+    const found = weekProblems(week);
+    setDayErrors(found);
+    if (!Object.keys(found).length) return true;
+    /* A mistake is shown on the editor, so the review steps aside for it. */
+    setReviewing(false);
+    setProblemAt({ where: 'week' });
+    return false;
+  };
+
+  /**
+   * Adds the block the form describes. On a calendar that is already stored the review opens at
+   * once, so adding and saving are one flow (owner, 23 Dec 2026). A first calendar has nothing to
+   * compare with, so its block waits for Save calendar.
+   *
+   * @returns Nothing.
+   */
   const addBlock = () => {
-    const from = draft.range?.from;
-    if (!from) return setError('Choose the date (or dates) to block.');
-    const to = draft.range?.to && draft.range.to !== from ? draft.range.to : undefined;
-    if (!draft.closed) {
-      const a = minutes(draft.from);
-      const b = minutes(draft.to);
-      if (a === null || b === null || b <= a) return setError('The blocked hours must end after they start.');
+    const found = blockProblems(draft, [...blocks.map((block) => block.entry), ...added], blocks.filter((block) => !block.from_old_site).length + added.length);
+    if (found.range || found.to) {
+      setBlockErrors(found);
+      setProblemAt({ where: 'block' });
+      return;
     }
-    if (draft.repeat && to) return setError('A repeating block is for one day of the week - choose a single date.');
-    const entry: CalendarEntry = {
-      order: blocks.length + added.length,
-      allday: draft.repeat ? '2' : '1',
-      specialdate: from,
-      mark_as_close: draft.closed ? 1 : 0,
-      issingleday: to ? 0 : 1,
-      ...(to ? { start_date: from, end_date: to } : {}),
-      ...(draft.closed ? {} : { start_time: draft.from, end_time: draft.to }),
-    };
-    setAdded((x) => [...x, entry]);
+    setAdded((x) => [...x, entryOf(draft, blocks.length + added.length)]);
     setDraft((x) => ({ ...x, range: undefined, repeat: false }));
+    setBlockErrors({});
     setError('');
+    if (c.has_row && weekIsSound()) setReviewing(true);
   };
 
   /* The calendar as this edit started: what the review compares with and what Revert goes back to. */
@@ -169,20 +213,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
    */
   const submit = async (reviewed = false) => {
     if (!week || savingRef.current) return;
-    /* A mistake is shown on the editor, so the review steps aside for it. */
-    const refuse = (message: string) => {
-      setReviewing(false);
-      setError(message);
-    };
-    for (const d of DAYS) {
-      for (const win of week[d]) {
-        const a = minutes(win.from);
-        const b = minutes(win.to);
-        if (a === null || b === null) return refuse(`${d}: choose both times for every opening.`);
-      }
-      const sorted = [...week[d]].map((x) => [minutes(x.from)!, minutes(x.to)!] as const).sort((x, y) => x[0] - y[0]);
-      for (let i = 1; i < sorted.length; i += 1) if (sorted[i]![0] < sorted[i - 1]![1]) return refuse(`Time slots for ${d} cannot overlap.`);
-    }
+    if (!weekIsSound()) return;
     setError('');
     /* A first calendar has nothing stored to compare with, and an untouched one has nothing to show. */
     if (!reviewed && c.has_row && changes.length) {
@@ -202,7 +233,9 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
       setEditing(false);
       void queryClient.invalidateQueries({ queryKey: spaceKeys.all });
     } catch (e) {
-      refuse(messageOf(e));
+      /* The server's refusal is shown on the editor, so the review steps aside for it. */
+      setReviewing(false);
+      setError(messageOf(e));
       toast.error('The calendar was not saved', messageOf(e));
     } finally {
       savingRef.current = false;
@@ -246,7 +279,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
         }
       >
         {editing && week ? (
-          <ul className={cal.editWeek}>
+          <ul className={cal.editWeek} ref={weekRef}>
             {DAYS.map((d) => (
               <li key={d}>
                 <label className={cal.dayToggle}>
@@ -257,13 +290,13 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                   {week[d].length === 0 ? <span className={cal.closed}>Closed</span> : null}
                   {week[d].map((win, i) => (
                     <span key={i} className={cal.window}>
-                      <select className={selectClassName} aria-label={`${d} opening ${i + 1} from`} value={win.from} onChange={(e) => setDay(d, week[d].map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}>
+                      <select className={selectClassName} aria-label={`${d} opening ${i + 1} from`} aria-invalid={dayErrors[d] ? true : undefined} aria-describedby={dayErrors[d] ? `${uid}-${d}-error` : undefined} value={win.from} onChange={(e) => setDay(d, week[d].map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}>
                         {(TIMES.includes(win.from) ? TIMES : [win.from, ...TIMES]).map((t) => (
                           <option key={t}>{t}</option>
                         ))}
                       </select>
                       <span aria-hidden="true">–</span>
-                      <select className={selectClassName} aria-label={`${d} opening ${i + 1} to`} value={win.to} onChange={(e) => setDay(d, week[d].map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}>
+                      <select className={selectClassName} aria-label={`${d} opening ${i + 1} to`} aria-invalid={dayErrors[d] ? true : undefined} aria-describedby={dayErrors[d] ? `${uid}-${d}-error` : undefined} value={win.to} onChange={(e) => setDay(d, week[d].map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}>
                         {(TIMES.includes(win.to) ? TIMES : [win.to, ...TIMES]).map((t) => (
                           <option key={t}>{t}</option>
                         ))}
@@ -275,6 +308,11 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                     <Button size="sm" variant="ghost" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setDay(d, [...week[d], nextWindow(week[d])])}>
                       Add hours
                     </Button>
+                  ) : null}
+                  {dayErrors[d] ? (
+                    <p id={`${uid}-${d}-error`} className={cal.problem} role="alert">
+                      {dayErrors[d]}
+                    </p>
                   ) : null}
                 </div>
               </li>
@@ -341,7 +379,7 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                     </Badge>
                   ) : null}
                   {it.fromOldSite ? <Badge tone="neutral">From the old site</Badge> : null}
-                  {it.added ? <Badge tone="success">New</Badge> : null}
+                  {it.added ? <Badge tone="warning">Not saved yet</Badge> : null}
                 </span>
                 {editing ? (
                   <Button
@@ -366,30 +404,31 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
           })}
         </ul></ScrollArea>
         {editing ? (
-          <div className={cal.addBlock}>
-            <h3>Block a date</h3>
+          <div className={cal.addBlock} ref={blockRef} role="group" aria-labelledby={`${uid}-block-title`}>
+            <h3 id={`${uid}-block-title`}>Block a date</h3>
+            <p className={cal.blockHint}>{c.has_row ? 'Adding a block opens the review, where you save it.' : 'The block is saved with the calendar.'}</p>
             <div className={cal.addRow}>
-              <DateRangePicker label="Date or dates" emptyText="Choose dates" ahead value={draft.range} onChange={(v) => setDraft((x) => ({ ...x, range: v ?? undefined }))} />
+              <DateRangePicker label="Date or dates" emptyText="Choose dates" ahead value={draft.range} errorId={blockErrors.range ? `${uid}-block-range-error` : undefined} onChange={(v) => changeDraft({ range: v ?? undefined })} />
               <fieldset className={styles.yesNo}>
                 <legend>What to block</legend>
                 <label className={`${styles.pill} ${draft.closed ? styles.pillOn : ''}`}>
-                  <input type="radio" className="visually-hidden" checked={draft.closed} onChange={() => setDraft((x) => ({ ...x, closed: true }))} />
+                  <input type="radio" className="visually-hidden" checked={draft.closed} onChange={() => changeDraft({ closed: true })} />
                   The whole day
                 </label>
                 <label className={`${styles.pill} ${!draft.closed ? styles.pillOn : ''}`}>
-                  <input type="radio" className="visually-hidden" checked={!draft.closed} onChange={() => setDraft((x) => ({ ...x, closed: false }))} />
+                  <input type="radio" className="visually-hidden" checked={!draft.closed} onChange={() => changeDraft({ closed: false })} />
                   Some hours
                 </label>
               </fieldset>
               {!draft.closed ? (
                 <span className={cal.window}>
-                  <select className={selectClassName} aria-label="Blocked from" value={draft.from} onChange={(e) => setDraft((x) => ({ ...x, from: e.target.value }))}>
+                  <select className={selectClassName} aria-label="Blocked from" value={draft.from} onChange={(e) => changeDraft({ from: e.target.value })}>
                     {TIMES.map((t) => (
                       <option key={t}>{t}</option>
                     ))}
                   </select>
                   <span aria-hidden="true">–</span>
-                  <select className={selectClassName} aria-label="Blocked to" value={draft.to} onChange={(e) => setDraft((x) => ({ ...x, to: e.target.value }))}>
+                  <select className={selectClassName} aria-label="Blocked to" aria-invalid={blockErrors.to ? true : undefined} aria-describedby={blockErrors.to ? `${uid}-block-to-error` : undefined} value={draft.to} onChange={(e) => changeDraft({ to: e.target.value })}>
                     {TIMES.map((t) => (
                       <option key={t}>{t}</option>
                     ))}
@@ -397,12 +436,22 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
                 </span>
               ) : null}
               <label className={cal.repeat}>
-                <input type="checkbox" checked={draft.repeat} onChange={(e) => setDraft((x) => ({ ...x, repeat: e.target.checked }))} /> Repeat every week
+                <input type="checkbox" checked={draft.repeat} onChange={(e) => changeDraft({ repeat: e.target.checked })} /> Repeat every week
               </label>
               <Button variant="secondary" icon={<CalendarPlus size={16} aria-hidden="true" />} onClick={addBlock}>
                 Add block
               </Button>
             </div>
+            {blockErrors.range ? (
+              <p id={`${uid}-block-range-error`} className={cal.problem} role="alert">
+                {blockErrors.range}
+              </p>
+            ) : null}
+            {blockErrors.to ? (
+              <p id={`${uid}-block-to-error`} className={cal.problem} role="alert">
+                {blockErrors.to}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Card>
@@ -415,12 +464,24 @@ export function SpaceCalendar({ spaceId, canEdit }: { spaceId: number; canEdit: 
         </p>
       ) : null}
       {editing ? (
-        <div className={styles.stickyFooter}>
-          <span className="text-muted">Saving changes what guests can book straight away.</span>
+        <div className={`${styles.stickyFooter} ${changes.length ? cal.barUnsaved : ''}`}>
+          {/* One line that is always there, so a screen reader hears the count change. */}
+          <span className={changes.length ? cal.unsaved : 'text-muted'} role="status">
+            {changes.length ? (
+              <>
+                <strong>
+                  {changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}
+                </strong>
+                <span className={cal.unsavedMore}>. Guests see {changes.length === 1 ? 'it' : 'them'} only after you save the calendar.</span>
+              </>
+            ) : (
+              'Saving changes what guests can book straight away.'
+            )}
+          </span>
           <Button onClick={() => setEditing(false)} disabled={save.isPending}>
             Cancel
           </Button>
-          <Button variant="primary" icon={<Save size={16} aria-hidden="true" />} loading={save.isPending} onClick={() => void submit()}>
+          <Button variant="primary" className={changes.length ? (cal.saveReady ?? '') : ''} icon={<Save size={16} aria-hidden="true" />} loading={save.isPending} onClick={() => void submit()}>
             Save calendar
           </Button>
         </div>

@@ -171,20 +171,7 @@
 }
 
 /* ---- the owner card on the edit page ---- */
-.facts {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-}
-.facts dt {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-}
-.facts dd {
-  margin: 2px 0 0;
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
-}
+.facts { composes: rows from '../../components/ui/Facts.module.css'; }
 .note {
   margin: var(--space-4) 0 0;
   font-size: var(--fs-sm);
